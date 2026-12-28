@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Entry, Settings } from './logic';
+import { cleanHabits, type HabitData } from './habits';
+import { cleanGoals, type Goal } from './goals';
 
 // Alles bleibt auf dem Gerät. Pro Monat ein Eintrag, damit nichts zu groß wird.
 const PREFIX = 'ausgaben:';
@@ -63,4 +65,33 @@ export async function saveLastBackup(isoDate: string): Promise<void> {
   try {
     await AsyncStorage.setItem(PREFIX + 'lastBackup', isoDate);
   } catch {}
+}
+
+async function loadJson(key: string): Promise<unknown> {
+  try {
+    const s = await AsyncStorage.getItem(PREFIX + key);
+    return s ? JSON.parse(s) : null;
+  } catch {
+    return null;
+  }
+}
+async function saveJson(key: string, value: unknown): Promise<boolean> {
+  try {
+    await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const loadHabits = async (): Promise<HabitData> => cleanHabits(await loadJson('habits'));
+export const saveHabits = (d: HabitData) => saveJson('habits', d);
+export const loadGoals = async (): Promise<Goal[]> => cleanGoals(await loadJson('goals'));
+export const saveGoals = (g: Goal[]) => saveJson('goals', g);
+
+/** Alle Monate auf einmal. Das ist auch nach Jahren nur wenig Text. */
+export async function loadAllMonths(): Promise<Record<string, Entry[]>> {
+  const keys = await listMonthKeys();
+  const lists = await Promise.all(keys.map(loadMonth));
+  return Object.fromEntries(keys.map((k, i) => [k, lists[i]]));
 }

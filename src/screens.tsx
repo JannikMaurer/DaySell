@@ -1,43 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  MONTHS, backupDue, calc, fmtDate, greeting, dayLabel, envName, euro, iso, longDay, parseIso, pushDigits, sorted, totals, uid,
+  MONTHS, backupDue, calc, dayLabel, envName, euro, fmtDate, greeting, iso, longDay, parseIso, pushDigits, sorted, totals, uid,
   type Entry, type Row, type Settings,
 } from './logic';
-import { useTheme, type as T, type Theme } from './theme';
-import { Bar, Chip, DeleteButton, GearIcon, Glass, GlassButton, IconButton, PrimaryButton, TintButton, TopBar } from './ui';
-
-const useStyles = () => {
-  const t = useTheme();
-  return { t, ink: { color: t.ink }, muted: { color: t.muted }, red: { color: t.red } };
-};
-
-function Screen({ children, bottomSpace = 24 }: { children: React.ReactNode; bottomSpace?: number }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + bottomSpace, paddingHorizontal: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}
-    >
-      {children}
-    </ScrollView>
-  );
-}
-
-export function Notice({ text, onClose }: { text: string; onClose: () => void }) {
-  const { t } = useStyles();
-  return (
-    <View accessibilityRole="alert" style={[s.notice, { backgroundColor: t.tint, borderColor: t.red }]}>
-      <Text style={[T.small, { color: t.red, fontWeight: '600', flex: 1 }]}>{text}</Text>
-      <DeleteButton label="Hinweis schließen" onPress={onClose} />
-    </View>
-  );
-}
+import { search, suggestions } from './stats';
+import { type as T } from './theme';
+import {
+  Amount, Bar, BottomAction, Chip, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, Keypad, MonthNav, PrimaryButton,
+  Screen, TAB_SPACE, TintButton, TopBar, useStyles,
+} from './ui';
 
 /* ---------------- Begrüßung ---------------- */
 /** Kurze Begrüßung beim Öffnen: Symbol, Tageszeit, Tagesbudget. Blendet sich selbst aus, Tippen überspringt. */
-export function Welcome(p: { settings: Settings; list: Entry[] | undefined; firstRun: boolean; onDone: () => void }) {
+export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: number; firstRun: boolean; onDone: () => void }) {
   const { t, ink, muted, red } = useStyles();
   const fade = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -60,9 +37,9 @@ export function Welcome(p: { settings: Settings; list: Entry[] | undefined; firs
 
   const now = new Date();
   let sub: string, over = false;
-  const c = p.list ? calc(p.settings, p.list, now.getFullYear(), now.getMonth(), now) : null;
+  const c = calc(p.settings, p.list, now.getFullYear(), now.getMonth(), now);
   if (p.firstRun) sub = 'Schön, dass du da bist. Richten wir kurz dein Budget ein.';
-  else if (c && c.budget) {
+  else if (c.budget) {
     if (c.todayLeft >= 0) sub = `Heute kannst du noch ${euro(c.todayLeft)} ausgeben.`;
     else { sub = `Heute bist du ${euro(-c.todayLeft)} über dem Tagesbudget.`; over = true; }
   } else sub = longDay(iso(now));
@@ -76,6 +53,11 @@ export function Welcome(p: { settings: Settings; list: Entry[] | undefined; firs
             {p.firstRun ? 'Willkommen!' : greeting(now) + '!'}
           </Text>
           <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 8, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
+          {!p.firstRun && p.openHabits ? (
+            <Text style={[T.body, muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>
+              {p.openHabits === 1 ? 'Eine Gewohnheit ist noch offen.' : `${p.openHabits} Gewohnheiten sind noch offen.`}
+            </Text>
+          ) : null}
         </Animated.View>
       </Pressable>
     </Animated.View>
@@ -86,11 +68,11 @@ export function Welcome(p: { settings: Settings; list: Entry[] | undefined; firs
 export function Overview(p: {
   settings: Settings; list: Entry[]; vy: number; vm: number;
   onPrev: () => void; onNext: () => void; canNext: boolean;
-  onSetup: () => void; onList: () => void; onNew: () => void; notice?: React.ReactNode;
-  lastBackup: string | null;
+  onSetup: () => void; onList: () => void; onEdit: (e: Entry) => void; notice?: React.ReactNode;
+  backupHint: boolean; lastBackup: string | null;
 }) {
   const { t, ink, muted, red } = useStyles();
-  const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 360;
   const c = calc(p.settings, p.list, p.vy, p.vm);
   let head: string, sub: string, over = false;
   if (!c.budget) {
@@ -112,34 +94,22 @@ export function Overview(p: {
   const yearSuffix = p.vy !== new Date().getFullYear() ? ` ${p.vy}` : '';
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen bottomSpace={100}>
+      <Screen bottomSpace={TAB_SPACE}>
         <View style={s.row}>
-          <Glass radius={22} style={[s.row, { height: 44, paddingHorizontal: 0 }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Vorheriger Monat" onPress={p.onPrev} style={s.icon}>
-              <Text style={[s.arrow, ink]}>‹</Text>
-            </Pressable>
-            <Text style={[T.h2, ink, { fontSize: 15 }]}>{MONTHS[p.vm] + yearSuffix}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Nächster Monat" disabled={!p.canNext} onPress={p.onNext} style={[s.icon, !p.canNext && { opacity: 0.3 }]}>
-              <Text style={[s.arrow, ink]}>›</Text>
-            </Pressable>
-          </Glass>
+          <MonthNav label={MONTHS[p.vm] + yearSuffix} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />
           <View style={[s.row, { gap: 8 }]}>
-            {c.cur ? (
+            {c.cur && !narrow ? (
               <Glass radius={22} style={{ height: 44, paddingHorizontal: 14, justifyContent: 'center' }}>
                 <Text style={[T.small, ink, { fontWeight: '500' }]}>Noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</Text>
               </Glass>
             ) : null}
-            <IconButton accessibilityLabel="Budget einrichten" onPress={p.onSetup}><GearIcon color={t.ink} /></IconButton>
+            <IconButton accessibilityLabel="Budget einrichten" onPress={p.onSetup}><Icon name="gear" color={t.ink} /></IconButton>
           </View>
         </View>
         {p.notice}
 
-        <View style={{ paddingHorizontal: 6, paddingTop: 18 }}>
-          <Text accessibilityRole="header" style={[T.h1, over ? red : ink]}>{head}</Text>
-          <Text style={[T.body, muted, { marginTop: 8 }]}>{sub}</Text>
-          {!c.budget ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ marginTop: 12, alignSelf: 'flex-start' }} /> : null}
-        </View>
+        <Headline head={head} sub={sub} over={over} />
+        {!c.budget ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null}
 
         <Glass style={{ marginTop: 16, padding: 16, paddingBottom: 10 }}>
           <View accessible accessibilityLabel="Ausgaben pro Tag. Gestrichelte Linie zeigt das Tagesbudget." style={{ height: 96, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
@@ -193,12 +163,12 @@ export function Overview(p: {
             {p.list.length ? <TintButton label={`Alle ${p.list.length} anzeigen`} onPress={p.onList} /> : null}
           </View>
           {recent.length === 0 ? (
-            <Text style={[T.small, muted, { paddingBottom: 10 }]}>Noch keine Ausgaben in diesem Monat. Tippe unten auf „Ausgabe erfassen“.</Text>
+            <Text style={[T.small, muted, { paddingBottom: 10 }]}>Noch keine Ausgaben in diesem Monat. Tippe unten auf das Plus, um eine zu erfassen.</Text>
           ) : (
-            recent.map((e) => <ItemRow key={e.id} e={e} settings={p.settings} />)
+            recent.map((e) => <ItemRow key={e.id} e={e} settings={p.settings} onEdit={() => p.onEdit(e)} />)
           )}
         </Glass>
-        {p.list.length && backupDue(p.lastBackup) ? (
+        {p.backupHint && backupDue(p.lastBackup) ? (
           <View style={[s.wrapRow, { margin: 12, alignItems: 'center', rowGap: 8 }]}>
             <Text style={[T.small, muted, { flexShrink: 1 }]}>
               Nur auf diesem Gerät gespeichert. Letzte Sicherung: {p.lastBackup ? fmtDate(p.lastBackup) : 'noch nie'}.
@@ -209,23 +179,23 @@ export function Overview(p: {
           <Text style={[T.small, muted, { margin: 12 }]}>Auf diesem Gerät gespeichert.</Text>
         )}
       </Screen>
-      <View style={{ position: 'absolute', left: 14, right: 14, bottom: insets.bottom + 14, alignItems: 'center' }}>
-        <PrimaryButton label="Ausgabe erfassen" icon="+" onPress={p.onNew} style={{ width: '100%', maxWidth: 532 }} />
-      </View>
-    </View>
   );
 }
 
-function ItemRow({ e, settings, onDelete }: { e: Entry; settings: Settings; onDelete?: () => void }) {
+/** Eine Ausgabe. Tippen öffnet sie zum Bearbeiten. */
+function ItemRow({ e, settings, showDate = true, onEdit, onDelete }: { e: Entry; settings: Settings; showDate?: boolean; onEdit: () => void; onDelete?: () => void }) {
   const { t, ink, muted } = useStyles();
-  const what = e.what || envName(settings, e.env);
+  const env = envName(settings, e.env);
+  const what = e.what || env;
   return (
     <View style={[s.item, { borderTopColor: t.edge }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={[T.body, ink, { fontWeight: '600' }]}>{what}</Text>
-        <Text style={[T.small, muted]}>{envName(settings, e.env)}{onDelete ? '' : ', ' + dayLabel(e.date)}</Text>
-      </View>
-      <Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{euro(e.amount)}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${what}, ${euro(e.amount)}, bearbeiten`} onPress={onEdit} style={({ pressed }) => [s.itemMain, pressed && { opacity: 0.6 }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[T.body, ink, { fontWeight: '600' }]}>{what}</Text>
+          <Text style={[T.small, muted]}>{env}{showDate ? ', ' + dayLabel(e.date) : ''}</Text>
+        </View>
+        <Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{euro(e.amount)}</Text>
+      </Pressable>
       {onDelete ? <DeleteButton label={`${what} löschen`} onPress={onDelete} /> : null}
     </View>
   );
@@ -233,65 +203,94 @@ function ItemRow({ e, settings, onDelete }: { e: Entry; settings: Settings; onDe
 
 /* ---------------- Liste ---------------- */
 export function ListScreen(p: {
-  settings: Settings; list: Entry[]; vm: number; ghost: Entry | null;
-  onBack: () => void; onDelete: (e: Entry) => void; onUndo: () => void;
+  settings: Settings; list: Entry[]; all: Entry[]; vy: number; vm: number; ghost: Entry | null;
+  query: string; onQuery: (q: string) => void;
+  onBack: () => void; onEdit: (e: Entry) => void; onDelete: (e: Entry) => void; onUndo: () => void;
 }) {
-  const { t, muted } = useStyles();
-  const all = p.ghost ? p.list.concat([{ ...p.ghost, t: p.ghost.t }]) : p.list;
+  const { t, ink, muted } = useStyles();
+  const searching = !!p.query.trim();
+  const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`;
+  // Die eben gelöschte Ausgabe bleibt als Zeile mit „Rückgängig“ stehen.
+  const withGhost = (l: Entry[]) => (p.ghost ? [...l, p.ghost] : l);
+  const shown = searching
+    ? search(withGhost(p.all), p.query, p.settings)
+    : sorted(p.ghost?.date.startsWith(key) ? withGhost(p.list) : p.list);
+  const real = shown.filter((e) => e.id !== p.ghost?.id);
   const groups: Record<string, Entry[]> = {};
-  for (const e of sorted(all)) (groups[e.date] = groups[e.date] || []).push(e);
+  for (const e of shown) (groups[e.date] = groups[e.date] || []).push(e);
+  const thisYear = String(new Date().getFullYear());
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={MONTHS[p.vm]} />
-      <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}>
-        {Object.keys(groups).length === 0 ? <Text style={[T.body, muted, { paddingVertical: 12 }]}>Keine Ausgaben in diesem Monat.</Text> : null}
-        {Object.keys(groups).map((d) => {
-          const sum = groups[d].filter((e) => e !== p.ghost && e.id !== p.ghost?.id).reduce((a, e) => a + e.amount, 0);
-          return (
-            <View key={d}>
-              <View style={[s.wrapRow, { marginTop: 14, marginBottom: 2 }]}>
-                <Text style={[T.small, muted, { fontWeight: '700' }]}>{longDay(d)}</Text>
-                <Text style={[T.small, muted, T.num, { fontWeight: '700' }]}>{euro(sum)}</Text>
-              </View>
-              {groups[d].map((e) =>
-                p.ghost && e.id === p.ghost.id ? (
-                  <View key={e.id + '-gone'} accessibilityLiveRegion="polite" style={[s.item, { borderTopColor: t.edge }]}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[T.body, muted]}>Gelöscht: {e.what || envName(p.settings, e.env)}</Text>
-                      <Text style={[T.small, muted, T.num]}>{euro(e.amount)}</Text>
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={searching ? 'Suche' : MONTHS[p.vm] + (String(p.vy) !== thisYear ? ` ${p.vy}` : '')} />
+      <TextInput
+        value={p.query}
+        onChangeText={p.onQuery}
+        placeholder="Alle Monate durchsuchen"
+        placeholderTextColor={t.faint}
+        accessibilityLabel="Ausgaben durchsuchen"
+        returnKeyType="search"
+        autoCorrect={false}
+        style={[s.field, { marginTop: 12, backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
+      />
+      {searching ? (
+        <Text accessibilityLiveRegion="polite" style={[T.small, ink, T.num, { marginHorizontal: 14, marginTop: 10, fontWeight: '600', fontSize: 14 }]}>
+          {real.length === 0 ? 'Keine Treffer.' : `${real.length} Treffer, zusammen ${euro(real.reduce((a, e) => a + e.amount, 0))}`}
+        </Text>
+      ) : null}
+      {shown.length || !searching ? (
+        <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}>
+          {shown.length === 0 ? <Text style={[T.body, muted, { paddingVertical: 12 }]}>Keine Ausgaben in diesem Monat.</Text> : null}
+          {Object.keys(groups).map((d) => {
+            const sum = groups[d].filter((e) => e.id !== p.ghost?.id).reduce((a, e) => a + e.amount, 0);
+            return (
+              <View key={d}>
+                <View style={[s.wrapRow, { marginTop: 14, marginBottom: 2 }]}>
+                  <Text style={[T.small, muted, { fontWeight: '700' }]}>{longDay(d)}{d.startsWith(thisYear) ? '' : ` ${d.slice(0, 4)}`}</Text>
+                  <Text style={[T.small, muted, T.num, { fontWeight: '700' }]}>{euro(sum)}</Text>
+                </View>
+                {groups[d].map((e) =>
+                  e.id === p.ghost?.id ? (
+                    <View key={e.id + '-gone'} accessibilityLiveRegion="polite" style={[s.item, { borderTopColor: t.edge }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[T.body, muted]}>Gelöscht: {e.what || envName(p.settings, e.env)}</Text>
+                        <Text style={[T.small, muted, T.num]}>{euro(e.amount)}</Text>
+                      </View>
+                      <TintButton label="Rückgängig" onPress={p.onUndo} />
                     </View>
-                    <TintButton label="Rückgängig" onPress={p.onUndo} />
-                  </View>
-                ) : (
-                  <ItemRow key={e.id} e={e} settings={p.settings} onDelete={() => p.onDelete(e)} />
-                ),
-              )}
-            </View>
-          );
-        })}
-      </Glass>
+                  ) : (
+                    <ItemRow key={e.id} e={e} settings={p.settings} showDate={false} onEdit={() => p.onEdit(e)} onDelete={() => p.onDelete(e)} />
+                  ),
+                )}
+              </View>
+            );
+          })}
+        </Glass>
+      ) : null}
     </Screen>
   );
 }
 
-/* ---------------- Ausgabe erfassen ---------------- */
+/* ---------------- Ausgabe erfassen und bearbeiten ---------------- */
 export function EntryScreen(p: {
-  settings: Settings; getList: (key: string) => Entry[] | undefined; ensureMonth: (key: string) => void;
-  lastEnv: string | null; onCancel: () => void; onSave: (e: Entry) => void;
+  settings: Settings; getList: (key: string) => Entry[]; all: Entry[];
+  /** Beim Bearbeiten die bisherige Ausgabe. */
+  edit?: Entry;
+  lastEnv: string | null; onCancel: () => void; onSave: (e: Entry) => void; onSetup: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
-  const [cents, setCents] = useState('');
-  const [what, setWhat] = useState('');
-  const [date, setDate] = useState(iso(new Date()));
-  const [warn, setWarn] = useState(false);
   const envs = p.settings.env;
-  const [env, setEnv] = useState<string | null>(p.lastEnv && envs.some((e) => e.id === p.lastEnv) ? p.lastEnv : envs[0]?.id ?? null);
+  const known = (id: string | null | undefined) => (id && envs.some((e) => e.id === id) ? id : null);
+  const [cents, setCents] = useState(p.edit ? String(p.edit.amount) : '');
+  const [what, setWhat] = useState(p.edit?.what ?? '');
+  const [date, setDate] = useState(p.edit?.date ?? iso(new Date()));
+  const [warn, setWarn] = useState(false);
+  const [env, setEnv] = useState<string | null>(p.edit ? known(p.edit.env) : known(p.lastEnv) ?? envs[0]?.id ?? null);
   const amt = parseInt(cents || '0', 10);
-  const k = date.slice(0, 7);
-  useEffect(() => { p.ensureMonth(k); }, [k]);
+  const ideas = useMemo(() => suggestions(p.all, what, p.settings), [p.all, what, p.settings]);
 
-  const press = (d: string) => {
-    const r = pushDigits(cents, d);
+  const press = (key: string) => {
+    if (key === '⌫') { setCents(cents.slice(0, -1)); setWarn(false); return; }
+    const r = pushDigits(cents, key);
     setCents(r.cents);
     setWarn(r.tooBig);
   };
@@ -302,92 +301,72 @@ export function EntryScreen(p: {
   };
 
   let hint: string, hintRed = false;
-  const list = p.getList(k);
-  if (warn) { hint = 'Höchstens 10.000.000,00 € pro Ausgabe.'; hintRed = true; }
-  else if (!env) { hint = 'Lege zuerst unter „Budget einrichten“ einen Umschlag an.'; hintRed = true; }
-  else if (!list) hint = 'Lade …';
+  if (warn) { hint = 'Höchstens 10.000.000,00 € pro Ausgabe.'; hintRed = true; }
+  else if (!envs.length) { hint = 'Lege zuerst einen Umschlag an.'; hintRed = true; }
+  else if (!env) { hint = 'Wähle einen Umschlag aus.'; hintRed = true; }
   else {
-    const [y, m] = k.split('-').map(Number);
-    const e = calc(p.settings, list, y, m - 1).envs.find((x) => x.id === env)!;
+    const [y, m] = date.split('-').map(Number);
+    const others = p.getList(date.slice(0, 7)).filter((e) => e.id !== p.edit?.id);
+    const e = calc(p.settings, others, y, m - 1).envs.find((x) => x.id === env)!;
     const after = e.left - amt;
     if (!amt) { hint = e.left < 0 ? `${e.name} ist schon ${euro(-e.left)} über dem Budget.` : `In ${e.name} sind noch ${euro(e.left)} frei.`; hintRed = e.left < 0; }
     else if (after >= 0) hint = `Danach bleiben in ${e.name} noch ${euro(after)}.`;
     else { hint = `Damit liegt ${e.name} ${euro(-after)} über dem Budget.`; hintRed = true; }
   }
   const isToday = date === iso(new Date());
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', '⌫'];
+  const save = () => {
+    if (!env || !amt) return;
+    const base = p.edit ?? { id: uid(), t: new Date().toISOString() };
+    p.onSave({ id: base.id, t: base.t, amount: amt, what: what.trim(), env, date });
+  };
 
   return (
-    <Screen>
-      <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title="Neue Ausgabe" />
-      <View style={{ height: 76, justifyContent: 'center', marginTop: 8, paddingHorizontal: 6 }}>
-        <Text
-          accessibilityLiveRegion="polite"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.4}
-          style={[T.num, { fontSize: 62, fontWeight: '800', letterSpacing: -2, color: amt ? t.accent : t.faint }]}
-        >
-          {euro(amt)}
-        </Text>
-      </View>
+    <View style={{ flex: 1 }}>
+      <Screen bottomSpace={92}>
+        <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title={p.edit ? 'Ausgabe ändern' : 'Neue Ausgabe'} />
+        <Amount cents={amt} />
+        <Keypad onKey={press} />
 
-      <Glass style={{ padding: 14 }}>
-        <Text style={[s.label, muted]}>Wofür</Text>
-        <TextInput
-          value={what}
-          onChangeText={setWhat}
-          placeholder="z. B. Bäckerei"
-          placeholderTextColor={t.faint}
-          returnKeyType="done"
-          style={[s.field, { backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
-        />
-        <Text style={[s.label, muted, { marginTop: 14 }]}>Datum</Text>
-        <View style={[s.row, { gap: 8 }]}>
-          <GlassButton label="‹" accessibilityLabel="Einen Tag früher" onPress={() => shiftDay(-1)} textStyle={{ fontSize: 22 }} />
-          <Text style={[T.body, ink, { flex: 1, textAlign: 'center', fontWeight: '600' }]}>
-            {isToday ? 'Heute' : dayLabel(date) === 'gestern' ? 'Gestern' : longDay(date)}
-          </Text>
-          <View style={{ opacity: isToday ? 0.3 : 1 }}>
-            <GlassButton label="›" accessibilityLabel="Einen Tag später" onPress={() => shiftDay(1)} textStyle={{ fontSize: 22 }} />
-          </View>
-        </View>
-        <Text style={[s.label, muted, { marginTop: 14 }]}>Aus welchem Umschlag</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {envs.map((e) => (
-            <Chip key={e.id} label={e.name.trim() || 'Ohne Namen'} selected={e.id === env} onPress={() => setEnv(e.id)} />
-          ))}
-        </View>
-        <Text style={[T.small, { minHeight: 40, marginTop: 12, marginHorizontal: 4, fontSize: 14 }, hintRed ? [red, { fontWeight: '600' }] : muted]}>{hint}</Text>
-      </Glass>
-
-      <View style={{ gap: 8, marginTop: 14 }}>
-        {[0, 3, 6, 9].map((start) => (
-          <View key={start} style={{ flexDirection: 'row', gap: 8 }}>
-            {keys.slice(start, start + 3).map((key) => (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={key === '⌫' ? 'Letzte Ziffer löschen' : key}
-                onPress={() => (key === '⌫' ? (setCents(cents.slice(0, -1)), setWarn(false)) : press(key))}
-                style={({ pressed }) => [{ flex: 1 }, pressed && { transform: [{ scale: 0.95 }] }]}
-              >
-                <Glass radius={26} style={{ height: 52, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={[ink, { fontSize: 22, fontWeight: '600' }]}>{key}</Text>
-                </Glass>
-              </Pressable>
+        <Glass style={{ padding: 14, marginTop: 14 }}>
+          <Text style={[T.small, { marginHorizontal: 4, marginBottom: 12, fontSize: 14 }, hintRed ? [red, { fontWeight: '600' }] : muted]}>{hint}</Text>
+          {!envs.length ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ alignSelf: 'flex-start', marginBottom: 12 }} /> : null}
+          <Text style={[s.label, muted]}>Wofür</Text>
+          <TextInput
+            value={what}
+            onChangeText={setWhat}
+            placeholder="z. B. Bäckerei"
+            placeholderTextColor={t.faint}
+            accessibilityLabel="Wofür"
+            returnKeyType="done"
+            style={[s.field, { backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
+          />
+          {ideas.length ? (
+            <View style={s.chips}>
+              {ideas.map((i) => (
+                <TintButton key={i.what} label={i.what} onPress={() => { setWhat(i.what); if (i.env) setEnv(i.env); }} style={{ maxWidth: '100%' }} />
+              ))}
+            </View>
+          ) : null}
+          <Text style={[s.label, muted, { marginTop: 14 }]}>Aus welchem Umschlag</Text>
+          <View role="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {envs.map((e) => (
+              <Chip key={e.id} label={e.name.trim() || 'Ohne Namen'} selected={e.id === env} onPress={() => setEnv(e.id)} />
             ))}
           </View>
-        ))}
-      </View>
-
-      <PrimaryButton
-        label="Ausgabe speichern"
-        disabled={!amt || !env}
-        style={{ marginTop: 14 }}
-        onPress={() => env && amt && p.onSave({ id: uid(), amount: amt, what: what.trim(), env, date, t: new Date().toISOString() })}
-      />
-    </Screen>
+          <Text style={[s.label, muted, { marginTop: 14 }]}>Datum</Text>
+          <View style={[s.row, { gap: 8 }]}>
+            <IconButton accessibilityLabel="Einen Tag früher" onPress={() => shiftDay(-1)}><Icon name="back" size={20} color={t.ink} width={2.5} /></IconButton>
+            <Text style={[T.body, ink, { flex: 1, textAlign: 'center', fontWeight: '600' }]}>
+              {isToday ? 'Heute' : dayLabel(date) === 'gestern' ? 'Gestern' : longDay(date)}
+            </Text>
+            <IconButton accessibilityLabel="Einen Tag später" disabled={isToday} onPress={() => shiftDay(1)}><Icon name="next" size={20} color={t.ink} width={2.5} /></IconButton>
+          </View>
+        </Glass>
+      </Screen>
+      <BottomAction>
+        <PrimaryButton label={p.edit ? 'Änderung speichern' : 'Ausgabe speichern'} solid disabled={!amt || !env} onPress={save} />
+      </BottomAction>
+    </View>
   );
 }
 
@@ -419,7 +398,7 @@ export function SavedScreen(p: { settings: Settings; entry: Entry; list: Entry[]
 
 /* ---------------- Budget einrichten ---------------- */
 export type BackupProps = {
-  last: string | null; ready: boolean; msg: { text: string; error?: boolean } | null;
+  last: string | null; msg: { text: string; error?: boolean } | null;
   onExport: () => void; onImport: () => void;
 };
 
@@ -494,13 +473,13 @@ export function SetupScreen(p: {
           <Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 4, fontSize: 14 }]}>
             {p.firstRun
               ? 'Hast du schon eine Sicherung? Dann lies sie hier ein, statt alles neu einzutragen.'
-              : 'Deine Daten liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.'}
+              : 'Ausgaben, Gewohnheiten und Sparziele liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.'}
           </Text>
           <Text style={[T.small, ink, { marginHorizontal: 4, marginTop: 8, fontWeight: '600', fontSize: 14 }]}>
             Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            <TintButton label={p.backup.ready ? 'Sicherung speichern' : 'Lade …'} onPress={p.backup.onExport} />
+            <TintButton label="Sicherung speichern" onPress={p.backup.onExport} />
             <TintButton label="Sicherung einlesen" onPress={p.backup.onImport} />
           </View>
           {p.backup.msg ? (
@@ -520,12 +499,9 @@ const s = StyleSheet.create({
   welcomeIcon: { width: 96, height: 96, borderRadius: 22 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 10, rowGap: 2 },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  arrow: { fontSize: 26, fontWeight: '500', marginTop: -3 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  itemMain: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: StyleSheet.hairlineWidth * 2 },
   label: { fontSize: 14, fontWeight: '600', marginHorizontal: 4, marginBottom: 6 },
   field: { height: 46, borderRadius: 23, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
-  notice: { marginTop: 12, paddingLeft: 16, paddingRight: 4, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
 });
-
-export type { Theme };

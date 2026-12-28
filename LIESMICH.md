@@ -1,7 +1,14 @@
 # Ausgaben – App für iPhone und Android
 
-Eine echte App (React Native mit Expo): Tagesbudget, Umschläge, Ausgaben erfassen,
-frühere Monate ansehen. Alle Daten bleiben auf deinem Handy.
+Ausgabenplaner mit Gewohnheiten und Sparzielen (React Native mit Expo).
+Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
+
+- **Budget:** Tagesbudget, Umschläge, Ausgaben erfassen, ändern (antippen), löschen
+  und über alle Monate durchsuchen. Beim Tippen schlägt die App vor, was du oft einträgst.
+- **Gewohnheiten:** abhaken, Wochentage festlegen, Serien und Monatskalender zum Nachtragen.
+- **Sparziele:** einzahlen, entnehmen, Fortschritt sehen.
+- **Rückblick:** Vergleich mit dem Vormonat, letzte sechs Monate, wohin das Geld ging.
+- **Sicherung:** alles zusammen als eine Datei speichern und wieder einlesen.
 
 ## Als App auf dem iPhone-Home-Bildschirm (kostenlos, empfohlen)
 
@@ -37,8 +44,8 @@ siehst du andere Daten als in der App. Deshalb:
 **Sicherung:** Über das Zahnrad (Budget einrichten) ganz unten auf **Sicherung speichern**
 tippen und **In Dateien sichern** wählen, am besten in iCloud Drive. Zum
 Wiederherstellen (z. B. auf einem neuen iPhone) dort **Sicherung einlesen** und die
-Datei auswählen. Eingelesene Ausgaben kommen zu den vorhandenen dazu, nichts wird
-doppelt. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
+Datei auswählen. Ausgaben, Gewohnheiten und Sparziele kommen zu den vorhandenen dazu, nichts wird
+doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
 
 ## Mit Expo Go testen (braucht den PC)
@@ -88,17 +95,20 @@ eigenständige App mit eigenem Symbol:
 
 | Datei | Inhalt |
 |---|---|
-| `App.tsx` | Steuerung: welcher Screen, Laden und Speichern |
-| `src/logic.ts` | Rechenlogik: Tagesbudget, Umschläge, Beträge lesen und formatieren |
-| `src/screens.tsx` | Übersicht, Liste, Ausgabe erfassen, Bestätigung, Budget einrichten |
-| `src/ui.tsx` | Glasflächen, Buttons, Umschlag-Auswahl |
-| `src/theme.ts` | Farben für hell und dunkel |
+| `App.tsx` | Steuerung: welcher Bildschirm, Laden und Speichern |
+| `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
+| `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
+| `src/screens.tsx` | Budget: Übersicht, Liste, Erfassen, Einrichten, Begrüßung |
+| `src/habitScreens.tsx`, `src/goalScreens.tsx`, `src/reviewScreen.tsx` | die anderen Bereiche |
+| `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
 | `src/storage.ts` | Speichern auf dem Gerät |
-| `src/backup.ts`, `src/backup.web.ts` | Sicherung als Datei speichern und einlesen (App bzw. Browser) |
+| `src/backupData.ts` | Inhalt der Sicherung erzeugen und prüfen |
+| `src/backup.ts`, `src/backup.web.ts` | Sicherungsdatei speichern und öffnen (App bzw. Browser) |
+| `tests/` | Tests der Rechenlogik, `npm run check` prüft alles |
 | `public/` | Web-App: Symbol, Manifest, Offline-Speicher (`sw.js`) |
-| `netlify.toml` | Einstellungen für die Veröffentlichung auf Netlify |
-| `.github/workflows/pages.yml` | Veröffentlichung auf GitHub Pages |
+| `.github/workflows/pages.yml` | Prüfen und Veröffentlichen auf GitHub Pages |
 | `app.config.js` | Unterordner für die Web-Version (`EXPO_BASE_URL`) |
+| `netlify.toml` | Einstellungen für die Veröffentlichung auf Netlify |
 
 Hell und dunkel folgen automatisch der Einstellung des Handys.
 Auf dem iPhone sind die Flächen weichgezeichnetes Glas, auf Android etwas dichter
