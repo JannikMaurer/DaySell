@@ -72,15 +72,15 @@ export function TasksScreen(p: {
   );
 }
 
-export function TaskEditScreen(p: { task?: Task; date: string | null; group?: string; today: string; onCancel: () => void; onSave: (d: TaskDraft) => void; onDelete?: () => void }) {
-  const old = p.task;
-  const [title, setTitle] = useState(old?.title ?? '');
-  const [group, setGroup] = useState(old?.group ?? p.group ?? GROUPS[0]);
-  const [date, setDate] = useState<string | null>(old ? old.date : p.date);
-  const [at, setAt] = useState<number | null>(old?.at ?? null);
-  const [rule, setRule] = useState<Rule | null>(old?.rule ?? null);
-  const [prio, setPrio] = useState(old?.prio ?? false);
-  const [note, setNote] = useState(old?.note ?? '');
+export function TaskEditScreen(p: { task?: Task; date: string | null; group?: string; /** Vorgabe vom Assistenten. */ draft?: TaskDraft; today: string; onCancel: () => void; onSave: (d: TaskDraft) => void; onDelete?: () => void }) {
+  const old = p.task, init = old ?? p.draft;
+  const [title, setTitle] = useState(init?.title ?? '');
+  const [group, setGroup] = useState(init?.group ?? p.group ?? GROUPS[0]);
+  const [date, setDate] = useState<string | null>(init ? init.date : p.date);
+  const [at, setAt] = useState<number | null>(init?.at ?? null);
+  const [rule, setRule] = useState<Rule | null>(init?.rule ?? null);
+  const [prio, setPrio] = useState(init?.prio ?? false);
+  const [note, setNote] = useState(init?.note ?? '');
   const move = (d: string | null) => {
     if (d && date && rule?.freq === 'week' && rule.days.includes(weekday(date))) setRule({ ...rule, days: sortDays([...rule.days.filter((x) => x !== weekday(date)), weekday(d)]) });
     setDate(d);

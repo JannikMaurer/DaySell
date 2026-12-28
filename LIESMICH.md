@@ -5,6 +5,9 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 
 - **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Heute steht in zwei
   Karten: oben Arbeit, Berufsschule oder Urlaub mit dem Ort aus dem Kalender, darunter alles Private.
+- **Assistent:** Auf Start einen Satz ansagen (Mikrofon der Tastatur) oder tippen, etwa „Klausur Mathe am
+  3. Februar um 9 Uhr“. Die App erkennt Art, Tag, Uhrzeit, Ort und Wiederholung, auch mehrere Termine auf
+  einmal, und zeigt alles vor dem Eintragen. Das läuft auf dem Gerät, ohne Internet.
 - **Kalender:** Jahr, Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
   Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
   Donnerstag“). Bei Serien lässt sich ein einzelner Termin, alle ab einem Tag oder die ganze
@@ -115,6 +118,7 @@ eigenständige App mit eigenem Symbol:
 | `App.tsx` | Steuerung: welcher Bildschirm, Laden und Speichern |
 | `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
 | `src/calendar.ts` | Kalender: Wiederholungen, Serien ändern, Feiertage, Suche |
+| `src/assistant.ts`, `src/assistantCard.tsx` | Assistent: Sätze verstehen, Feld auf Start |
 | `src/training.ts` | Ausbildung: Phasen, Urlaub, was heute ist, Nachrichten zum Wechsel, Plan einlesen |
 | `src/planSheet.tsx` | Eingelesenen Plan zeigen und eintragen |
 | `src/reminders.ts`, `src/ics.ts`, `src/handoff*.ts` | Erinnerungen, Kalenderdatei, Übergabe ans iPhone |

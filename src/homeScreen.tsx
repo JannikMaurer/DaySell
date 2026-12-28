@@ -23,7 +23,7 @@ export function Greeting({ name, width, max }: { name: string; width: number; ma
 }
 
 export function HomeScreen(p: {
-  name: string | null; today: string; minute: number; notice?: React.ReactNode; hint?: React.ReactNode;
+  name: string | null; today: string; minute: number; notice?: React.ReactNode; hint?: React.ReactNode; /** Feld zum Ansagen. */ assistant: React.ReactNode;
   /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ work: WorkDay | null; change: string[]; holiday?: string;
   events: Occ[]; tasks: TaskItem[]; bills: Bill[]; habits: { due: number; done: number; open: number }; budget: MonthCalc; soon: Occ[];
   advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
@@ -92,6 +92,7 @@ export function HomeScreen(p: {
           </View>
         </Card>
       ) : null}
+      {p.name == null ? null : p.assistant}
       {p.hint}
 
       {hasJob ? (

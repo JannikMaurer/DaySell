@@ -7,12 +7,12 @@ import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plur
 import { emptyHabits, mergeHabits, newHabit, putHabit, removeHabit, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
 import {
-  addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
+  addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, newEvent, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
   type CalData, type Draft, type Occ,
 } from './src/calendar';
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
 import { markHanded, pending, reminders } from './src/reminders';
-import { catchUp, clearDone, newTask, openNow, toggleTask, type Task } from './src/tasks';
+import { catchUp, clearDone, newTask, openNow, toggleTask, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
 import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
@@ -41,6 +41,8 @@ import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
 import { PlanSheet } from './src/planSheet';
 import { VacationSheet } from './src/vacationSheet';
+import { AssistantCard } from './src/assistantCard';
+import { toDraft, toTask } from './src/assistant';
 import type { AreaId } from './src/areas';
 import { nowMinute, scrollFor } from './src/timeline';
 
@@ -48,14 +50,14 @@ import { nowMinute, scrollFor } from './src/timeline';
 type Route =
   | { n: Tab }
   | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'vision' }
-  | { n: 'task'; id?: string; date?: string | null; group?: string }
+  | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
   | { n: 'habits' } | { n: 'goals' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
   | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
   | { n: 'event'; id: string; at: string }
-  | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number; school?: boolean }
+  | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number; school?: boolean; draft?: Draft }
   | { n: 'habit'; id: string } | { n: 'habitEdit'; id?: string }
   | { n: 'goal'; id: string } | { n: 'goalEdit'; id?: string }
   | { n: 'pay'; id: string; take: boolean };
@@ -94,6 +96,8 @@ function Main() {
   const [done, setDone] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanFile | null>(null); // eingelesen, wartet auf „Eintragen“
   const calScroll = useRef<number | null>(null);
+  /** Text im Assistenten, solange ein Eintrag daraus im großen Formular offen ist. */
+  const say = useRef('');
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
   const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, photos });
   const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
@@ -426,6 +430,24 @@ function Main() {
             minute={minute}
             notice={noticeEl}
             hint={hint}
+            assistant={
+              <AssistantCard
+                today={today}
+                minute={minute}
+                memo={say}
+                onSave={(list) => {
+                  const events = list.filter((x) => x.said.what !== 'aufgabe' && x.start).map((x) => newEvent(toDraft(x.said, x.start!))), added = list.filter((x) => x.said.what === 'aufgabe').map((x) => newTask(toTask(x.said, x.start)));
+                  const ids = new Set([...events, ...added].map((x) => x.id));
+                  if (events.length) writeCalendar((c) => ({ ...c, events: [...c.events, ...events] }));
+                  if (added.length) writeTasks((l) => [...l, ...added]);
+                  return () => {
+                    if (events.length) writeCalendar((c) => ({ ...c, events: c.events.filter((e) => !ids.has(e.id)) }));
+                    if (added.length) writeTasks((l) => l.filter((x) => !ids.has(x.id)));
+                  };
+                }}
+                onDetail={(x) => (x.said.what === 'aufgabe' ? push({ n: 'task', draft: toTask(x.said, x.start) }) : push({ n: 'eventEdit', date: x.start ?? today, draft: toDraft(x.said, x.start ?? today) }))}
+              />
+            }
             work={work}
             change={change}
             holiday={calendar.show.holidays ? holiday(today, calendar.land) : undefined}
@@ -519,11 +541,13 @@ function Main() {
             task={old}
             date={top.date ?? null}
             group={top.group}
+            draft={top.draft}
             today={today}
             onCancel={() => pop()}
             onSave={(d) => {
               // Wird aus einer einmaligen Aufgabe eine Serie oder umgekehrt, fängt das Abhaken neu an.
               writeTasks((l) => putIn(l, old ? { ...old, ...d, title: d.title.trim(), done: !old.rule === !d.rule ? old.done : [] } : newTask(d)));
+              if (top.draft) say.current = '';
               pop();
             }}
             onDelete={old ? () => remove('Aufgabe löschen?', `„${old.title}“ wird gelöscht.`, () => writeTasks((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
@@ -751,12 +775,14 @@ function Main() {
       }
       case 'eventEdit': {
         const ev = calendar.events.find((e) => e.id === top.id);
-        const base = (ev && top.at && occAt(ev, top.at)) || undefined;
+        // Vom Assistenten: ein neuer Termin, der schon ausgefüllt ist.
+        const made = top.draft && { ...top.draft, id: 'neu', skip: [] };
+        const base = made ? { ev: made, start: made.start, end: made.end, key: 'neu' } : (ev && top.at && occAt(ev, top.at)) || undefined;
         const date = top.date ?? today;
         return (
           <EventEditScreen
             base={base}
-            copy={top.copy}
+            copy={top.copy || !!made}
             date={date}
             minute={top.minute ?? (date === today ? Math.min(23, now.getHours() + 1) * 60 : 9 * 60)}
             today={today}
@@ -765,7 +791,8 @@ function Main() {
             onCancel={() => pop()}
             onSave={(d, scope) => {
               calScroll.current = d.from == null ? null : scrollFor(d.from);
-              if (!base || top.copy) {
+              if (!base || top.copy || made) {
+                if (made) say.current = '';
                 writeCalendar((c) => ({ ...c, events: addEvent(c.events, d) }));
                 // Der neue Termin soll zu sehen sein, also notfalls den Filter lösen und aus dem Jahr in den Monat gehen.
                 setPos((x) => ({ ...x, view: x.view === 'year' ? 'month' : x.view, date: d.start, cal: x.cal === 'all' || (x.cal === 'ausbildung') === !!d.art ? x.cal : 'all' }));
