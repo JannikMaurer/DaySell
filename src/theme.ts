@@ -23,6 +23,8 @@ const light = {
   sel: '#4A0D2E',
   selText: '#FFFFFF',
   blobs: ['#F38DBB', '#FBCFE2', '#E9A0CF'],
+  // Farben der Termine. Alle Paare sind auch bei Farbfehlsichtigkeit unterscheidbar.
+  cat: { privat: '#C8186C', arbeit: '#2046B4', gesund: '#316026', familie: '#9657E8', freizeit: '#B16F23', geburtstag: '#278CAE' },
 };
 
 const dark: typeof light = {
@@ -47,6 +49,7 @@ const dark: typeof light = {
   sel: '#FCEAF3',
   selText: '#1D0915',
   blobs: ['#8C1C5B', '#4B0F34', '#6E1749'],
+  cat: { privat: '#E8478F', arbeit: '#096ACB', gesund: '#477B3B', familie: '#9172FE', freizeit: '#D2865B', geburtstag: '#30ACC6' },
 };
 
 export type Theme = typeof light;

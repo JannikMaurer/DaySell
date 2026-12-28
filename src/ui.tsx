@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import React, { useRef } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Svg, { Path } from 'react-native-svg';
@@ -99,9 +99,10 @@ const ICONS = {
   wallet: 'M4 5h14a2 2 0 0 1 2 2v1M4 5a2 2 0 0 0 0 4h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM17 14.5h.01',
   habits: 'M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3',
   goal: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
-  chart: 'M18 20V10M12 20V4M6 20v-6',
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
+  calendar: 'M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18',
+  repeat: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
   check: 'M20 6 9 17l-5-5',
   back: 'M15 18l-6-6 6-6',
   next: 'M9 18l6-6-6-6',
@@ -259,20 +260,94 @@ export function Headline({ head, sub, over }: { head: string; sub?: string; over
   );
 }
 
-/** Monat mit Pfeilen links und rechts. */
-export function MonthNav({ label, onPrev, onNext, canNext }: { label: string; onPrev: () => void; onNext: () => void; canNext: boolean }) {
+/** Zeitraum mit Pfeilen links und rechts, meist ein Monat. Mit onLabel lässt sich auch die Mitte antippen. */
+export function MonthNav({ label, onPrev, onNext, canNext = true, unit = ['Vorheriger Monat', 'Nächster Monat'], onLabel, minLabel }: {
+  label: string; onPrev: () => void; onNext: () => void; canNext?: boolean; unit?: [string, string]; onLabel?: () => void;
+  /** Feste Breite der Mitte, damit die Pfeile beim Blättern nicht wandern. */
+  minLabel?: number;
+}) {
   const { t, ink } = useStyles();
+  const text = <Text numberOfLines={1} style={[T.h2, ink, { fontSize: 15, textAlign: 'center', minWidth: minLabel }]}>{label}</Text>;
   return (
     <Glass radius={22} style={{ height: 44, flexDirection: 'row', alignItems: 'center' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Vorheriger Monat" onPress={onPrev} style={styles.x}>
+      <Pressable accessibilityRole="button" accessibilityLabel={unit[0]} onPress={onPrev} style={styles.x}>
         <Icon name="back" size={20} color={t.ink} width={2.5} />
       </Pressable>
-      <Text style={[T.h2, ink, { fontSize: 15 }]}>{label}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Nächster Monat" disabled={!canNext} onPress={onNext} style={[styles.x, !canNext && { opacity: 0.3 }]}>
+      {onLabel ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}, anderen Monat wählen`} onPress={onLabel} style={({ pressed: p }) => [{ height: 44, justifyContent: 'center' }, p && { opacity: 0.6 }]}>{text}</Pressable>
+      ) : text}
+      <Pressable accessibilityRole="button" accessibilityLabel={unit[1]} disabled={!canNext} onPress={onNext} style={[styles.x, !canNext && { opacity: 0.3 }]}>
         <Icon name="next" size={20} color={t.ink} width={2.5} />
       </Pressable>
     </Glass>
   );
+}
+
+/** Umschalter zwischen gleichwertigen Ansichten. */
+export function Segments<V extends string>({ label, items, value, onChange }: { label: string; items: { id: V; label: string }[]; value: V; onChange: (v: V) => void }) {
+  const { t } = useStyles();
+  return (
+    <View role="radiogroup" aria-label={label} style={{ flexDirection: 'row', height: 48, borderRadius: 24, padding: 2, backgroundColor: t.track }}>
+      {items.map((i) => {
+        const on = i.id === value;
+        return (
+          <Pressable key={i.id} role="radio" aria-checked={on} accessibilityLabel={i.label} onPress={() => onChange(i.id)} style={[{ flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, on && { backgroundColor: t.sel }]}>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: on ? t.selText : t.muted }}>{i.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Zeile zum Ein- und Ausschalten. */
+export function Switch({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (on: boolean) => void }) {
+  const { t, ink, muted } = useStyles();
+  return (
+    <Pressable role="switch" aria-checked={on} accessibilityLabel={label} onPress={() => onChange(!on)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[T.body, ink, { fontWeight: '600' }]}>{label}</Text>
+        {hint ? <Text style={[T.small, muted]}>{hint}</Text> : null}
+      </View>
+      <View style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: on ? t.btn : t.faint, alignItems: on ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF' }} />
+      </View>
+    </Pressable>
+  );
+}
+
+/** Auswahl, die von unten über den Bildschirm kommt. Tippen daneben schließt sie. */
+export function Sheet({ title, text, onClose, children }: { title: string; text?: string; onClose: () => void; children: React.ReactNode }) {
+  const { t, ink, muted } = useStyles();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal transparent visible animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: 10, paddingBottom: Math.max(insets.bottom, 10) }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(29,9,21,0.5)' }]} />
+        <View style={{ width: '100%', maxWidth: 540, borderRadius: 32, padding: 18, gap: 10, backgroundColor: t.bg, borderWidth: 1, borderColor: t.edge }}>
+          <Text accessibilityRole="header" style={[T.h2, ink, { fontSize: 19, marginHorizontal: 4 }]}>{title}</Text>
+          {text ? <Text style={[T.body, muted, { marginHorizontal: 4 }]}>{text}</Text> : null}
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Wischen nach links oder rechts zum Blättern. Senkrechtes Scrollen bleibt unberührt. */
+export function useSwipe(onLeft: () => void, onRight: () => void) {
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const at = (e: any) => { const p = e.nativeEvent.changedTouches?.[0] ?? e.nativeEvent; return { x: p.pageX as number, y: p.pageY as number }; };
+  return {
+    onTouchStart: (e: any) => { from.current = (e.nativeEvent.touches?.length ?? 1) > 1 ? null : at(e); },
+    onTouchCancel: () => { from.current = null; },
+    onTouchEnd: (e: any) => {
+      if (!from.current) return;
+      const p = at(e), dx = p.x - from.current.x, dy = p.y - from.current.y;
+      from.current = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) (dx < 0 ? onLeft : onRight)();
+    },
+  };
 }
 
 /** Emoji auf getönter Fläche. */
@@ -348,15 +423,15 @@ export function Keypad({ onKey }: { onKey: (key: string) => void }) {
   );
 }
 
-export type Tab = 'overview' | 'habits' | 'goals' | 'review';
+export type Tab = 'overview' | 'calendar' | 'habits' | 'goals';
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'overview', label: 'Budget', icon: 'wallet' },
   { id: 'habits', label: 'Gewohnheiten', icon: 'habits' },
+  { id: 'calendar', label: 'Kalender', icon: 'calendar' },
   { id: 'goals', label: 'Sparziele', icon: 'goal' },
-  { id: 'review', label: 'Rückblick', icon: 'chart' },
 ];
 
-/** Leiste unten: vier Bereiche, in der Mitte das Plus für eine neue Ausgabe. */
+/** Leiste unten: vier Bereiche, in der Mitte das Plus: im Kalender für einen Termin, sonst für eine Ausgabe. */
 export function TabBar({ tab, openHabits, onTab, onNew }: { tab: Tab; openHabits: number; onTab: (t: Tab) => void; onNew: () => void }) {
   const { t } = useStyles();
   const insets = useSafeAreaInsets();
@@ -386,16 +461,17 @@ export function TabBar({ tab, openHabits, onTab, onNew }: { tab: Tab; openHabits
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: 10, bottom: Math.max(insets.bottom - 8, 10), alignItems: 'center' }}>
       <Glass dense radius={34} style={{ width: '100%', maxWidth: 540, height: 68 }}>
         <View role="tablist" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
-          {TABS.slice(0, 2).map(item)}
+          {/* Beide Hälften gleich breit, damit das Plus genau in der Mitte sitzt. */}
+          <View style={styles.half}>{TABS.slice(0, 2).map(item)}</View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Ausgabe erfassen"
+            accessibilityLabel={tab === 'calendar' ? 'Termin anlegen' : 'Ausgabe erfassen'}
             onPress={onNew}
             style={({ pressed: p }) => [styles.add, { backgroundColor: t.btn }, p && pressed]}
           >
             <Icon name="plus" size={26} color={t.btnText} width={2.6} />
           </Pressable>
-          {TABS.slice(2).map(item)}
+          <View style={styles.half}>{TABS.slice(2).map(item)}</View>
         </View>
       </Glass>
     </View>
@@ -411,6 +487,7 @@ const styles = StyleSheet.create({
   side: { minWidth: 84 },
   notice: { marginTop: 12, paddingLeft: 16, paddingRight: 4, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
   tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  half: { flex: 1, minWidth: 0, flexDirection: 'row' },
   add: { width: 52, height: 52, borderRadius: 26, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 3, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

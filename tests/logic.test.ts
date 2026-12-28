@@ -7,6 +7,7 @@ import {
 } from '../src/habits';
 import { addMove, canRemoveMove, cleanGoals, left, mergeGoals, monthsToGo, percent, saved, type Goal } from '../src/goals';
 import { lastMonths, replaceEntry, review, search, suggestions } from '../src/stats';
+import { emptyCalendar } from '../src/calendar';
 import { describeBackup, makeBackup, mergeMonths, parseBackup } from '../src/backupData';
 
 const settings: Settings = {
@@ -166,11 +167,11 @@ test('Sicherung: hin und zurück, alte Version, falsche Dateien', () => {
   const months = { '2026-12': [entry('2026-12-01', 1250, 'Bäcker')], '2026-10': [] };
   const habits = { habits: [habit()], log: { h: ['2026-12-01'] } };
   const goals: Goal[] = [{ id: 'g', name: 'Urlaub', icon: '🌴', target: 100, moves: [{ id: 'm', amount: 50, date: '2026-12-01', t: 'x' }] }];
-  const b = makeBackup({ settings, months, habits, goals });
+  const b = makeBackup({ settings, months, habits, goals, calendar: emptyCalendar() });
   const back = parseBackup(JSON.stringify(b));
   assert.deepEqual(back, b);
   assert.equal(describeBackup(back), '1 Ausgabe, 1 Gewohnheit und 1 Sparziel');
-  const { habits: _h, goals: _g, ...old } = b;
+  const { habits: _h, goals: _g, calendar: _c, ...old } = b;
   const v1 = parseBackup(JSON.stringify({ ...old, version: 1 }));
   assert.deepEqual(v1.months, back.months);
   assert.deepEqual(v1.habits, emptyHabits());
@@ -178,7 +179,7 @@ test('Sicherung: hin und zurück, alte Version, falsche Dateien', () => {
   assert.equal(describeBackup(v1), '1 Ausgabe');
   assert.throws(() => parseBackup('kaputt'), /keine Sicherung/);
   assert.throws(() => parseBackup('{"app":"x"}'), /keine Sicherung/);
-  assert.throws(() => parseBackup(JSON.stringify({ ...b, version: 3 })), /neueren/);
+  assert.throws(() => parseBackup(JSON.stringify({ ...b, version: 4 })), /neueren/);
   assert.throws(() => parseBackup(JSON.stringify({ ...b, settings: {} })), /beschädigt/);
 });
 

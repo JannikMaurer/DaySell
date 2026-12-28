@@ -6,6 +6,8 @@ import {
   type Entry, type Row, type Settings,
 } from './logic';
 import { search, suggestions } from './stats';
+import { lastDay, type Occ } from './calendar';
+import { EventRow, leadOf } from './calendarScreen';
 import { type as T } from './theme';
 import {
   Amount, Bar, BottomAction, Chip, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, Keypad, MonthNav, PrimaryButton,
@@ -14,7 +16,7 @@ import {
 
 /* ---------------- Begrüßung ---------------- */
 /** Kurze Begrüßung beim Öffnen: Symbol, Tageszeit, Tagesbudget. Blendet sich selbst aus, Tippen überspringt. */
-export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: number; firstRun: boolean; onDone: () => void }) {
+export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: number; next: string | null; firstRun: boolean; onDone: () => void }) {
   const { t, ink, muted, red } = useStyles();
   const fade = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(0)).current;
@@ -53,6 +55,7 @@ export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: numb
             {p.firstRun ? 'Willkommen!' : greeting(now) + '!'}
           </Text>
           <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 8, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
+          {!p.firstRun && p.next ? <Text style={[T.body, ink, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23, fontWeight: '600' }]}>{p.next}</Text> : null}
           {!p.firstRun && p.openHabits ? (
             <Text style={[T.body, muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>
               {p.openHabits === 1 ? 'Eine Gewohnheit ist noch offen.' : `${p.openHabits} Gewohnheiten sind noch offen.`}
@@ -70,6 +73,8 @@ export function Overview(p: {
   onPrev: () => void; onNext: () => void; canNext: boolean;
   onSetup: () => void; onList: () => void; onEdit: (e: Entry) => void; notice?: React.ReactNode;
   backupHint: boolean; lastBackup: string | null;
+  /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
+  soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const narrow = useWindowDimensions().width < 360;
@@ -135,7 +140,16 @@ export function Overview(p: {
             {c.cur ? <Text style={[T.small, ink, { fontSize: 12, fontWeight: '700' }]}>Heute ist der {c.d}.</Text> : null}
             <Text style={[T.small, muted, { fontSize: 12 }]}>{c.n}.</Text>
           </View>
+          <TintButton label="Zum Rückblick" onPress={p.onReview} style={{ marginTop: 10, marginBottom: 6 }} />
         </Glass>
+
+        {c.cur && (p.soon.length || p.planned) ? (
+          <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 14 }}>
+            <Text style={[T.h2, ink]}>Demnächst</Text>
+            {p.planned ? <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Für Termine bis zum {c.n}. sind noch {euro(p.planned)} eingeplant.</Text> : null}
+            {p.soon.map((o) => <EventRow key={o.key} o={o} day={o.start < p.today && lastDay(o) >= p.today ? p.today : o.start} today={p.today} lead={leadOf(o, p.today)} onPress={() => p.onEvent(o)} />)}
+          </Glass>
+        ) : null}
 
         <Glass style={{ marginTop: 12, padding: 18, paddingBottom: 8 }}>
           <View style={s.wrapRow}>
@@ -275,16 +289,18 @@ export function EntryScreen(p: {
   settings: Settings; getList: (key: string) => Entry[]; all: Entry[];
   /** Beim Bearbeiten die bisherige Ausgabe. */
   edit?: Entry;
+  /** Vorausgefüllt, zum Beispiel aus einem Termin. */
+  draft?: Partial<Entry>;
   lastEnv: string | null; onCancel: () => void; onSave: (e: Entry) => void; onSetup: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const envs = p.settings.env;
   const known = (id: string | null | undefined) => (id && envs.some((e) => e.id === id) ? id : null);
-  const [cents, setCents] = useState(p.edit ? String(p.edit.amount) : '');
-  const [what, setWhat] = useState(p.edit?.what ?? '');
-  const [date, setDate] = useState(p.edit?.date ?? iso(new Date()));
+  const [cents, setCents] = useState(String(p.edit?.amount || p.draft?.amount || ''));
+  const [what, setWhat] = useState(p.edit?.what ?? p.draft?.what ?? '');
+  const [date, setDate] = useState(p.edit?.date ?? p.draft?.date ?? iso(new Date()));
   const [warn, setWarn] = useState(false);
-  const [env, setEnv] = useState<string | null>(p.edit ? known(p.edit.env) : known(p.lastEnv) ?? envs[0]?.id ?? null);
+  const [env, setEnv] = useState<string | null>(p.edit ? known(p.edit.env) : known(p.draft?.env) ?? known(p.lastEnv) ?? envs[0]?.id ?? null);
   const amt = parseInt(cents || '0', 10);
   const ideas = useMemo(() => suggestions(p.all, what, p.settings), [p.all, what, p.settings]);
 
@@ -316,8 +332,8 @@ export function EntryScreen(p: {
   const isToday = date === iso(new Date());
   const save = () => {
     if (!env || !amt) return;
-    const base = p.edit ?? { id: uid(), t: new Date().toISOString() };
-    p.onSave({ id: base.id, t: base.t, amount: amt, what: what.trim(), env, date });
+    const base = p.edit ?? { id: uid(), t: new Date().toISOString(), ev: p.draft?.ev };
+    p.onSave({ id: base.id, t: base.t, amount: amt, what: what.trim(), env, date, ...(base.ev ? { ev: base.ev } : {}) });
   };
 
   return (
@@ -473,7 +489,7 @@ export function SetupScreen(p: {
           <Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 4, fontSize: 14 }]}>
             {p.firstRun
               ? 'Hast du schon eine Sicherung? Dann lies sie hier ein, statt alles neu einzutragen.'
-              : 'Ausgaben, Gewohnheiten und Sparziele liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.'}
+              : 'Ausgaben, Termine, Gewohnheiten und Sparziele liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.'}
           </Text>
           <Text style={[T.small, ink, { marginHorizontal: 4, marginTop: 8, fontWeight: '600', fontSize: 14 }]}>
             Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}

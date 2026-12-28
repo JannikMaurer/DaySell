@@ -1,13 +1,18 @@
 # Ausgaben – App für iPhone und Android
 
-Ausgabenplaner mit Gewohnheiten und Sparzielen (React Native mit Expo).
+Ausgabenplaner mit Kalender, Gewohnheiten und Sparzielen (React Native mit Expo).
 Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 
 - **Budget:** Tagesbudget, Umschläge, Ausgaben erfassen, ändern (antippen), löschen
   und über alle Monate durchsuchen. Beim Tippen schlägt die App vor, was du oft einträgst.
+- **Kalender:** Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
+  Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
+  Donnerstag“). Bei Serien lässt sich ein einzelner Termin, alle ab einem Tag oder die ganze
+  Serie ändern. Geplante Kosten werden am Termin mit einem Tipp zur Ausgabe. Der Kalender zeigt
+  auch bundesweite Feiertage, Gewohnheiten und Ausgaben des Tages.
 - **Gewohnheiten:** abhaken, Wochentage festlegen, Serien und Monatskalender zum Nachtragen.
 - **Sparziele:** einzahlen, entnehmen, Fortschritt sehen.
-- **Rückblick:** Vergleich mit dem Vormonat, letzte sechs Monate, wohin das Geld ging.
+- **Rückblick** (im Budget)**:** Vergleich mit dem Vormonat, letzte sechs Monate, wohin das Geld ging.
 - **Sicherung:** alles zusammen als eine Datei speichern und wieder einlesen.
 
 ## Als App auf dem iPhone-Home-Bildschirm (kostenlos, empfohlen)
@@ -44,7 +49,7 @@ siehst du andere Daten als in der App. Deshalb:
 **Sicherung:** Über das Zahnrad (Budget einrichten) ganz unten auf **Sicherung speichern**
 tippen und **In Dateien sichern** wählen, am besten in iCloud Drive. Zum
 Wiederherstellen (z. B. auf einem neuen iPhone) dort **Sicherung einlesen** und die
-Datei auswählen. Ausgaben, Gewohnheiten und Sparziele kommen zu den vorhandenen dazu, nichts wird
+Datei auswählen. Ausgaben, Termine, Gewohnheiten und Sparziele kommen zu den vorhandenen dazu, nichts wird
 doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
 
@@ -97,8 +102,10 @@ eigenständige App mit eigenem Symbol:
 |---|---|
 | `App.tsx` | Steuerung: welcher Bildschirm, Laden und Speichern |
 | `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
+| `src/calendar.ts` | Kalender: Wiederholungen, Serien ändern, Feiertage, Suche |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
 | `src/screens.tsx` | Budget: Übersicht, Liste, Erfassen, Einrichten, Begrüßung |
+| `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx` | Kalender, Stundenplan, Termin ansehen und bearbeiten |
 | `src/habitScreens.tsx`, `src/goalScreens.tsx`, `src/reviewScreen.tsx` | die anderen Bereiche |
 | `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
 | `src/storage.ts` | Speichern auf dem Gerät |

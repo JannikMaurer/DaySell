@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Entry, Settings } from './logic';
 import { cleanHabits, type HabitData } from './habits';
 import { cleanGoals, type Goal } from './goals';
+import { cleanCalendar, type CalData } from './calendar';
 
 // Alles bleibt auf dem Gerät. Pro Monat ein Eintrag, damit nichts zu groß wird.
 const PREFIX = 'ausgaben:';
@@ -88,6 +89,8 @@ export const loadHabits = async (): Promise<HabitData> => cleanHabits(await load
 export const saveHabits = (d: HabitData) => saveJson('habits', d);
 export const loadGoals = async (): Promise<Goal[]> => cleanGoals(await loadJson('goals'));
 export const saveGoals = (g: Goal[]) => saveJson('goals', g);
+export const loadCalendar = async (): Promise<CalData> => cleanCalendar(await loadJson('calendar'));
+export const saveCalendar = (c: CalData) => saveJson('calendar', c);
 
 /** Alle Monate auf einmal. Das ist auch nach Jahren nur wenig Text. */
 export async function loadAllMonths(): Promise<Record<string, Entry[]>> {

@@ -10,6 +10,7 @@ export type Entry = {
   env: string; // id des Umschlags
   date: string; // JJJJ-MM-TT
   t: string; // Zeitpunkt der Erfassung, zum Sortieren
+  ev?: string; // gehört zu diesem Termin: „id@JJJJ-MM-TT“
 };
 
 export const MAX_CENTS = 1_000_000_000; // 10.000.000,00 €

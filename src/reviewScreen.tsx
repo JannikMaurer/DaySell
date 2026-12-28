@@ -3,12 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MONTHS, envName, euro, type Settings } from './logic';
 import { lastMonths, review, type Months } from './stats';
 import { type as T } from './theme';
-import { Bar, Glass, Headline, MonthNav, Screen, TAB_SPACE, useStyles } from './ui';
+import { Bar, Glass, Headline, MonthNav, Screen, GlassButton, useStyles } from './ui';
 
 const CHART = 120;
 
 export function ReviewScreen(p: {
-  settings: Settings; months: Months; vy: number; vm: number; notice?: React.ReactNode;
+  settings: Settings; months: Months; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void;
   onPrev: () => void; onNext: () => void; canNext: boolean; onMonth: (y: number, m: number) => void;
 }) {
   const { t, ink, muted } = useStyles();
@@ -35,8 +35,9 @@ export function ReviewScreen(p: {
   if (r.days && r.okDays != null) facts.push(['Tage im Tagesbudget', `${r.okDays} von ${r.days}`]);
 
   return (
-    <Screen bottomSpace={TAB_SPACE}>
-      <View style={{ flexDirection: 'row' }}>
+    <Screen>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <GlassButton label="Zurück" onPress={p.onBack} />
         <MonthNav label={MONTHS[p.vm] + year} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />
       </View>
       {p.notice}

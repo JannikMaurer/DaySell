@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { emptySettings, fmtDate, mkey, uid, type Entry, type Settings } from './src/logic';
+import { emptySettings, fmtDate, iso, mkey, uid, type Entry, type Settings } from './src/logic';
 import { emptyHabits, mergeHabits, newHabit, putHabit, removeHabit, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, mergeGoals, putGoal, removeGoal, removeMove, type Goal } from './src/goals';
+import {
+  addEvent, clock, editEvent, emptyCalendar, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
+  type CalData, type Occ,
+} from './src/calendar';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
 import { backupFileName, describeBackup, makeBackup, mergeMonths, parseBackup } from './src/backupData';
 import {
-  loadAllMonths, loadGoals, loadHabits, loadLastBackup, loadSettings, saveGoals, saveHabits, saveLastBackup, saveMonth, saveSettings,
+  loadAllMonths, loadCalendar, loadGoals, loadHabits, loadLastBackup, loadSettings, saveCalendar, saveGoals, saveHabits, saveLastBackup, saveMonth, saveSettings,
 } from './src/storage';
 import { confirm, exportFile, pickFile } from './src/backup';
 import { useTheme } from './src/theme';
@@ -17,12 +21,17 @@ import { EntryScreen, ListScreen, Overview, SavedScreen, SetupScreen, Welcome } 
 import { HabitEditScreen, HabitScreen, HabitsScreen } from './src/habitScreens';
 import { GoalEditScreen, GoalScreen, GoalsScreen, PayScreen } from './src/goalScreens';
 import { ReviewScreen } from './src/reviewScreen';
+import { CalendarScreen, type CalPos } from './src/calendarScreen';
+import { EventEditScreen, EventScreen } from './src/eventScreens';
+import { nowMinute, scrollFor } from './src/timeline';
 
 /** Offene Bildschirme liegen übereinander, „Zurück“ nimmt den obersten weg. Ganz unten liegt immer ein Bereich der Leiste. */
 type Route =
   | { n: Tab }
-  | { n: 'setup' } | { n: 'list' } | { n: 'saved' }
-  | { n: 'entry'; edit?: Entry }
+  | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
+  | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
+  | { n: 'event'; id: string; at: string }
+  | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number }
   | { n: 'habit'; id: string } | { n: 'habitEdit'; id?: string }
   | { n: 'goal'; id: string } | { n: 'goalEdit'; id?: string }
   | { n: 'pay'; id: string; take: boolean };
@@ -45,8 +54,11 @@ function Main() {
   const [months, setMonths] = useState<Months>({});
   const [habits, setHabits] = useState<HabitData>(emptyHabits);
   const [goals, setGoals] = useState<Goal[]>([]);
+  const [calendar, setCalendar] = useState<CalData>(emptyCalendar);
+  const [pos, setPos] = useState<CalPos>({ view: 'month', date: today });
+  const calScroll = useRef<number | null>(null);
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, firstRun: false });
+  const live = useRef({ settings, months, habits, goals, calendar, firstRun: false });
   const [stack, setStack] = useState<Route[]>([{ n: 'overview' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
@@ -66,10 +78,11 @@ function Main() {
   // Start: alles vom Gerät laden, dann erst anzeigen.
   useEffect(() => {
     (async () => {
-      const [s, m, h, g, b] = await Promise.all([loadSettings(), loadAllMonths(), loadHabits(), loadGoals(), loadLastBackup()]);
+      const [s, m, h, g, c, b] = await Promise.all([loadSettings(), loadAllMonths(), loadHabits(), loadGoals(), loadCalendar(), loadLastBackup()]);
       live.current.months = m; setMonths(m);
       live.current.habits = h; setHabits(h);
       live.current.goals = g; setGoals(g);
+      live.current.calendar = c; setCalendar(c);
       setLastBackup(b);
       if (!s) { setFirstRun(true); setStack([{ n: 'overview' }, { n: 'setup' }]); }
       setSettings(s ?? emptySettings());
@@ -94,6 +107,12 @@ function Main() {
     return saveGoals(live.current.goals).then(report);
   };
 
+  const writeCalendar = (fn: (c: CalData) => CalData) => {
+    live.current.calendar = fn(live.current.calendar);
+    setCalendar(live.current.calendar);
+    return saveCalendar(live.current.calendar).then(report);
+  };
+
   // Einstellungen kurz nach jeder Änderung speichern.
   useEffect(() => {
     if (!settings || firstRun) return;
@@ -115,6 +134,8 @@ function Main() {
       if (hiddenAt.current == null) return;
       const before = new Date(hiddenAt.current), d = new Date();
       if (before.getMonth() !== d.getMonth() || before.getFullYear() !== d.getFullYear()) { setVy(d.getFullYear()); setVm(d.getMonth()); }
+      // Stand der Kalender auf heute, dann auf das neue Heute.
+      setPos((x) => (x.date === iso(before) ? { ...x, date: iso(d) } : x));
       // Nach mehr als 5 Minuten im Hintergrund wieder begrüßen: Das iPhone startet die App
       // dann oft nicht neu, sondern holt sie nur nach vorn.
       if (Date.now() - hiddenAt.current > 5 * 60_000) setWelcome(true);
@@ -148,7 +169,7 @@ function Main() {
   // Ohne Warten aufrufen: Safari öffnet das Teilen-Menü nur direkt nach dem Tippen.
   const doExport = () => {
     if (!settings) return;
-    const json = JSON.stringify(makeBackup({ settings, months, habits, goals }));
+    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar }));
     exportFile(json, backupFileName())
       .then((ok) => {
         if (!ok) return;
@@ -177,6 +198,7 @@ function Main() {
         await writeMonths(mergeMonths(live.current.months, b.months)),
         await writeHabits((h) => mergeHabits(h, b.habits)),
         await writeGoals((g) => mergeGoals(g, b.goals)),
+        await writeCalendar((c) => mergeCalendar(c, b.calendar)),
         await saveSettings(b.settings),
       ];
       if (!done.every(Boolean)) throw new Error(FULL);
@@ -187,6 +209,22 @@ function Main() {
       setBackupMsg({ text: e instanceof Error ? e.message : 'Die Sicherung ließ sich nicht einlesen.', error: true });
     }
   };
+
+  /* ---------- Termine ---------- */
+  const minute = nowMinute();
+  const entries = useMemo(() => allEntries(months), [months]);
+  const paid = useMemo(() => paidKeys(entries), [entries]);
+  const monthEnd = iso(new Date(now.getFullYear(), now.getMonth() + 1, 0, 12));
+  const nextWeek = useMemo(() => occurrences(calendar.events, today, plusDays(today, 6)), [calendar.events, today]);
+  const planned = useMemo(() => plannedCost(occurrences(calendar.events, today, monthEnd).filter((o) => o.start >= today), paid), [calendar.events, today, monthEnd, paid]);
+  const ahead = nextWeek.filter((o) => !isOver(o, today, minute));
+  const todays = ahead.filter((o) => o.start <= today && lastDay(o) >= today);
+  // Für die Begrüßung: am liebsten der nächste mit Uhrzeit, der noch nicht angefangen hat.
+  const first = todays.find((o) => o.start === today && o.ev.from != null && o.ev.from >= minute) ?? todays[0];
+  const greet = !first ? null
+    : (todays.length > 1 ? `Heute noch ${todays.length} Termine, als Nächstes ` : 'Heute: ') + first.ev.title
+      + (first.start === today && first.ev.from != null && first.ev.from >= minute ? ` um ${clock(first.ev.from)} Uhr.` : '.');
+  const openEvent = (o: Occ) => push({ n: 'event', id: o.ev.id, at: o.start });
 
   if (!settings) {
     return (
@@ -207,7 +245,8 @@ function Main() {
     writeMonths(old ? replaceEntry(cur, old, e) : { [ek]: [...(cur[ek] ?? []), e] });
     const [y, m] = ek.split('-').map(Number);
     showMonth(y, m - 1);
-    if (old) pop(); else { setLast(e); replace({ n: 'saved' }); }
+    // Aus dem Kalender oder einem Termin heraus geht es dorthin zurück.
+    if (old || e.ev || stack[0].n === 'calendar') pop(); else { setLast(e); replace({ n: 'saved' }); }
   };
 
   const screen = (): React.ReactNode => {
@@ -227,7 +266,7 @@ function Main() {
           <ListScreen
             settings={settings}
             list={list}
-            all={allEntries(months)}
+            all={entries}
             vy={vy}
             vm={vm}
             ghost={undo}
@@ -254,8 +293,9 @@ function Main() {
             key={top.edit?.id ?? 'neu'}
             settings={settings}
             getList={(key) => months[key] ?? []}
-            all={allEntries(months)}
+            all={entries}
             edit={top.edit}
+            draft={top.draft}
             lastEnv={last?.env ?? null}
             onCancel={() => pop()}
             onSetup={() => replace({ n: 'setup' })}
@@ -272,6 +312,79 @@ function Main() {
             onAgain={() => replace({ n: 'entry' })}
           />
         ) : null;
+      case 'calendar':
+        return (
+          <CalendarScreen
+            data={calendar}
+            pos={pos}
+            today={today}
+            settings={settings}
+            months={months}
+            habits={habits}
+            notice={noticeEl}
+            scroll={calScroll}
+            onPos={setPos}
+            onOpen={openEvent}
+            onNew={(date, min) => push({ n: 'eventEdit', date, minute: min })}
+            onShow={(show) => writeCalendar((c) => ({ ...c, show }))}
+            onToggleHabit={(id, date) => writeHabits((d) => toggleDay(d, id, date))}
+            onEntry={(e) => push({ n: 'entry', edit: e })}
+            onSpend={(date) => push({ n: 'entry', draft: { date } })}
+          />
+        );
+      case 'event': {
+        const ev = calendar.events.find((e) => e.id === top.id);
+        const o = ev && occAt(ev, top.at);
+        if (!o) return null;
+        return (
+          <EventScreen
+            o={o}
+            today={today}
+            settings={settings}
+            entry={entries.find((e) => e.ev === o.key)}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onEdit={() => push({ n: 'eventEdit', id: ev.id, at: o.start })}
+            onCopy={() => replace({ n: 'eventEdit', id: ev.id, at: o.start, copy: true })}
+            onDelete={(scope) => { pop(); writeCalendar((c) => ({ ...c, events: removeEvent(c.events, ev.id, o.start, scope) })); }}
+            onSpend={() => push({ n: 'entry', draft: { amount: ev.cost, what: ev.title, env: ev.env ?? undefined, date: o.start, ev: o.key } })}
+            onEntry={(e) => push({ n: 'entry', edit: e })}
+          />
+        );
+      }
+      case 'eventEdit': {
+        const ev = calendar.events.find((e) => e.id === top.id);
+        const base = (ev && top.at && occAt(ev, top.at)) || undefined;
+        const date = top.date ?? today;
+        return (
+          <EventEditScreen
+            base={base}
+            copy={top.copy}
+            date={date}
+            minute={top.minute ?? (date === today ? Math.min(23, now.getHours() + 1) * 60 : 9 * 60)}
+            today={today}
+            settings={settings}
+            onCancel={() => pop()}
+            onSave={(d, scope) => {
+              calScroll.current = d.from == null ? null : scrollFor(d.from);
+              if (!base || top.copy) {
+                writeCalendar((c) => ({ ...c, events: addEvent(c.events, d) }));
+                setPos((x) => ({ ...x, date: d.start }));
+                pop();
+                return;
+              }
+              const r = editEvent(live.current.calendar.events, base.ev.id, base.start, d, scope);
+              writeCalendar((c) => ({ ...c, events: r.events }));
+              // Schon eingetragene Ausgaben bleiben mit ihrem Termin verbunden.
+              const changed: Months = {};
+              for (const [k, l] of Object.entries(live.current.months)) if (l.some((e) => e.ev && r.move(e.ev) !== e.ev)) changed[k] = l.map((e) => (e.ev ? { ...e, ev: r.move(e.ev) } : e));
+              if (Object.keys(changed).length) writeMonths(changed);
+              setPos((x) => ({ ...x, date: r.key.at }));
+              nav((s) => [...s.slice(0, -2), { n: 'event', ...r.key }]);
+            }}
+          />
+        );
+      }
       case 'habits':
         return (
           <HabitsScreen
@@ -371,6 +484,7 @@ function Main() {
             vy={vy}
             vm={vm}
             notice={noticeEl}
+            onBack={() => pop()}
             canNext={canNext}
             onPrev={() => stepMonth(-1)}
             onNext={() => stepMonth(1)}
@@ -391,7 +505,12 @@ function Main() {
             onList={() => { setQuery(''); push({ n: 'list' }); }}
             onEdit={(e) => push({ n: 'entry', edit: e })}
             notice={noticeEl}
-            backupHint={list.length > 0 || habits.habits.length > 0 || goals.length > 0}
+            soon={ahead.slice(0, 3)}
+            planned={planned}
+            today={today}
+            onEvent={openEvent}
+            onReview={() => push({ n: 'review' })}
+            backupHint={list.length > 0 || calendar.events.length > 0 || habits.habits.length > 0 || goals.length > 0}
             lastBackup={lastBackup}
           />
         );
@@ -405,13 +524,14 @@ function Main() {
       {/* Eigener Schlüssel je Bildschirm, damit jeder oben anfängt. */}
       <View key={stack.length + top.n} style={{ flex: 1 }}>{screen()}</View>
       {stack.length === 1 ? (
-        <TabBar tab={top.n as Tab} openHabits={openHabits} onTab={openTab} onNew={() => push({ n: 'entry' })} />
+        <TabBar tab={top.n as Tab} openHabits={openHabits} onTab={openTab} onNew={() => push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date } : { n: 'entry' })} />
       ) : null}
       {welcome ? (
         <Welcome
           settings={settings}
           list={months[mkey(now.getFullYear(), now.getMonth())] ?? []}
           openHabits={openHabits}
+          next={greet}
           firstRun={firstRun}
           onDone={() => setWelcome(false)}
         />
