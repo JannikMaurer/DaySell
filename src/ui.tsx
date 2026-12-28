@@ -17,7 +17,7 @@ export function Glass({ style, radius = 28, children }: { style?: StyleProp<View
       ) : null}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: BLUR ? t.glass : t.dark ? 'rgba(40,48,96,0.72)' : 'rgba(255,255,255,0.72)' }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: BLUR ? t.glass : t.dark ? 'rgba(72,18,50,0.72)' : 'rgba(255,255,255,0.72)' }]}
       />
       {children}
     </View>
