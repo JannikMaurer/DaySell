@@ -1,8 +1,9 @@
-// Einstellungen: Name, Bundesland und Sicherung.
+// Einstellungen: Name, Bundesland, Sicherung und Bildnachweis.
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
 import { LANDS } from './calendar';
+import { CC_BY, FURS } from './credits';
 import { type as T } from './theme';
 import { Card, Chip, Field, GlassButton, Screen, TintButton, TopBar, useStyles } from './ui';
 
@@ -11,6 +12,8 @@ export type BackupProps = { last: string | null; msg: { text: string; error?: bo
 export function SettingsScreen(p: { name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
+  const [furs, setFurs] = useState(false);
+  const link = (label: string, url: string) => <Text key={label} accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => {}); }} style={[T.small, ink, { fontSize: 14, paddingVertical: 6, textDecorationLine: 'underline' }]}>{label}</Text>;
   return (
     <Screen>
       <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Einstellungen" />
@@ -40,6 +43,11 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
           <TintButton label="Datei einlesen" onPress={p.backup.onImport} />
         </View>
         {p.backup.msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>{p.backup.msg.text}</Text> : null}
+      </Card>
+      <Card title="Bilder">
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Auf den Ordnern sind echte Fellfotos von Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
+        <TintButton label={furs ? 'Fotografen ausblenden' : 'Fotografen ansehen'} onPress={() => setFurs(!furs)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für alle Fotos: CC BY 2.0', CC_BY)}</View> : null}
       </Card>
     </Screen>
   );

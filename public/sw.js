@@ -1,7 +1,7 @@
 // Offline-Speicher: Die App startet auch ohne Internet.
 // Seite: erst aus dem Netz (für Updates), sonst aus dem Speicher.
 // Alles andere trägt eine Prüfsumme im Namen und kommt aus dem Speicher.
-const CACHE = 'ausgaben-v3';
+const CACHE = 'ausgaben-v4';
 // Ordner, in dem die App liegt: „/“ bei Netlify, „/DaySell/“ bei GitHub Pages.
 const ROOT = new URL('./', self.location).pathname;
 // Bei schlechtem Netz nicht ewig auf die Seite warten.

@@ -119,11 +119,12 @@ eigenständige App mit eigenem Symbol:
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
 | `src/homeScreen.tsx`, `src/areas.tsx`, `src/script.ts` | Start, Ordner, Größe der Schreibschrift |
+| `src/credits.ts` | Bildnachweis für die Fellfotos |
 | `src/screens.tsx`, `src/moneyScreens.tsx`, `src/reviewScreen.tsx` | Finanzen und Begrüßung |
 | `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx`, `src/when.tsx` | Kalender, Stundenplan, Termine, Datum und Uhrzeit wählen |
 | `src/*Screen.tsx`, `src/*Screens.tsx` | die anderen Bereiche |
 | `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
-| `assets/ordner/`, `assets/fonts/` | Ordner mit Tiermuster (selbst gezeichnet), Schriften mit Lizenz |
+| `assets/ordner/`, `assets/fonts/` | Ordner mit echten Fellfotos (Fotografen in `assets/ordner/BILDNACHWEIS.md`), Schriften mit Lizenz |
 | `src/storage.ts` | Speichern auf dem Gerät |
 | `src/backupData.ts` | Inhalt der Sicherung erzeugen und prüfen |
 | `src/backup.ts`, `src/backup.web.ts` | Sicherungsdatei speichern und öffnen (App bzw. Browser) |
