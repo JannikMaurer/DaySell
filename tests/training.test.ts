@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cleanCalendar, emptyCalendar, newEvent, plusDays, weekday, type Art, type CalData, type CalEvent, type Draft } from '../src/calendar';
-import { applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays } from '../src/training';
+import { applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays, vacations, workDay } from '../src/training';
 import { markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
 import { scriptSize, scriptWidth } from '../src/script';
@@ -35,10 +35,56 @@ test('Welche Phase gerade ist und wie viele Tage noch bleiben', () => {
   assert.equal(nextPhase(l, '2026-10-24')?.from, '2026-10-26');
   assert.equal(daysLeft(l[1], c, '2026-10-28'), 3);
   assert.equal(daysLeft(l[2], c, '2026-11-10'), null);
-  assert.deepEqual(dayKind(c, l, set, '2026-10-28'), { kind: 'schule', text: 'Berufsschule' });
-  assert.deepEqual(dayKind(c, l, set, '2026-10-12'), { kind: 'arbeit', text: 'Arbeit, Werk Nord' });
+  assert.deepEqual(dayKind(c, l, set, '2026-10-28'), { kind: 'schule', text: 'Berufsschule', place: '' });
+  assert.deepEqual(dayKind(c, l, set, '2026-10-12'), { kind: 'arbeit', text: 'Arbeit, Werk Nord', place: 'Werk Nord' });
   assert.equal(dayKind(c, l, set, '2026-10-11'), null, 'Sonntag');
   assert.equal(dayKind(c, l, set, '2026-11-10'), null, 'Seminar statt Arbeit');
+});
+
+test('Start: Arbeit oder Berufsschule mit dem Ort aus dem Kalender', () => {
+  const c = cal([ev('e', 'einsatz', '2026-10-01', '2026-11-30', { place: 'Werk Nord' }), ev('a', 'schule', '2026-10-26', '2026-10-30', { place: 'Musterstadt' }), ev('b', 'schule', '2027-01-18', '2027-01-22'), ev('s', 'seminar', '2026-11-10', '2026-11-10', { place: 'Raum 5' })]);
+  const l = phases(c), set = new Set(schoolDays(c)), on = (d: string) => { const w = workDay(c, l, set, d); return w && [w.kind, w.title, w.place, w.sub]; };
+  assert.deepEqual(on('2026-10-12'), ['arbeit', 'Arbeit', 'Werk Nord', '']);
+  assert.deepEqual(on('2026-10-28'), ['schule', 'Berufsschule', 'Musterstadt', '']);
+  assert.deepEqual(on('2027-01-19'), ['schule', 'Berufsschule', 'Musterstadt', ''], 'Ort fehlt: der letzte bekannte');
+  assert.deepEqual(on('2027-02-03'), ['arbeit', 'Arbeit', 'Werk Nord', ''], 'Einsatz zu Ende: der letzte bekannte Ort');
+  assert.deepEqual(on('2026-11-10'), ['termin', 'Seminar', 'Raum 5', '']);
+  assert.deepEqual(on('2026-10-24'), ['frei', 'Heute frei', '', 'Ab Montag, 26. Oktober Berufsschule.']);
+  assert.deepEqual(on('2026-11-01'), ['frei', 'Heute frei', '', 'Morgen wieder Arbeit.']);
+  assert.deepEqual(on('2026-09-30'), ['frei', 'Heute frei', '', 'Morgen Arbeit.'], 'vor dem Beginn');
+  assert.equal(workDay(emptyCalendar(), [], new Set(), '2026-10-12'), null, 'ohne Ausbildung keine Karte');
+  // Ein neuer Einsatz löst den alten Ort ab.
+  const two = cal([...c.events, ev('f', 'einsatz', '2027-02-01', '2027-04-30', { place: 'Werk Süd' })]);
+  assert.equal(workDay(two, phases(two), new Set(schoolDays(two)), '2027-02-03')?.place, 'Werk Süd');
+});
+
+test('Urlaub: ersetzt die Arbeit, nicht die Schule, und meldet sich zum Wechsel', () => {
+  // Urlaub von Montag bis Sonntag, zwei Einträge hintereinander zählen als einer.
+  const c = cal([ev('e', 'einsatz', '2026-10-01', '2026-12-31', { place: 'Werk Nord' }), ev('a', 'schule', '2026-11-16', '2026-11-20'), ev('u2', 'urlaub', '2026-10-15', '2026-10-18'), ev('u1', 'urlaub', '2026-10-12', '2026-10-14')]);
+  assert.deepEqual(vacations(c), [{ from: '2026-10-12', to: '2026-10-18' }]);
+  const l = phases(c), set = new Set(schoolDays(c));
+  assert.deepEqual(l.slice(0, 4), [{ kind: 'arbeit', from: '2026-10-01', to: '2026-10-09' }, { kind: 'urlaub', from: '2026-10-12', to: '2026-10-18' }, { kind: 'arbeit', from: '2026-10-19', to: '2026-11-13' }, { kind: 'schule', from: '2026-11-16', to: '2026-11-20' }]);
+  assert.deepEqual(notices(l).slice(0, 3).map((n) => [n.date, n.title]), [['2026-09-30', 'Ab morgen hast du Arbeit'], ['2026-10-09', 'Letzter Arbeitstag vor deinem Urlaub'], ['2026-10-18', 'Ab morgen hast du wieder Arbeit']]);
+  assert.equal(workDay(c, l, set, '2026-10-13')?.sub, 'Noch bis Sonntag, 18. Oktober. Ab Montag, 19. Oktober wieder Arbeit.');
+  assert.equal(workDay(c, l, set, '2026-10-18')?.sub, 'Heute ist dein letzter Urlaubstag. Morgen wieder Arbeit.');
+  assert.equal(dayKind(c, l, set, '2026-10-17')?.kind, 'urlaub', 'auch am Wochenende');
+  // Reicht der Urlaub in die Schulzeit hinein, bleibt es dort bei der Schule. Davor endet er am Sonntag.
+  const into = cal([...c.events, ev('u3', 'urlaub', '2026-11-11', '2026-11-17')]), m = phases(into);
+  assert.deepEqual(m.slice(3, 5), [{ kind: 'urlaub', from: '2026-11-11', to: '2026-11-15' }, { kind: 'schule', from: '2026-11-16', to: '2026-11-20' }]);
+  assert.equal(dayKind(into, m, new Set(schoolDays(into)), '2026-11-17')?.kind, 'schule');
+  assert.ok(notices(m).some((n) => n.date === '2026-11-15' && n.title === 'Ab morgen hast du Berufsschule'));
+  // Nur ein Wochenende trennt die Arbeit nicht, und ohne Ausbildung ist Urlaub keine Phase.
+  assert.equal(phases(cal([...c.events, ev('w', 'urlaub', '2026-10-24', '2026-10-25')])).filter((p) => p.kind === 'urlaub').length, 1);
+  assert.deepEqual(phases(cal([ev('u', 'urlaub', '2026-10-12', '2026-10-16')])), []);
+  // Der Urlaub selbst braucht keine Erinnerung, und er übersteht Sicherung und Einlesen.
+  assert.ok(!reminders(c, '2026-10-01', NOON, 'abend').some((r) => r.title === 'u1'));
+  assert.equal(cleanCalendar(JSON.parse(JSON.stringify(c))).events.filter((e) => e.art === 'urlaub').length, 2);
+});
+
+test('Nur ein Praxiseinsatz ohne Schule gilt genau so lange, wie er eingetragen ist', () => {
+  const c = cal([ev('e', 'einsatz', '2026-10-01', '2026-10-31', { place: 'Werk Nord' })]);
+  assert.deepEqual(phases(c), [{ kind: 'arbeit', from: '2026-10-01', to: '2026-10-30' }]);
+  assert.equal(workDay(c, phases(c), new Set(), '2026-11-03'), null);
 });
 
 test('Nachrichten nur zum Wechsel: am Abend vor dem ersten und am Morgen des letzten Tages', () => {

@@ -1,10 +1,10 @@
 // Ausbildung: Berufsschule und Arbeit im Wechsel. Ohne React Native.
 // Die Zeiten selbst stehen nicht hier, sondern als Termine im Kalender des Geräts.
 import { dayNum, holiday, isDay, numDay, occurrences, plusDays, weekday, cleanCalendar, emptyCalendar, LANDS, type Art, type CalData, type CalEvent } from './calendar';
-import { plural } from './logic';
+import { longDay, plural } from './logic';
 
-/** from und to sind echte Schul- oder Arbeitstage. to: null, wenn danach kein Wechsel mehr geplant ist. */
-export type Phase = { kind: 'schule' | 'arbeit'; from: string; to: string | null };
+/** from und to sind echte Schul- oder Arbeitstage, beim Urlaub die eingetragenen Tage. to: null, wenn danach kein Wechsel mehr geplant ist. */
+export type Phase = { kind: 'schule' | 'arbeit' | 'urlaub'; from: string; to: string | null };
 
 const isFree = (day: string, land: string | null) => weekday(day) % 6 === 0 || !!holiday(day, land);
 const next = (day: string, land: string | null, by: 1 | -1) => { let d = plusDays(day, by); while (isFree(d, land)) d = plusDays(d, by); return d; };
@@ -22,7 +22,37 @@ export function schoolDays(cal: CalData): string[] {
   return [...days].sort();
 }
 
-/** Schule und Arbeit im Wechsel. Wochenenden und Feiertage unterbrechen einen Schulblock nicht. */
+/** Eingetragener Urlaub, was aneinandergrenzt oder sich überschneidet zusammengefasst. */
+export function vacations(cal: CalData): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (const e of cal.events.filter((x) => x.art === 'urlaub').sort((a, b) => a.start.localeCompare(b.start))) {
+    const last = out[out.length - 1];
+    if (last && e.start <= plusDays(last.to, 1)) { if (e.end > last.to) last.to = e.end; } else out.push({ from: e.start, to: e.end });
+  }
+  return out;
+}
+
+/** Nimmt den Urlaub aus einer Arbeitsphase heraus. Reine Wochenenden zählen nicht, und in der Schulzeit bleibt es bei der Schule. */
+function withVacation(p: Phase, off: { from: string; to: string }[], land: string | null): Phase[] {
+  const out: Phase[] = [];
+  // Freie Tage am Rand gehören noch dazu: Urlaub bis Sonntag endet am Sonntag, auch wenn am Montag Schule ist.
+  const min = plusDays(next(p.from, land, -1), 1), max = p.to && plusDays(next(p.to, land, 1), -1);
+  let cur = p.from;
+  for (const v of off) {
+    const from = v.from > min ? v.from : min, to = max && v.to > max ? max : v.to;
+    if (from > to) continue;
+    const first = isFree(from, land) ? next(from, land, 1) : from;
+    if (first > to) continue;
+    const before = next(first, land, -1);
+    if (before >= cur) out.push({ kind: 'arbeit', from: cur, to: before });
+    out.push({ kind: 'urlaub', from, to });
+    cur = next(to, land, 1);
+  }
+  if (!p.to || cur <= p.to) out.push({ kind: 'arbeit', from: cur, to: p.to });
+  return out;
+}
+
+/** Schule und Arbeit im Wechsel, dazwischen Urlaub. Wochenenden und Feiertage unterbrechen einen Schulblock nicht. */
 export function phases(cal: CalData): Phase[] {
   const { land } = cal, out: Phase[] = [];
   for (const d of schoolDays(cal)) {
@@ -30,16 +60,17 @@ export function phases(cal: CalData): Phase[] {
     if (last && next(last.to!, land, 1) >= d) last.to = d;
     else out.push({ kind: 'schule', from: d, to: d });
   }
-  if (!out.length) return [];
-  const begin = cal.events.filter((e) => e.art === 'einsatz').map((e) => e.start).sort()[0];
+  const work = cal.events.filter((e) => e.art === 'einsatz'), begin = work.map((e) => e.start).sort()[0];
   const all: Phase[] = [];
-  if (begin && begin < out[0].from) {
-    const from = isFree(begin, land) ? next(begin, land, 1) : begin, to = next(out[0].from, land, -1);
-    if (from <= to) all.push({ kind: 'arbeit', from, to });
-  }
+  const add = (from: string, to: string | null) => { if (!to || from <= to) all.push(...withVacation({ kind: 'arbeit', from, to }, vacations(cal), land)); };
+  const first = begin && (isFree(begin, land) ? next(begin, land, 1) : begin);
+  // Noch keine Berufsschule eingetragen: Dann gilt nur der Praxiseinsatz selbst.
+  if (!out.length) { if (first) { const end = work.map((e) => e.end).sort().pop()!; add(first, isFree(end, land) ? next(end, land, -1) : end); } return all; }
+  if (first && begin < out[0].from) add(first, next(out[0].from, land, -1));
   out.forEach((s, i) => {
     const after = out[i + 1];
-    all.push(s, { kind: 'arbeit', from: next(s.to!, land, 1), to: after ? next(after.from, land, -1) : null });
+    all.push(s);
+    add(next(s.to!, land, 1), after ? next(after.from, land, -1) : null);
   });
   return all;
 }
@@ -49,15 +80,43 @@ export const nextPhase = (list: Phase[], day: string) => list.find((p) => p.from
 /** Wo gerade gearbeitet wird. */
 export const placeAt = (cal: CalData, day: string) => cal.events.find((e) => e.art === 'einsatz' && e.start <= day && day <= e.end) ?? null;
 
-export type DayKind = { kind: 'schule' | 'arbeit'; text: string };
-/** Was an dem Tag ist: Berufsschule, Arbeit oder nichts davon. Ganztägige Seminare ersetzen die Arbeit im Betrieb. */
+/** Der Ort dazu. Steht für den Tag keiner fest, gilt der letzte bekannte weiter, bis ein neuer eingetragen ist. */
+function placeOf(cal: CalData, art: Art, day: string): string {
+  const list = cal.events.filter((e) => e.art === art && e.place && e.start <= day).sort((a, b) => a.start.localeCompare(b.start));
+  return (list.filter((e) => day <= e.end).pop() ?? list.pop())?.place ?? '';
+}
+
+export type DayKind = { kind: 'schule' | 'arbeit' | 'urlaub'; text: string; place: string };
+const NAMES = { schule: 'Berufsschule', arbeit: 'Arbeit', urlaub: 'Urlaub' };
+const wholeDay = (cal: CalData, day: string) => cal.events.find((e) => (e.art === 'seminar' || e.art === 'pruefung') && e.from == null && !e.rule && e.start <= day && day <= e.end);
+/** Was an dem Tag ist: Berufsschule, Urlaub, Arbeit oder nichts davon. Ganztägige Seminare ersetzen die Arbeit im Betrieb. */
 export function dayKind(cal: CalData, list: Phase[], school: Set<string>, day: string): DayKind | null {
-  if (school.has(day)) return { kind: 'schule', text: 'Berufsschule' };
-  if (isFree(day, cal.land)) return null;
-  const p = phaseAt(list, day);
-  if (p?.kind !== 'arbeit' || cal.events.some((e) => (e.art === 'seminar' || e.art === 'pruefung') && e.from == null && !e.rule && e.start <= day && day <= e.end)) return null;
-  const at = placeAt(cal, day);
-  return { kind: 'arbeit', text: at?.place ? `Arbeit, ${at.place}` : 'Arbeit' };
+  const of = (kind: DayKind['kind'], place: string): DayKind => ({ kind, text: [NAMES[kind], place].filter(Boolean).join(', '), place });
+  if (school.has(day)) return of('schule', placeOf(cal, 'schule', day));
+  if (vacations(cal).some((v) => v.from <= day && day <= v.to)) return of('urlaub', '');
+  if (isFree(day, cal.land) || phaseAt(list, day)?.kind !== 'arbeit' || wholeDay(cal, day)) return null;
+  return of('arbeit', placeOf(cal, 'einsatz', day));
+}
+
+/** Kopf der Karte „Arbeit“ auf Start. */
+export type WorkDay = { kind: DayKind['kind'] | 'termin' | 'frei'; title: string; place: string; sub: string };
+export function workDay(cal: CalData, list: Phase[], school: Set<string>, day: string): WorkDay | null {
+  const kind = dayKind(cal, list, school, day);
+  if (kind && kind.kind !== 'urlaub') return { kind: kind.kind, title: NAMES[kind.kind], place: kind.place, sub: '' };
+  const whole = kind ? undefined : wholeDay(cal, day);
+  if (whole) return { kind: 'termin', title: whole.art === 'pruefung' ? 'Prüfung' : 'Seminar', place: whole.place, sub: '' };
+  let after = '';
+  for (let d = plusDays(day, 1), i = 0; i < 120 && !after; d = plusDays(d, 1), i++) {
+    const k = dayKind(cal, list, school, d), w = k ? undefined : wholeDay(cal, d);
+    if (k?.kind === 'urlaub' || (!k && !w)) continue;
+    const what = w ? (w.art === 'pruefung' ? 'Prüfung' : 'Seminar') : k!.kind === 'arbeit' ? (list[0]?.from <= day ? 'wieder Arbeit' : 'Arbeit') : NAMES[k!.kind];
+    after = `${i === 0 ? 'Morgen' : `${w ? 'Am' : 'Ab'} ${longDay(d)}`} ${what}.`;
+  }
+  if (kind) {
+    const v = vacations(cal).find((x) => x.from <= day && day <= x.to)!;
+    return { kind: 'urlaub', title: NAMES.urlaub, place: '', sub: [v.to === day ? 'Heute ist dein letzter Urlaubstag.' : `Noch bis ${longDay(v.to)}.`, after].filter(Boolean).join(' ') };
+  }
+  return after ? { kind: 'frei', title: 'Heute frei', place: '', sub: after } : null;
 }
 
 /* ---------- Nachrichten zum Wechsel ---------- */
@@ -67,12 +126,16 @@ const EVENING = 18 * 60, MORNING = 7 * 60;
 export function notices(list: Phase[]): Notice[] {
   const out: Notice[] = [];
   list.forEach((p, i) => {
-    const school = p.kind === 'schule', before = plusDays(p.from, -1), prev = list[i - 1];
+    // Der Urlaub meldet sich nicht selbst: Das tun der letzte Tag davor und der Abend vor dem ersten Tag danach.
+    if (p.kind === 'urlaub') return;
+    const school = p.kind === 'schule', before = plusDays(p.from, -1), prev = list[i - 1], after = list[i + 1];
     // War am Tag davor noch der letzte Tag der anderen Phase, sagt dessen Nachricht schon alles.
-    if (!prev || prev.to !== before) out.push({ id: `wechsel-${p.from}-ab`, date: before, at: EVENING, title: school ? 'Ab morgen hast du Berufsschule' : `Ab morgen hast du ${prev ? 'wieder ' : ''}Arbeit` });
+    if (!prev || prev.kind === 'urlaub' || prev.to !== before) out.push({ id: `wechsel-${p.from}-ab`, date: before, at: EVENING, title: school ? 'Ab morgen hast du Berufsschule' : `Ab morgen hast du ${prev ? 'wieder ' : ''}Arbeit` });
     if (!p.to) return;
-    const direct = list[i + 1]?.from === plusDays(p.to, 1);
-    out.push({ id: `wechsel-${p.to}-ende`, date: p.to, at: MORNING, title: school
+    const direct = after?.from === plusDays(p.to, 1);
+    out.push({ id: `wechsel-${p.to}-ende`, date: p.to, at: MORNING, title: after?.kind === 'urlaub'
+      ? `Letzter ${school ? 'Berufsschultag' : 'Arbeitstag'} vor deinem Urlaub`
+      : school
       ? `Letzter Berufsschultag${direct ? ', ab morgen hast du wieder Arbeit' : ''}`
       : `Letzter Arbeitstag, ab morgen hast du ${direct ? 'Berufsschule' : 'keine Arbeit mehr'}` });
   });

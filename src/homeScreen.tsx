@@ -4,7 +4,8 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { euro, greeting, longDay, minutes, type MonthCalc } from './logic';
 import { clock, dayNum, isoWeek, lastDay, type Occ } from './calendar';
 import { EventRow, leadOf } from './calendarScreen';
-import type { TaskItem } from './tasks';
+import { isWorkTask, type TaskItem } from './tasks';
+import type { WorkDay } from './training';
 import { taskInfo } from './taskScreens';
 import type { Bill } from './money';
 import { mmss, secondsLeft, type Advice, type TimerData } from './timer';
@@ -23,10 +24,10 @@ export function Greeting({ name, width, max }: { name: string; width: number; ma
 
 export function HomeScreen(p: {
   name: string | null; today: string; minute: number; notice?: React.ReactNode; hint?: React.ReactNode;
-  /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ dayText: string | null; change: string[]; holiday?: string;
+  /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ work: WorkDay | null; change: string[]; holiday?: string;
   events: Occ[]; tasks: TaskItem[]; bills: Bill[]; habits: { due: number; done: number; open: number }; budget: MonthCalc; soon: Occ[];
   advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
-  onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void;
+  onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; onVacation: () => void;
   onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
@@ -36,8 +37,35 @@ export function HomeScreen(p: {
   useTicking(!!run && run.end != null);
   const y = +p.today.slice(0, 4), days = dayNum(`${y + 1}-01-01`) - dayNum(p.today);
   const pill = p.today.slice(5, 7) === '12' ? (days === 1 ? `Morgen ist ${y + 1}` : `Noch ${days} Tage bis ${y + 1}`) : `Kalenderwoche ${isoWeek(p.today)}`;
-  const shown = p.tasks.slice(0, 5), more = p.tasks.length - shown.length;
-  const nothing = !p.events.length && !p.tasks.length && !p.bills.length;
+  // Arbeit und Schule stehen getrennt von allem Privaten.
+  const isWork = (o: Occ) => !o.ev.kind && (!!o.ev.art || o.ev.cat === 'arbeit');
+  const jobs = p.tasks.filter((i) => isWorkTask(i.task)), own = p.tasks.filter((i) => !isWorkTask(i.task));
+  const jobEvents = p.events.filter(isWork), ownEvents = p.events.filter((o) => !isWork(o));
+  const hasJob = !!p.work || !!jobs.length || !!jobEvents.length;
+  const away = p.work?.kind === 'urlaub' || p.work?.kind === 'frei';
+  const rows = (events: Occ[], tasks: TaskItem[]) => (
+    <>
+      {events.map((o) => <EventRow key={o.key} o={o} day={p.today} today={p.today} onPress={() => p.onOpen(o)} />)}
+      {tasks.slice(0, 5).map((i) => <CheckRow key={i.task.id + i.day} on={i.done} label={i.task.title} star={i.task.prio} sub={(i.day && i.day < p.today ? 'Überfällig, ' : '') + taskInfo(i, p.today, false)} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />)}
+      {tasks.length > 5 ? <TintButton label={tasks.length === 6 ? '1 weitere Aufgabe' : `${tasks.length - 5} weitere Aufgaben`} onPress={() => p.onArea('tasks')} style={{ marginVertical: 6 }} /> : null}
+    </>
+  );
+  const none = <Text style={[T.body, muted, { marginTop: 2, marginBottom: 6 }]}>Keine Termine und keine Aufgaben.</Text>;
+  const plus = (label: string, group?: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => p.onNewTask(group)} hitSlop={4} style={({ pressed }) => [{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, pressed && { opacity: 0.6 }]}>
+      <Icon name="plus" size={20} color={t.accent} width={2.5} />
+    </Pressable>
+  );
+  const head = (title: string, sub: string, color: string, right: React.ReactNode) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginBottom: 2 }}>
+      <View style={{ width: 5, alignSelf: 'stretch', marginVertical: 2, borderRadius: 3, backgroundColor: color }} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text accessibilityRole="header" style={[T.h2, ink]}>{title}</Text>
+        {sub ? <Text style={[T.body, muted, { fontWeight: '600' }]}>{sub}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
   const line = (text: string, area: AreaId, over?: boolean) => (
     <Pressable accessibilityRole="button" onPress={() => p.onArea(area)} style={({ pressed }) => [{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
       <Text style={[T.body, over ? red : ink, { flex: 1, fontWeight: '600' }]}>{text}</Text>
@@ -66,13 +94,19 @@ export function HomeScreen(p: {
       ) : null}
       {p.hint}
 
-      <Card title="Heute" right={p.dayText ? <View style={{ flexShrink: 1, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: t.tint }}><Text numberOfLines={1} style={{ color: t.accent, fontSize: 13, lineHeight: 18, fontWeight: '700' }}>{p.dayText}</Text></View> : undefined}>
-        {p.change.map((c) => <Text key={c} style={[T.body, { color: t.accent, fontWeight: '700', marginTop: 4 }]}>{c}.</Text>)}
-        {p.events.map((o) => <EventRow key={o.key} o={o} day={p.today} today={p.today} onPress={() => p.onOpen(o)} />)}
-        {shown.map((i) => <CheckRow key={i.task.id + i.day} on={i.done} label={i.task.title} star={i.task.prio} sub={(i.day && i.day < p.today ? 'Überfällig, ' : '') + taskInfo(i, p.today, false)} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />)}
-        {more > 0 ? <TintButton label={`${more} weitere Aufgaben`} onPress={() => p.onArea('tasks')} style={{ marginVertical: 6 }} /> : null}
+      {hasJob ? (
+        <Card>
+          {head(p.work?.title ?? 'Arbeit', p.work?.place || p.work?.sub || '', p.work?.kind === 'urlaub' ? t.cat.freizeit : t.cat.arbeit, p.work?.kind === 'urlaub' ? <TintButton label="Ändern" onPress={p.onVacation} /> : plus('Neue Aufgabe für die Arbeit', p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit'))}
+          {away ? null : p.change.map((c) => <Text key={c} style={[T.body, { color: t.accent, fontWeight: '700', marginTop: 4 }]}>{c}.</Text>)}
+          {rows(jobEvents, jobs)}
+          {!away && !jobEvents.length && !jobs.length ? none : null}
+        </Card>
+      ) : null}
+      <Card>
+        {head(hasJob ? 'Privat' : 'Heute', '', t.accent, plus(hasJob ? 'Neue private Aufgabe' : 'Neue Aufgabe'))}
+        {rows(ownEvents, own)}
         {p.bills.map((b) => <CheckRow key={b.key} on={b.paid} label={b.name} sub={`${b.kind === 'debt' ? 'Rate' : 'Rechnung'}, ${b.date! < p.today ? 'überfällig' : 'heute fällig'}`} right={euro(b.amount)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onArea('bills')} />)}
-        {nothing ? <Text style={[T.body, muted, { marginTop: 2, marginBottom: 8 }]}>Keine Termine und keine Aufgaben.</Text> : null}
+        {!ownEvents.length && !own.length && !p.bills.length ? none : null}
         {p.habits.due ? line(p.habits.open ? `${p.habits.done} von ${p.habits.due} Gewohnheiten geschafft` : 'Alle Gewohnheiten geschafft', 'habits') : null}
         {p.budget.budget ? line(p.budget.todayLeft >= 0 ? `Heute noch ${euro(p.budget.todayLeft)} frei` : `Heute ${euro(-p.budget.todayLeft)} über dem Tagesbudget`, 'overview', p.budget.todayLeft < 0) : null}
       </Card>

@@ -72,10 +72,10 @@ export function TasksScreen(p: {
   );
 }
 
-export function TaskEditScreen(p: { task?: Task; date: string | null; today: string; onCancel: () => void; onSave: (d: TaskDraft) => void; onDelete?: () => void }) {
+export function TaskEditScreen(p: { task?: Task; date: string | null; group?: string; today: string; onCancel: () => void; onSave: (d: TaskDraft) => void; onDelete?: () => void }) {
   const old = p.task;
   const [title, setTitle] = useState(old?.title ?? '');
-  const [group, setGroup] = useState(old?.group ?? GROUPS[0]);
+  const [group, setGroup] = useState(old?.group ?? p.group ?? GROUPS[0]);
   const [date, setDate] = useState<string | null>(old ? old.date : p.date);
   const [at, setAt] = useState<number | null>(old?.at ?? null);
   const [rule, setRule] = useState<Rule | null>(old?.rule ?? null);

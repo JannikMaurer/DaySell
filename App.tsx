@@ -10,7 +10,7 @@ import {
   addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
   type CalData, type Draft, type Occ,
 } from './src/calendar';
-import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, type PlanFile } from './src/training';
+import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
 import { markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, newTask, openNow, toggleTask, type Task } from './src/tasks';
 import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
@@ -40,6 +40,7 @@ import { TrainingScreen } from './src/trainingScreen';
 import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
 import { PlanSheet } from './src/planSheet';
+import { VacationSheet } from './src/vacationSheet';
 import type { AreaId } from './src/areas';
 import { nowMinute, scrollFor } from './src/timeline';
 
@@ -47,7 +48,7 @@ import { nowMinute, scrollFor } from './src/timeline';
 type Route =
   | { n: Tab }
   | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'vision' }
-  | { n: 'task'; id?: string; date?: string | null }
+  | { n: 'task'; id?: string; date?: string | null; group?: string }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
   | { n: 'habits' } | { n: 'goals' }
@@ -89,7 +90,7 @@ function Main() {
   const [pos, setPos] = useState<CalPos>({ view: 'month', date: today, cal: 'all' });
   const [fonts, fontError] = useFonts({ Titel: require('./assets/fonts/Serif.ttf'), Pinyon: require('./assets/fonts/Pinyon.ttf') });
   const [late, setLate] = useState(false); // Schriften brauchen zu lange, dann ohne sie anfangen
-  const [sheet, setSheet] = useState<'new' | 'remind' | null>(null);
+  const [sheet, setSheet] = useState<'new' | 'remind' | 'vacation' | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanFile | null>(null); // eingelesen, wartet auf „Eintragen“
   const calScroll = useRef<number | null>(null);
@@ -314,7 +315,8 @@ function Main() {
   const near = useMemo(() => occurrences([...dated, ...trips], today, plusDays(today, 13)), [dated, trips, today]);
   const planned = useMemo(() => plannedCost(occurrences(calendar.events, today, monthEnd).filter((o) => o.start >= today), paid), [calendar.events, today, monthEnd, paid]);
   const ahead = near.filter((o) => !isOver(o, today, minute));
-  const todays = near.filter((o) => o.start <= today && lastDay(o) >= today);
+  // Der Urlaub steht heute als Überschrift da, nicht noch einmal als Termin.
+  const todays = near.filter((o) => o.start <= today && lastDay(o) >= today && o.ev.art !== 'urlaub');
   const open = todays.filter((o) => !isOver(o, today, minute));
   // Für die Begrüßung: am liebsten der nächste mit Uhrzeit, der noch nicht angefangen hat.
   const first = open.find((o) => o.start === today && o.ev.from != null && o.ev.from >= minute) ?? open[0];
@@ -324,6 +326,7 @@ function Main() {
   const stages = useMemo(() => phases(calendar), [calendar]);
   const school = useMemo(() => new Set(schoolDays(calendar)), [calendar]);
   const kind = dayKind(calendar, stages, school, today);
+  const work = useMemo(() => workDay(calendar, stages, school, today), [calendar, stages, school, today]);
   const change = notices(stages).filter((n) => n.date === today).map((n) => n.title);
   const unhanded = useMemo(() => { const all = reminders(calendar, today, nowMinute(), 'abend'); return pending(all, calendar).length; }, [calendar, today, Math.floor(minute / 15)]);
   const advice = advise(todays, today, minute);
@@ -370,7 +373,7 @@ function Main() {
     const week = weekMinutes(timer, today);
     return {
       calendar: open.length ? `${open.length} heute` : undefined,
-      training: kind ? (kind.kind === 'schule' ? 'Berufsschule' : 'Arbeit') : undefined,
+      training: kind ? { schule: 'Berufsschule', arbeit: 'Arbeit', urlaub: 'Urlaub' }[kind.kind] : undefined,
       tasks: some(openTasks.length, 'offen', 'offen'),
       overview: thisMonth.budget ? `${euro(thisMonth.rest)}` : undefined,
       bills: some(openBillCount, 'offen', 'offen'),
@@ -423,7 +426,7 @@ function Main() {
             minute={minute}
             notice={noticeEl}
             hint={hint}
-            dayText={kind?.text ?? null}
+            work={work}
             change={change}
             holiday={calendar.show.holidays ? holiday(today, calendar.land) : undefined}
             events={todays}
@@ -440,6 +443,8 @@ function Main() {
             onOpen={openEvent}
             onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpenTask={(id) => push({ n: 'task', id })}
+            onNewTask={(group) => push({ n: 'task', date: today, group })}
+            onVacation={() => { const e = calendar.events.find((x) => x.art === 'urlaub' && x.start <= today && today <= x.end); if (e) push({ n: 'event', id: e.id, at: e.start }); }}
             onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
             onArea={openArea}
             onStart={(min) => { startTimer('', min); push({ n: 'timer' }); }}
@@ -474,6 +479,7 @@ function Main() {
             onImport={doImport}
             onRemind={() => setSheet('remind')}
             onCalendar={() => { setPos((x) => ({ ...x, view: x.view === 'year' ? 'year' : 'month', cal: 'ausbildung' })); openTab('calendar'); }}
+            onVacation={() => setSheet('vacation')}
           />
         );
       case 'timer':
@@ -512,6 +518,7 @@ function Main() {
           <TaskEditScreen
             task={old}
             date={top.date ?? null}
+            group={top.group}
             today={today}
             onCancel={() => pop()}
             onSave={(d) => {
@@ -937,10 +944,18 @@ function Main() {
           {([['Termin', { n: 'eventEdit', date: today }], ['Aufgabe', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
             <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
           ))}
+          {stages.length ? <GlassButton label="Urlaub" small={false} onPress={() => setSheet('vacation')} /> : null}
         </Sheet>
       ) : null}
       {sheet === 'remind' ? (
         <ReminderSheet cal={calendar} today={today} minute={minute} onHanded={(items, all) => writeCalendar((c) => markHanded(c, items, all))} onClose={() => setSheet(null)} />
+      ) : null}
+      {sheet === 'vacation' ? (
+        <VacationSheet
+          today={today}
+          onSave={(start, end) => { setSheet(null); writeCalendar((c) => ({ ...c, events: addEvent(c.events, { title: 'Urlaub', cat: 'arbeit', art: 'urlaub', start, end, from: null, to: null, rule: null, place: '', note: '', cost: 0, env: null }) })); }}
+          onClose={() => setSheet(null)}
+        />
       ) : null}
       {plan ? (
         <PlanSheet

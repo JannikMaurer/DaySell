@@ -3,7 +3,8 @@
 Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit Expo).
 Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 
-- **Start:** Begrüßung mit Namen, alles für heute, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause.
+- **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Heute steht in zwei
+  Karten: oben Arbeit, Berufsschule oder Urlaub mit dem Ort aus dem Kalender, darunter alles Private.
 - **Kalender:** Jahr, Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
   Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
   Donnerstag“). Bei Serien lässt sich ein einzelner Termin, alle ab einem Tag oder die ganze
@@ -13,6 +14,7 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
   sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.
 - **Erinnerungen:** Die App übergibt Termine an den Kalender des iPhones, der sich dann von selbst meldet.
   Je Termin gibt es genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel.
+  **Urlaub** trägst du über das Plus ein, er ersetzt an diesen Tagen die Arbeit.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
   Sparziele und Rückblick.
@@ -113,7 +115,7 @@ eigenständige App mit eigenem Symbol:
 | `App.tsx` | Steuerung: welcher Bildschirm, Laden und Speichern |
 | `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
 | `src/calendar.ts` | Kalender: Wiederholungen, Serien ändern, Feiertage, Suche |
-| `src/training.ts` | Ausbildung: Phasen, Nachrichten zum Wechsel, Plan einlesen |
+| `src/training.ts` | Ausbildung: Phasen, Urlaub, was heute ist, Nachrichten zum Wechsel, Plan einlesen |
 | `src/planSheet.tsx` | Eingelesenen Plan zeigen und eintragen |
 | `src/reminders.ts`, `src/ics.ts`, `src/handoff*.ts` | Erinnerungen, Kalenderdatei, Übergabe ans iPhone |
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |

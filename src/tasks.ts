@@ -2,7 +2,9 @@
 import { uid } from './logic';
 import { cleanRule, daysOf, isDay, plusDays, type Rule } from './calendar';
 
-export const GROUPS = ['Persönlich', 'Haushalt', 'Einkauf', 'Arbeit', 'Familie', 'Behörden'];
+export const GROUPS = ['Persönlich', 'Haushalt', 'Einkauf', 'Arbeit', 'Berufsschule', 'Familie', 'Behörden'];
+/** Gehört zu Arbeit und Schule, alles andere ist privat. */
+export const isWorkTask = (t: { group: string }) => t.group === 'Arbeit' || t.group === 'Berufsschule';
 export type Task = {
   id: string; title: string; note: string;
   date: string | null; // null = irgendwann

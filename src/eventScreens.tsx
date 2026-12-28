@@ -122,7 +122,7 @@ export function EventScreen(p: {
           )}
         </Glass>
       ) : null}
-      {ev.art === 'schule' || ev.art === 'einsatz' ? null : <TintButton label="Erinnerung über den Kalender" onPress={() => setHand(true)} style={{ marginTop: 14 }} />}
+      {ev.art === 'schule' || ev.art === 'einsatz' || ev.art === 'urlaub' ? null : <TintButton label="Erinnerung über den Kalender" onPress={() => setHand(true)} style={{ marginTop: 14 }} />}
       <TintButton label="Termin duplizieren" onPress={p.onCopy} style={{ marginTop: 10 }} />
       <DangerButton label="Termin löschen" onPress={() => setAsk(true)} />
       {hand ? <HandoffSheet o={p.o} today={p.today} onHanded={p.onHanded} onClose={() => setHand(false)} /> : null}
@@ -215,7 +215,7 @@ export function EventEditScreen(p: {
           <View style={{ marginTop: 10 }}><Segments label="Kalender" items={[{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }]} value={art ? 'ausbildung' : 'privat'} onChange={(v) => setArt(v === 'privat' ? null : art ?? 'sonst')} /></View>
           {art ? (
             <View role="radiogroup" aria-label="Art" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-              {ARTS.map((a) => <Chip key={a.id} label={a.id === 'sonst' ? 'Sonstiges' : a.name} selected={a.id === art} onPress={() => { setArt(a.id); if (!old && (a.id === 'schule' || a.id === 'einsatz')) { setAllDay(true); setOpen(null); if (!title.trim() && a.id === 'schule') setTitle('Berufsschule'); } }} />)}
+              {ARTS.map((a) => <Chip key={a.id} label={a.id === 'sonst' ? 'Sonstiges' : a.name} selected={a.id === art} onPress={() => { setArt(a.id); if (!old && (a.id === 'schule' || a.id === 'einsatz' || a.id === 'urlaub')) { setAllDay(true); setOpen(null); if (!title.trim() && a.id !== 'einsatz') setTitle(a.name); } }} />)}
             </View>
           ) : <View role="radiogroup" aria-label="Kategorie" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             {CATS.map((c) => {

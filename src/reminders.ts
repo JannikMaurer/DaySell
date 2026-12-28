@@ -21,11 +21,11 @@ function alarmFor(ev: CalEvent, when: When, start: string, today: string, minute
   return ev.from == null ? -420 : passed(60) ? 0 : 60;
 }
 
-/** Alle künftigen Termine und Wechsel, jeder genau einmal. Berufsschultage zählen nicht einzeln, dafür gibt es die Wechsel. */
+/** Alle künftigen Termine und Wechsel, jeder genau einmal. Berufsschultage und Urlaub zählen nicht einzeln, dafür gibt es die Wechsel. */
 export function reminders(cal: CalData, today: string, minute: number, when: When): Item[] {
   const out: Item[] = [];
   for (const ev of cal.events) {
-    if (ev.kind || ev.art === 'schule' || ev.art === 'einsatz') continue;
+    if (ev.kind || ev.art === 'schule' || ev.art === 'einsatz' || ev.art === 'urlaub') continue;
     // Bei Serien reicht ein Vorkommen in den nächsten fünf Jahren als Nachweis, dass noch etwas kommt.
     const o: Occ | undefined = occurrences([ev], today, ev.rule ? plusDays(today, 1830) : ev.end < today ? today : ev.end).find((x) => x.start > today || (x.start === today && ev.from != null && ev.from > minute));
     if (!o) continue;

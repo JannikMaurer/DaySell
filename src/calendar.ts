@@ -14,9 +14,9 @@ export const CATS: { id: CatId; name: string }[] = [
 ];
 export const catName = (id: CatId) => CATS.find((c) => c.id === id)?.name ?? '';
 /** Was zur Ausbildung gehört. Solche Termine stehen im eigenen Kalender „Ausbildung“. */
-export type Art = 'schule' | 'seminar' | 'pruefung' | 'einsatz' | 'sonst';
+export type Art = 'schule' | 'seminar' | 'pruefung' | 'einsatz' | 'urlaub' | 'sonst';
 export const ARTS: { id: Art; name: string }[] = [
-  { id: 'schule', name: 'Berufsschule' }, { id: 'seminar', name: 'Seminar' }, { id: 'pruefung', name: 'Prüfung' }, { id: 'einsatz', name: 'Praxiseinsatz' }, { id: 'sonst', name: 'Ausbildung' },
+  { id: 'schule', name: 'Berufsschule' }, { id: 'seminar', name: 'Seminar' }, { id: 'pruefung', name: 'Prüfung' }, { id: 'einsatz', name: 'Praxiseinsatz' }, { id: 'urlaub', name: 'Urlaub' }, { id: 'sonst', name: 'Ausbildung' },
 ];
 export const labelOf = (ev: CalEvent) => ev.tag ?? ARTS.find((a) => a.id === ev.art)?.name ?? catName(ev.cat);
 

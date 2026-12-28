@@ -89,4 +89,4 @@ export const type = {
 };
 
 /** Farbe eines Eintrags im Kalender. Was aus anderen Bereichen stammt, ist neutral. */
-export const colorOf = (t: Theme, ev: { kind?: string; cat: keyof Theme['cat'] }) => (ev.kind ? t.extra : t.cat[ev.cat]);
+export const colorOf = (t: Theme, ev: { kind?: string; art?: string; cat: keyof Theme['cat'] }) => (ev.kind ? t.extra : ev.art === 'urlaub' ? t.cat.freizeit : t.cat[ev.cat]);

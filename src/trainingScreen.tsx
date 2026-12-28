@@ -10,11 +10,12 @@ import { type as T } from './theme';
 import { BottomAction, Card, GlassButton, Headline, Icon, IconButton, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
 import { dayText } from './when';
 
+const NAME = { schule: 'Berufsschule', arbeit: 'Arbeit', urlaub: 'Urlaub' };
 const plainDay = (d: string, today: string) => longDay(d).replace(/^\w+, /, '') + (d.slice(0, 4) !== today.slice(0, 4) ? ` ${d.slice(0, 4)}` : '');
 
 export function TrainingScreen(p: {
   cal: CalData; today: string; notice?: React.ReactNode; hint?: React.ReactNode; msg: { text: string; error?: boolean } | null;
-  onBack: () => void; onOpen: (o: Occ) => void; onNew: () => void; onImport: () => void; onRemind: () => void; onCalendar: () => void;
+  onBack: () => void; onOpen: (o: Occ) => void; onNew: () => void; onImport: () => void; onRemind: () => void; onCalendar: () => void; onVacation: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const { cal, today } = p;
@@ -45,11 +46,12 @@ export function TrainingScreen(p: {
   const left = cur ? daysLeft(cur, cal, today) : null;
   let head: string, sub = '';
   if (cur) {
-    head = cur.kind === 'schule' ? 'Du hast gerade Berufsschule.' : 'Du bist gerade in der Arbeitsphase.';
+    head = cur.kind === 'arbeit' ? 'Du bist gerade in der Arbeitsphase.' : `Du hast gerade ${NAME[cur.kind]}.`;
     if (cur.to) sub = `Noch ${left === 1 ? 'ein' : left} ${cur.kind === 'schule' ? (left === 1 ? 'Schultag' : 'Schultage') : left === 1 ? 'Arbeitstag' : 'Arbeitstage'} bis zum ${plainDay(cur.to, today)}.`;
-    if (nxt) sub += `${sub ? ' ' : ''}Ab ${plainDay(nxt.from, today)} ist ${nxt.kind === 'schule' ? 'Berufsschule' : 'wieder Arbeit'}.`;
+    if (cur.kind === 'urlaub') sub = `Noch bis zum ${plainDay(cur.to!, today)}.`;
+    if (nxt) sub += `${sub ? ' ' : ''}Ab ${plainDay(nxt.from, today)} ist ${nxt.kind === 'arbeit' ? 'wieder Arbeit' : NAME[nxt.kind]}.`;
   } else if (nxt) {
-    head = nxt.kind === 'schule' ? 'Als Nächstes ist Berufsschule.' : 'Als Nächstes ist Arbeit.';
+    head = `Als Nächstes ist ${NAME[nxt.kind]}.`;
     sub = `Los geht es am ${plainDay(nxt.from, today)}.`;
   } else head = 'Deine Ausbildungstermine';
   const shown = past ? list : list.filter((x) => !x.to || x.to >= today);
@@ -75,12 +77,12 @@ export function TrainingScreen(p: {
         {list.length ? (
           <Card title="Berufsschule und Arbeit" right={list.some((x) => x.to && x.to < today) ? <TintButton label={past ? 'Ab heute' : 'Frühere'} onPress={() => setPast(!past)} /> : undefined}>
             {shown.map((x, i) => {
-              const on = x === cur, school = x.kind === 'schule';
+              const on = x === cur;
               return (
                 <View key={x.from} aria-current={on || undefined} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 7 }, i > 0 && { borderTopWidth: 1, borderTopColor: t.track }]}>
-                  <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: school ? t.cat.arbeit : t.extra, opacity: school ? 1 : 0.5 }} />
+                  <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: x.kind === 'schule' ? t.cat.arbeit : x.kind === 'urlaub' ? t.cat.freizeit : t.extra, opacity: x.kind === 'arbeit' ? 0.5 : 1 }} />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={[T.body, ink, { fontWeight: on ? '800' : '600' }]}>{school ? 'Berufsschule' : 'Arbeit'}{on ? ', jetzt' : ''}</Text>
+                    <Text style={[T.body, ink, { fontWeight: on ? '800' : '600' }]}>{NAME[x.kind]}{on ? ', jetzt' : ''}</Text>
                     <Text style={[T.small, muted, T.num, { fontSize: 14 }]}>{x.to ? `${dayText(x.from, today)} bis ${dayText(x.to, today)}` : `ab ${dayText(x.from, today)}`}</Text>
                   </View>
                 </View>
@@ -89,6 +91,7 @@ export function TrainingScreen(p: {
           </Card>
         ) : null}
         <TintButton label="Erinnerungen einrichten" onPress={p.onRemind} style={{ marginTop: 14 }} />
+        <TintButton label="Urlaub eintragen" onPress={p.onVacation} style={{ marginTop: 10 }} />
         <TintButton label="Neuer Termin" onPress={p.onNew} style={{ marginTop: 10 }} />
         <TintButton label="Neuen Plan einlesen" onPress={p.onImport} style={{ marginTop: 10 }} />
       </Screen>
