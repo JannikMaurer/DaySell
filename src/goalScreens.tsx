@@ -2,22 +2,21 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_CENTS, cents as toCents, dayLabel, eur, euro, pushDigits, totals, type Settings } from './logic';
 import { GOAL_ICONS, canRemoveMove, goalTotals, left, monthsToGo, percent, saved, sortedMoves, type Goal } from './goals';
-import { DangerButton } from './habitScreens';
 import { type as T } from './theme';
 import {
-  Amount, Bar, BottomAction, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Headline, Keypad, PrimaryButton, Screen, TAB_SPACE, TintButton, TopBar, useStyles,
+  Amount, Bar, BottomAction, DangerButton, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Headline, Keypad, PrimaryButton, Screen, TintButton, TopBar, useStyles,
 } from './ui';
 
 export type GoalDraft = Pick<Goal, 'name' | 'icon' | 'target'>;
 
 /* ---------------- Alle Sparziele ---------------- */
 export function GoalsScreen(p: {
-  goals: Goal[]; settings: Settings; notice?: React.ReactNode;
+  goals: Goal[]; settings: Settings; rates: number; notice?: React.ReactNode; onBack: () => void;
   onOpen: (id: string) => void; onNew: () => void; onPay: (id: string) => void;
 }) {
   const { ink, muted } = useStyles();
   const tt = goalTotals(p.goals);
-  const free = totals(p.settings).free;
+  const free = totals(p.settings, p.rates).free;
   const months = monthsToGo(tt.left, free);
   let head: string, sub: string;
   if (!p.goals.length) {
@@ -33,7 +32,8 @@ export function GoalsScreen(p: {
       : '');
   }
   return (
-    <Screen bottomSpace={TAB_SPACE}>
+    <Screen>
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Sparziele" />
       {p.notice}
       <Headline head={head} sub={sub} />
       {p.goals.map((g) => {

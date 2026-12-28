@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DAY_SHORT } from './habits';
 import { longDay } from './logic';
 import { clock, columns, holiday, isBanner, isOver, lanes, timeOn, weekday, type Occ } from './calendar';
-import { type as T, type Theme } from './theme';
+import { colorOf, type as T, type Theme } from './theme';
 import { Glass, TAB_SPACE, useStyles } from './ui';
 
 const HOUR = 54, GUTTER = 46, MAX_LANES = 3;
@@ -17,7 +17,7 @@ export const nowMinute = () => { const d = new Date(); return d.getHours() * 60 
 export const block = (t: Theme, color: string) => ({ backgroundColor: color + (t.dark ? '55' : '2B'), borderLeftColor: color, borderLeftWidth: 4 });
 
 export function Timeline(p: {
-  days: string[]; occs: Occ[]; map: Record<string, Occ[]>; today: string; holidays: boolean;
+  days: string[]; occs: Occ[]; map: Record<string, Occ[]>; today: string; holidays: boolean; land: string | null;
   /** Merkt sich die Stelle, damit man nach dem Öffnen eines Termins dort weitermacht. */
   scroll: React.MutableRefObject<number | null>;
   onOpen: (o: Occ) => void; onNew: (day: string, minute: number) => void; onDay: (day: string) => void;
@@ -38,7 +38,7 @@ export function Timeline(p: {
   const rows = Math.max(0, ...banners.map((b) => b.lane + 1));
   const shown = week && rows > MAX_LANES ? MAX_LANES - 1 : rows;
   const plans = useMemo(() => p.days.map((d) => columns((p.map[d] ?? []).filter((o) => !isBanner(o)), d)), [p.map, p.days]);
-  const names = p.holidays ? p.days.flatMap((d) => { const n = holiday(d); return n ? [week ? `${DAY_SHORT[weekday(d)]}: ${n}` : n] : []; }) : [];
+  const names = p.holidays ? p.days.flatMap((d) => { const n = holiday(d, p.land); return n ? [week ? `${DAY_SHORT[weekday(d)]}: ${n}` : n] : []; }) : [];
   const laneH = week ? 20 : 30;
 
   return (
@@ -49,7 +49,7 @@ export function Timeline(p: {
             <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${longDay(d)} öffnen`} onPress={() => p.onDay(d)} style={({ pressed }) => [{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
               <Text style={[muted, { fontSize: 12, lineHeight: 15 }]}>{DAY_SHORT[weekday(d)]}</Text>
               <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: d === p.today ? t.btn : 'transparent' }}>
-                <Text style={[T.num, { fontSize: 16, fontWeight: '700', color: d === p.today ? t.btnText : p.holidays && holiday(d) ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
+                <Text style={[T.num, { fontSize: 16, fontWeight: '700', color: d === p.today ? t.btnText : p.holidays && holiday(d, p.land) ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
               </View>
             </Pressable>
           ))}
@@ -71,7 +71,7 @@ export function Timeline(p: {
                 pressed && { opacity: 0.6 },
               ]}
             >
-              <View style={[{ flex: 1, justifyContent: 'center', paddingHorizontal: week ? 3 : 8, borderRadius: week ? 5 : 10, overflow: 'hidden' }, block(t, t.cat[b.o.ev.cat]), !b.begins && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }, !b.ends && { borderTopRightRadius: 0, borderBottomRightRadius: 0 }]}>
+              <View style={[{ flex: 1, justifyContent: 'center', paddingHorizontal: week ? 3 : 8, borderRadius: week ? 5 : 10, overflow: 'hidden' }, block(t, colorOf(t, b.o.ev)), !b.begins && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }, !b.ends && { borderTopRightRadius: 0, borderBottomRightRadius: 0 }]}>
                 <Text numberOfLines={1} style={[ink, { fontSize: week ? 11 : 14, lineHeight: week ? 14 : 18, fontWeight: '600' }]}>{b.o.ev.title}</Text>
               </View>
             </Pressable>
@@ -126,7 +126,7 @@ export function Timeline(p: {
                     ]}
                   >
                     <View style={{ flex: 1, borderRadius: week ? 6 : 12, overflow: 'hidden', backgroundColor: t.bg }}>
-                      <View style={[{ flex: 1, paddingHorizontal: week ? 2 : 8, paddingVertical: week ? 2 : slim ? 3 : 5 }, block(t, t.cat[o.ev.cat]), week && { borderLeftWidth: 3 }]}>
+                      <View style={[{ flex: 1, paddingHorizontal: week ? 2 : 8, paddingVertical: week ? 2 : slim ? 3 : 5 }, block(t, colorOf(t, o.ev)), week && { borderLeftWidth: 3 }]}>
                         <Text numberOfLines={week ? Math.max(1, Math.floor((h - 4) / 12)) : slim ? 1 : 2} style={[ink, week ? { fontSize: 10, lineHeight: 12, fontWeight: '600' } : { fontSize: 14, lineHeight: 18, fontWeight: '700' }]}>
                           {o.ev.title}{!week && slim ? `, ${timeOn(o, d)}` : ''}
                         </Text>

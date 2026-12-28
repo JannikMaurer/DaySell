@@ -1,20 +1,26 @@
 // Inhalt der Sicherungsdatei: erzeugen, prüfen, zusammenführen. Ohne React Native.
-import { MAX_CENTS, iso, type Entry, type Row, type Settings } from './logic';
+import { MAX_CENTS, iso, listing, plural, type Entry, type Row, type Settings } from './logic';
 import { cleanHabits, type HabitData } from './habits';
 import { cleanGoals, type Goal } from './goals';
 import { cleanCalendar, type CalData } from './calendar';
+import { cleanTasks, type Task } from './tasks';
+import { cleanPlans, cleanVision, isPhoto, type Plan, type Vision } from './plans';
+import { cleanMoney, rowExtras, type MoneyData } from './money';
+import { cleanTimer, type TimerData } from './timer';
 
-/** Version 1 enthielt nur Budget und Ausgaben. Version 2 brachte Gewohnheiten und Sparziele, Version 3 den Kalender. */
+/** Version 1 enthielt nur Budget und Ausgaben. Version 2 brachte Gewohnheiten und Sparziele, Version 3 den Kalender,
+ *  Version 4 Aufgaben, Pläne, Vision Board, Rechnungen, Schulden, Timer, Name und Fotos. */
 export type Backup = {
-  app: 'ausgaben'; version: 3; exported: string;
+  app: 'ausgaben'; version: 4; exported: string;
   settings: Settings; months: Record<string, Entry[]>; habits: HabitData; goals: Goal[]; calendar: CalData;
+  tasks: Task[]; plans: Plan[]; vision: Vision[]; money: MoneyData; timer: TimerData; name: string; photos: Record<string, string>;
 };
-export type AppData = Pick<Backup, 'settings' | 'months' | 'habits' | 'goals' | 'calendar'>;
+export type AppData = Omit<Backup, 'app' | 'version' | 'exported'>;
 
 export function makeBackup(d: AppData, now = new Date()): Backup {
   const m: Record<string, Entry[]> = {};
   for (const k of Object.keys(d.months).sort()) if (d.months[k].length) m[k] = d.months[k];
-  return { app: 'ausgaben', version: 3, exported: now.toISOString(), settings: d.settings, months: m, habits: d.habits, goals: d.goals, calendar: d.calendar };
+  return { ...d, app: 'ausgaben', version: 4, exported: now.toISOString(), months: m, timer: { ...d.timer, run: null } };
 }
 
 export const backupFileName = (now = new Date()) => `ausgaben-sicherung-${iso(now)}.json`;
@@ -28,10 +34,10 @@ export function parseBackup(text: string): Backup {
   if (!v || v.app !== 'ausgaben' || !v.settings || typeof v.months !== 'object' || !v.months) {
     throw new Error('Die Datei ist keine Sicherung dieser App.');
   }
-  if (![1, 2, 3].includes(v.version)) throw new Error('Diese Sicherung stammt aus einer neueren Version der App.');
+  if (![1, 2, 3, 4].includes(v.version)) throw new Error('Diese Sicherung stammt aus einer neueren Version der App.');
   const rows = (l: unknown): Row[] => {
     if (!Array.isArray(l)) throw new Error('Die Sicherung ist beschädigt.');
-    return l.filter((r) => r && isStr(r.id) && isStr(r.name) && isStr(r.amount)).map((r) => ({ id: r.id, name: r.name, amount: r.amount }));
+    return l.filter((r) => r && isStr(r.id) && isStr(r.name) && isStr(r.amount)).map((r) => ({ id: r.id, name: r.name, amount: r.amount, ...rowExtras(r) }));
   };
   const settings: Settings = { income: rows(v.settings.income), fixed: rows(v.settings.fixed), env: rows(v.settings.env) };
   const months: Record<string, Entry[]> = {};
@@ -43,9 +49,12 @@ export function parseBackup(text: string): Backup {
     ).map((e) => ({ id: e.id, amount: e.amount, what: e.what, env: e.env, date: e.date, t: e.t, ...(isStr(e.ev) ? { ev: e.ev } : {}) }));
     if (list.length) months[k] = list;
   }
+  const photos: Record<string, string> = {};
+  if (v.photos && typeof v.photos === 'object') for (const k of Object.keys(v.photos)) if (isPhoto(v.photos[k])) photos[k] = v.photos[k];
   return {
-    app: 'ausgaben', version: 3, exported: isStr(v.exported) ? v.exported : '',
+    app: 'ausgaben', version: 4, exported: isStr(v.exported) ? v.exported : '',
     settings, months, habits: cleanHabits(v.habits), goals: cleanGoals(v.goals), calendar: cleanCalendar(v.calendar),
+    tasks: cleanTasks(v.tasks), plans: cleanPlans(v.plans), vision: cleanVision(v.vision), money: cleanMoney(v.money), timer: cleanTimer(v.timer), name: isStr(v.name) ? v.name.slice(0, 40) : '', photos,
   };
 }
 
@@ -63,14 +72,12 @@ export function mergeMonths(current: Record<string, Entry[]>, incoming: Record<s
   return out;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** „12 Ausgaben, 4 Termine, 3 Gewohnheiten und 1 Sparziel“ */
 export function describeBackup(b: AppData): string {
   const n = Object.values(b.months).reduce((a, l) => a + l.length, 0);
-  const parts = [plural(n, 'Ausgabe', 'Ausgaben')];
-  if (b.calendar.events.length) parts.push(plural(b.calendar.events.length, 'Termin', 'Termine'));
-  if (b.habits.habits.length) parts.push(plural(b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'));
-  if (b.goals.length) parts.push(plural(b.goals.length, 'Sparziel', 'Sparziele'));
-  return parts.length > 1 ? parts.slice(0, -1).join(', ') + ' und ' + parts[parts.length - 1] : parts[0];
+  const parts: [number, string, string][] = [
+    [b.calendar.events.length, 'Termin', 'Termine'], [b.tasks.length, 'Aufgabe', 'Aufgaben'], [b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'], [b.goals.length, 'Sparziel', 'Sparziele'],
+    [b.plans.length, 'Plan', 'Pläne'], [b.vision.length, 'Bild im Vision Board', 'Bilder im Vision Board'], [b.money.debts.length, 'Schuld', 'Schulden'],
+  ];
+  return listing([plural(n, 'Ausgabe', 'Ausgaben'), ...parts.filter((x) => x[0]).map(([c, one, many]) => plural(c, one, many))]);
 }

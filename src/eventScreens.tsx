@@ -1,15 +1,17 @@
 // Ein Termin: ansehen, anlegen, ändern, löschen.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_CENTS, cents, envName, eur, euro, longDay, type Entry, type Settings } from './logic';
 import { DAY_SHORT, sortDays } from './habits';
 import {
-  CATS, WEEK, catName, clock, dayNum, monthWeeks, nthText, plusDays, plusMonths, ruleText, sameRule, shortDay, shortMonth, weekday, whenText,
-  type CalEvent, type CatId, type Draft, type Freq, type Occ, type Rule, type Scope,
+  ARTS, CATS, clock, dayNum, monthWeeks, nthText, plusDays, plusMonths, ruleText, sameRule, shortDay, shortMonth, weekday, whenText,
+  labelOf, type Art, type CalEvent, type CatId, type Draft, type Freq, type Occ, type Rule, type Scope,
 } from './calendar';
-import { DangerButton } from './habitScreens';
-import { type as T } from './theme';
-import { BottomAction, Chip, Glass, GlassButton, Icon, IconButton, MonthNav, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles } from './ui';
+import { ALARMS, defaultAlarm, icsName, toIcs, type Alarm } from './ics';
+import { handOver, ways, type Way } from './handoff';
+import { DateGrid, RuleFields, TimeGrid } from './when';
+import { colorOf, type as T } from './theme';
+import { BottomAction, Chip, DangerButton, Glass, GlassButton, Icon, IconButton, MonthNav, PrimaryButton, Screen, Segments, Sheet, Switch, TintButton, TopBar, useStyles } from './ui';
 
 /** Fragt bei Serien, was gemeint ist. */
 function ScopeSheet({ title, scopes, danger, onPick, onClose }: { title: string; scopes: Scope[]; danger?: boolean; onPick: (s: Scope) => void; onClose: () => void }) {
@@ -23,13 +25,62 @@ function ScopeSheet({ title, scopes, danger, onPick, onClose }: { title: string;
   );
 }
 
+/* ---------------- An den Kalender des iPhones übergeben ---------------- */
+const WAYS: Record<Way, string> = { safari: 'Weiter in Safari', share: 'Als Datei teilen', download: 'Kalenderdatei speichern' };
+const WAY_TEXT: Record<Way, string> = {
+  safari: 'Safari öffnet sich. Tippe dort auf „Zum Kalender hinzufügen“.',
+  share: 'Teile die Datei mit deiner Kalender-App.',
+  download: 'Öffne die Datei danach mit deinem Kalender.',
+};
+function HandoffSheet({ o, today, onHanded, onClose }: { o: Occ; today: string; onHanded: () => void; onClose: () => void }) {
+  const { t, ink, muted, red } = useStyles();
+  const { ev } = o;
+  const [alarm, setAlarm] = useState<Alarm>(defaultAlarm(ev));
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [tried, setTried] = useState(false);
+  const [main, other] = useMemo(ways, []);
+  // Geht Safari nicht auf, bleibt die App im Vordergrund: Dann den zweiten Weg anbieten.
+  useEffect(() => {
+    if (!tried || !other) return;
+    const id = setTimeout(() => setMsg({ text: 'Safari ist nicht aufgegangen? Dann nimm „Als Datei teilen“ und schick dir die Datei selbst per Mail. In der Mail-App kannst du sie antippen und hinzufügen.' }), 3000);
+    return () => clearTimeout(id);
+  }, [tried, other]);
+  const go = (way: Way) => {
+    setMsg(null);
+    // Ohne Warten aufrufen: Safari erlaubt das Öffnen und Teilen nur direkt beim Tippen.
+    handOver({ title: ev.title, when: whenText(o, today) + (ev.rule ? `\n${ruleText(ev.rule, ev.start)}` : ''), name: icsName(ev.title), ics: toIcs(ev, alarm) }, way)
+      .then((ok) => {
+        if (ok) onHanded();
+        if (way === 'safari') setTried(true);
+        else if (ok && way === 'download') setMsg({ text: 'Kalenderdatei gespeichert.' });
+      })
+      .catch(() => setMsg({ text: 'Die Übergabe hat nicht geklappt.', bad: true }));
+  };
+  return (
+    <Sheet title="An den Kalender übergeben" text={`Dein Gerät erinnert dich dann an „${ev.title}“${ev.rule ? ' und alle Termine der Serie' : ''}.`} onClose={onClose}>
+      <Text style={[s.label, muted, { marginBottom: 0 }]}>Wann erinnern?</Text>
+      <View role="radiogroup" aria-label="Wann erinnern?" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {(ev.from == null ? ALARMS.allDay : ALARMS.timed).map((a) => <Chip key={a.label} label={a.label} selected={a.id === alarm} onPress={() => setAlarm(a.id)} />)}
+      </View>
+      <PrimaryButton label={WAYS[main]} onPress={() => go(main)} style={{ marginTop: 6 }} />
+      <Text style={[T.small, muted, { marginHorizontal: 4 }]}>{WAY_TEXT[main]} Änderst du den Termin später hier, ändere ihn auch dort.</Text>
+      {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, msg.bad ? red : ink, { marginHorizontal: 4, fontWeight: '600' }]}>{msg.text}</Text> : null}
+      {other ? <GlassButton label={WAYS[other]} small={false} onPress={() => go(other)} /> : null}
+      <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [{ height: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+        <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>Schließen</Text>
+      </Pressable>
+    </Sheet>
+  );
+}
+
 /* ---------------- Ansehen ---------------- */
 export function EventScreen(p: {
   o: Occ; today: string; settings: Settings; entry?: Entry; notice?: React.ReactNode;
-  onBack: () => void; onEdit: () => void; onCopy: () => void; onDelete: (s: Scope) => void; onSpend: () => void; onEntry: (e: Entry) => void;
+  onBack: () => void; onEdit: () => void; onCopy: () => void; onDelete: (s: Scope) => void; onSpend: () => void; onEntry: (e: Entry) => void; onHanded: () => void;
 }) {
   const { t, ink, muted } = useStyles();
   const [ask, setAsk] = useState(false);
+  const [hand, setHand] = useState(false);
   const { ev } = p.o;
   const fact = (label: string, value: string, extra?: string) => (
     <View style={{ paddingVertical: 9 }}>
@@ -43,10 +94,10 @@ export function EventScreen(p: {
       <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} right={<GlassButton label="Ändern" onPress={p.onEdit} />} />
       {p.notice}
       <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 6, paddingTop: 18 }}>
-        <View style={{ width: 6, borderRadius: 3, backgroundColor: t.cat[ev.cat] }} />
+        <View style={{ width: 6, borderRadius: 3, backgroundColor: colorOf(t, ev) }} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text accessibilityRole="header" style={[T.h1, ink, { fontSize: 25, lineHeight: 30 }]}>{ev.title}</Text>
-          <Text style={[T.body, muted, { marginTop: 2 }]}>{catName(ev.cat)}</Text>
+          <Text style={[T.body, muted, { marginTop: 2 }]}>{ev.art && ev.art !== 'sonst' ? `Ausbildung, ${labelOf(ev)}` : labelOf(ev)}</Text>
         </View>
       </View>
       <Glass style={{ marginTop: 16, paddingHorizontal: 18, paddingVertical: 8 }}>
@@ -71,8 +122,10 @@ export function EventScreen(p: {
           )}
         </Glass>
       ) : null}
-      <TintButton label="Termin duplizieren" onPress={p.onCopy} style={{ marginTop: 14 }} />
+      {ev.art === 'schule' || ev.art === 'einsatz' ? null : <TintButton label="Erinnerung über den Kalender" onPress={() => setHand(true)} style={{ marginTop: 14 }} />}
+      <TintButton label="Termin duplizieren" onPress={p.onCopy} style={{ marginTop: 10 }} />
       <DangerButton label="Termin löschen" onPress={() => setAsk(true)} />
+      {hand ? <HandoffSheet o={p.o} today={p.today} onHanded={p.onHanded} onClose={() => setHand(false)} /> : null}
       {ask && ev.rule ? <ScopeSheet title="Was möchtest du löschen?" danger scopes={['one', 'following', 'all']} onPick={p.onDelete} onClose={() => setAsk(false)} /> : null}
       {ask && !ev.rule ? (
         <Sheet title="Termin löschen?" text={`„${ev.title}“ wird gelöscht.${p.entry ? ' Die Ausgabe dazu bleibt.' : ''}`} onClose={() => setAsk(false)}>
@@ -84,82 +137,13 @@ export function EventScreen(p: {
   );
 }
 
-/* ---------------- Datum und Uhrzeit wählen ---------------- */
-function DateGrid({ value, min, onChange }: { value: string; min?: string; onChange: (d: string) => void }) {
-  const { t, muted } = useStyles();
-  const [mon, setMon] = useState(value.slice(0, 8) + '01');
-  const y = +mon.slice(0, 4), m = +mon.slice(5, 7) - 1;
-  const weeks = useMemo(() => monthWeeks(y, m), [y, m]);
-  return (
-    <View style={{ marginTop: 10 }}>
-      <View style={{ alignItems: 'center' }}>
-        <MonthNav label={`${shortMonth(m)} ${y}`} minLabel={96} onPrev={() => setMon(plusMonths(mon, -1))} onNext={() => setMon(plusMonths(mon, 1))} />
-      </View>
-      <View style={{ flexDirection: 'row', marginTop: 8 }}>
-        {WEEK.map((d) => <Text key={d} style={[muted, { flex: 1, fontSize: 12, textAlign: 'center' }]}>{DAY_SHORT[d]}</Text>)}
-      </View>
-      {weeks.map((w) => (
-        <View key={w[0]} style={{ flexDirection: 'row' }}>
-          {w.map((d) => {
-            if (!d.startsWith(mon.slice(0, 7))) return <View key={d} style={{ flex: 1 }} />;
-            const on = d === value, off = !!min && d < min;
-            return (
-              <Pressable key={d} role="radio" aria-checked={on} aria-disabled={off} disabled={off} accessibilityLabel={`${longDay(d)} ${y}`} onPress={() => onChange(d)} style={({ pressed }) => [{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }, (pressed || off) && { opacity: 0.35 }]}>
-                <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.btn : 'transparent' }}>
-                  <Text style={[T.num, { fontSize: 16, fontWeight: on ? '800' : '500', color: on ? t.btnText : t.ink }]}>{+d.slice(8)}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-function TimeGrid({ value, onChange }: { value: number; onChange: (min: number) => void }) {
-  const { t, muted } = useStyles();
-  const h = Math.floor(value / 60), mi = value % 60;
-  const grid = (label: string, items: number[], cur: number, pick: (n: number) => void) => (
-    <View role="radiogroup" aria-label={label}>
-      <Text style={[T.small, muted, { marginTop: 8, marginHorizontal: 4 }]}>{label}</Text>
-      {Array.from({ length: items.length / 6 }, (_, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
-          {items.slice(r * 6, r * 6 + 6).map((n) => {
-            const on = n === cur;
-            return (
-              <Pressable key={n} role="radio" aria-checked={on} accessibilityLabel={`${n} ${label === 'Stunde' ? 'Uhr' : 'Minuten'}`} onPress={() => pick(n)} style={({ pressed }) => [{ flex: 1, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.btn : t.field }, pressed && { opacity: 0.6 }]}>
-                <Text style={[T.num, { fontSize: 16, fontWeight: on ? '800' : '500', color: on ? t.btnText : t.ink }]}>{String(n).padStart(2, '0')}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </View>
-  );
-  return (
-    <View style={{ marginTop: 4 }}>
-      {grid('Stunde', Array.from({ length: 24 }, (_, i) => i), h, (n) => onChange(n * 60 + mi))}
-      {grid('Minute', Array.from({ length: 12 }, (_, i) => i * 5), mi, (n) => onChange(h * 60 + n))}
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 8 }}>
-        <TintButton label="1 Minute früher" onPress={() => onChange((value + 1439) % 1440)} />
-        <TintButton label="1 Minute später" onPress={() => onChange((value + 1) % 1440)} />
-      </View>
-    </View>
-  );
-}
-
 /* ---------------- Anlegen und ändern ---------------- */
-const FREQS: { id: Freq | 'none'; label: string }[] = [
-  { id: 'none', label: 'Nie' }, { id: 'day', label: 'Täglich' }, { id: 'week', label: 'Wöchentlich' }, { id: 'month', label: 'Monatlich' }, { id: 'year', label: 'Jährlich' },
-];
-const UNIT: Record<Freq, [string, string]> = { day: ['Jeden Tag', 'Tage'], week: ['Jede Woche', 'Wochen'], month: ['Jeden Monat', 'Monate'], year: ['Jedes Jahr', 'Jahre'] };
-type Open = 'start' | 'end' | 'from' | 'to' | 'until' | null;
+type Open = 'start' | 'end' | 'from' | 'to' | null;
 
 export function EventEditScreen(p: {
   /** Beim Ändern oder Duplizieren das Vorkommen, von dem aus es losging. */
   base?: Occ; copy?: boolean;
-  date: string; minute: number; today: string; settings: Settings;
+  date: string; minute: number; today: string; settings: Settings; /** Neue Termine gehören zur Ausbildung. */ school?: boolean;
   onCancel: () => void; onSave: (d: Draft, scope: Scope) => void;
 }) {
   const { t, ink, muted, red } = useStyles();
@@ -167,6 +151,7 @@ export function EventEditScreen(p: {
   const edit = !!old && !p.copy;
   const [title, setTitle] = useState(old?.title ?? '');
   const [cat, setCat] = useState<CatId>(old?.cat ?? 'privat');
+  const [art, setArt] = useState<Art | null>(old ? old.art ?? null : p.school ? 'sonst' : null);
   const [allDay, setAllDay] = useState(old ? old.from == null : false);
   const [start, setStart] = useState(p.base?.start ?? p.date);
   const [from, setFrom] = useState(old?.from ?? p.minute);
@@ -192,14 +177,10 @@ export function EventEditScreen(p: {
     setTo(((total % 1440) + 1440) % 1440);
     setFrom(min);
   };
-  const pickFreq = (f: Freq | 'none') => {
-    setOpen(null);
-    setRule(f === 'none' ? null : { freq: f, every: 1, days: f === 'week' ? [weekday(start)] : [], nth: false, until: rule?.until ?? null });
-  };
   const pickCat = (c: CatId) => {
     setCat(c);
     // Geburtstage sind fast immer ganztägig und jährlich.
-    if (c === 'geburtstag' && !old && !rule) { setAllDay(true); setEnd(start); setOpen(null); pickFreq('year'); }
+    if (c === 'geburtstag' && !old && !rule) { setAllDay(true); setEnd(start); setOpen(null); setRule({ freq: 'year', every: 1, days: [], nth: false, until: null }); }
   };
 
   const amount = cents(cost);
@@ -211,7 +192,7 @@ export function EventEditScreen(p: {
     : wrongUntil ? 'Die Wiederholung endet vor dem ersten Termin.'
     : amount < 0 || amount > MAX_CENTS ? 'Bitte prüfe den Betrag bei den Kosten.' : '';
   const ok = !!title.trim() && !error;
-  const draft: Draft = { title, cat, start, end, from: allDay ? null : from, to: allDay ? null : to, rule, place, note, cost: amount, env: amount ? env : null };
+  const draft: Draft = { title, cat, start, end, from: allDay ? null : from, to: allDay ? null : to, rule, place, note, cost: amount, env: amount ? env : null, ...(art ? { art, cat: 'arbeit' as const } : {}) };
   // Wer die Wiederholung ändert, meint nicht nur einen Termin.
   const scopes: Scope[] = sameRule(rule, old?.rule ?? null) ? ['one', 'following', 'all'] : ['following', 'all'];
   const save = () => { if (!ok) return; if (edit && old?.rule) setAsk(true); else p.onSave(draft, 'all'); };
@@ -231,7 +212,12 @@ export function EventEditScreen(p: {
         <Glass style={{ marginTop: 12, padding: 14 }}>
           <Text style={[s.label, muted]}>Was steht an?</Text>
           <TextInput value={title} onChangeText={setTitle} maxLength={120} placeholder="z. B. Zahnarzt" placeholderTextColor={t.faint} accessibilityLabel="Titel" returnKeyType="done" style={[s.field, input]} />
-          <View role="radiogroup" aria-label="Kategorie" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          <View style={{ marginTop: 10 }}><Segments label="Kalender" items={[{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }]} value={art ? 'ausbildung' : 'privat'} onChange={(v) => setArt(v === 'privat' ? null : art ?? 'sonst')} /></View>
+          {art ? (
+            <View role="radiogroup" aria-label="Art" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              {ARTS.map((a) => <Chip key={a.id} label={a.id === 'sonst' ? 'Sonstiges' : a.name} selected={a.id === art} onPress={() => { setArt(a.id); if (!old && (a.id === 'schule' || a.id === 'einsatz')) { setAllDay(true); setOpen(null); if (!title.trim() && a.id === 'schule') setTitle('Berufsschule'); } }} />)}
+            </View>
+          ) : <View role="radiogroup" aria-label="Kategorie" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             {CATS.map((c) => {
               const on = c.id === cat;
               return (
@@ -241,7 +227,7 @@ export function EventEditScreen(p: {
                 </Pressable>
               );
             })}
-          </View>
+          </View>}
         </Glass>
 
         <Glass style={{ marginTop: 12, padding: 14 }}>
@@ -264,46 +250,7 @@ export function EventEditScreen(p: {
         </Glass>
 
         <Glass style={{ marginTop: 12, padding: 14 }}>
-          <Text style={[s.label, muted]}>Wiederholen</Text>
-          <View role="radiogroup" aria-label="Wiederholen" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {FREQS.map((f) => <Chip key={f.id} label={f.label} selected={(rule?.freq ?? 'none') === f.id} onPress={() => pickFreq(f.id)} />)}
-          </View>
-          {rule ? (
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                <IconButton accessibilityLabel="Öfter wiederholen" disabled={rule.every <= 1} onPress={() => setRule({ ...rule, every: rule.every - 1 })}><Icon name="minus" size={20} color={t.ink} width={2.5} /></IconButton>
-                <Text style={[T.body, ink, { flex: 1, textAlign: 'center', fontWeight: '600' }]}>{rule.every === 1 ? UNIT[rule.freq][0] : `Alle ${rule.every} ${UNIT[rule.freq][1]}`}</Text>
-                <IconButton accessibilityLabel="Seltener wiederholen" disabled={rule.every >= 99} onPress={() => setRule({ ...rule, every: rule.every + 1 })}><Icon name="plus" size={20} color={t.ink} width={2.5} /></IconButton>
-              </View>
-              {rule.freq === 'week' ? (
-                <View style={{ flexDirection: 'row', gap: 4, marginTop: 12 }}>
-                  {WEEK.map((d) => {
-                    const on = rule.days.includes(d);
-                    return (
-                      <Pressable key={d} role="checkbox" aria-checked={on} accessibilityLabel={DAY_SHORT[d]} onPress={() => setRule({ ...rule, days: sortDays(on ? rule.days.filter((x) => x !== d) : [...rule.days, d]) })} style={({ pressed }) => [s.weekday, { backgroundColor: on ? t.btn : t.field, borderColor: on ? t.btn : t.edge }, pressed && { opacity: 0.7 }]}>
-                        <Text style={{ fontSize: 14, fontWeight: '700', color: on ? t.btnText : t.ink }}>{DAY_SHORT[d]}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
-              {rule.freq === 'month' ? (
-                <View role="radiogroup" aria-label="Tag im Monat" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-                  <Chip label={`Am ${+start.slice(8)}.`} selected={!rule.nth} onPress={() => setRule({ ...rule, nth: false })} />
-                  <Chip label={`Am ${nthText(start)}`} selected={rule.nth} onPress={() => setRule({ ...rule, nth: true })} />
-                </View>
-              ) : null}
-              {(rule.freq === 'month' && !rule.nth && +start.slice(8) > 28) || (rule.freq === 'year' && start.slice(5) === '02-29')
-                ? <Text style={[T.small, muted, s.hint]}>Gibt es den Tag in einem Monat nicht, zählt der letzte Tag.</Text> : null}
-              <View style={s.when}>
-                <Text style={[T.body, ink, s.whenLabel]}>Endet</Text>
-                {rule.until ? <TintButton label="Kein Ende" onPress={() => { setRule({ ...rule, until: null }); setOpen(null); }} /> : null}
-                {pill('until', rule.until ? day(rule.until) : 'Nie', 'Wiederholung endet', wrongUntil)}
-              </View>
-              {open === 'until' ? <DateGrid value={rule.until ?? plusMonths(start, 1)} min={start} onChange={(d) => { setRule({ ...rule, until: d }); setOpen(null); }} /> : null}
-              {error && !wrongEnd && amount <= MAX_CENTS ? <Text accessibilityLiveRegion="polite" style={[T.small, red, s.hint, { fontWeight: '600' }]}>{error}</Text> : null}
-            </>
-          ) : null}
+          <RuleFields rule={rule} start={start} today={p.today} error={wrongEnd || amount > MAX_CENTS ? '' : error} onChange={setRule} />
         </Glass>
 
         <Glass style={{ marginTop: 12, padding: 14 }}>

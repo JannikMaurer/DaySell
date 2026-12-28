@@ -13,6 +13,12 @@ export const CATS: { id: CatId; name: string }[] = [
   { id: 'geburtstag', name: 'Geburtstag' },
 ];
 export const catName = (id: CatId) => CATS.find((c) => c.id === id)?.name ?? '';
+/** Was zur Ausbildung gehört. Solche Termine stehen im eigenen Kalender „Ausbildung“. */
+export type Art = 'schule' | 'seminar' | 'pruefung' | 'einsatz' | 'sonst';
+export const ARTS: { id: Art; name: string }[] = [
+  { id: 'schule', name: 'Berufsschule' }, { id: 'seminar', name: 'Seminar' }, { id: 'pruefung', name: 'Prüfung' }, { id: 'einsatz', name: 'Praxiseinsatz' }, { id: 'sonst', name: 'Ausbildung' },
+];
+export const labelOf = (ev: CalEvent) => ev.tag ?? ARTS.find((a) => a.id === ev.art)?.name ?? catName(ev.cat);
 
 export type Freq = 'day' | 'week' | 'month' | 'year';
 export type Rule = {
@@ -36,16 +42,25 @@ export type CalEvent = {
   note: string;
   cost: number; // geplante Kosten in Cent, 0 = keine
   env: string | null; // Umschlag für die Kosten
+  art?: Art; // nur im Kalender „Ausbildung“
+  /** Nur bei Einträgen, die aus einem anderen Bereich stammen und hier bloß mit angezeigt werden (siehe derived.ts). */
+  kind?: 'task' | 'bill' | 'debt' | 'plan';
+  tag?: string; // steht statt der Kategorie da, z. B. „Rechnung“
+  first?: string; // vorher zeigt die Serie nichts an
 };
-export type Draft = Omit<CalEvent, 'id' | 'skip'>;
+export type Draft = Omit<CalEvent, 'id' | 'skip' | 'kind' | 'tag' | 'first'>;
 /** Was außer den Terminen im Kalender steht. */
-export type Show = { holidays: boolean; habits: boolean; spending: boolean };
-export type CalData = { events: CalEvent[]; show: Show };
+export type Show = { holidays: boolean; habits: boolean; spending: boolean; tasks: boolean; bills: boolean; plans: boolean };
+/** focus: worum es in einem Monat geht („2027-01“). land: Kürzel des Bundeslands für die Feiertage.
+ *  handed: Erinnerungen, die schon im Kalender des iPhones stehen, mit ihrem damaligen Stand (siehe reminders.ts). */
+export type CalData = { events: CalEvent[]; show: Show; focus: Record<string, string>; land: string | null; handed: Record<string, string> };
 /** Ein Vorkommen: bei Serien gibt es je Termin viele, sonst genau eins. */
 export type Occ = { ev: CalEvent; start: string; end: string; key: string };
 export type Scope = 'one' | 'following' | 'all';
 
-export const emptyCalendar = (): CalData => ({ events: [], show: { holidays: true, habits: true, spending: true } });
+export const emptyCalendar = (): CalData => ({
+  events: [], show: { holidays: true, habits: true, spending: true, tasks: true, bills: true, plans: true }, focus: {}, land: null, handed: {},
+});
 
 /* ---------- Tage ---------- */
 export const dayNum = (s: string) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
@@ -87,7 +102,7 @@ export const nthOf = (s: string) => Math.ceil(+s.slice(8, 10) / 7);
 function starts(ev: CalEvent, a: number, b: number): number[] {
   const s = dayNum(ev.start), r = ev.rule;
   if (!r) return s >= a && s <= b ? [s] : [];
-  const lo = Math.max(a, s), hi = r.until ? Math.min(b, dayNum(r.until)) : b;
+  const lo = Math.max(a, s, ev.first ? dayNum(ev.first) : s), hi = r.until ? Math.min(b, dayNum(r.until)) : b;
   const out: number[] = [];
   if (lo > hi) return out;
   const add = (n: number) => { if (n >= lo && n <= hi && !(ev.skip.length && ev.skip.includes(numDay(n)))) out.push(n); };
@@ -112,6 +127,9 @@ function starts(ev: CalEvent, a: number, b: number): number[] {
   }
   return out;
 }
+
+/** Tage einer Regel zwischen zwei Tagen (einschließlich), auch für Aufgaben und Rechnungen. */
+export const daysOf = (r: Pick<CalEvent, 'start' | 'rule' | 'skip'>, from: string, to: string) => starts(r as CalEvent, dayNum(from), dayNum(to)).map(numDay);
 
 const span = (ev: Pick<CalEvent, 'start' | 'end'>) => dayNum(ev.end) - dayNum(ev.start);
 const occ = (ev: CalEvent, n: number): Occ => ({ ev, start: numDay(n), end: numDay(n + span(ev)), key: `${ev.id}@${numDay(n)}` });
@@ -267,7 +285,7 @@ export function searchEvents(events: CalEvent[], query: string, today: string): 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const hits = events
-    .filter((e) => { const text = [e.title, e.place, e.note, catName(e.cat)].join(' ').toLowerCase(); return words.every((w) => text.includes(w)); })
+    .filter((e) => { const text = [e.title, e.place, e.note, labelOf(e)].join(' ').toLowerCase(); return words.every((w) => text.includes(w)); })
     .map((e) => nearest(e, today));
   const past = (o: Occ) => lastDay(o) < today;
   return [...hits.filter((o) => !past(o)).sort(order), ...hits.filter(past).sort(order).reverse()];
@@ -320,22 +338,44 @@ function easter(y: number): number {
   const x = h + l - 7 * m + 114;
   return Date.UTC(y, Math.floor(x / 31) - 1, (x % 31) + 1) / 864e5;
 }
-const holidayYears = new Map<number, Record<string, string>>();
-/** Feiertage, die in ganz Deutschland gelten. */
-export function holiday(day: string): string | undefined {
-  const y = +day.slice(0, 4);
-  let list = holidayYears.get(y);
+export const LANDS: [string, string][] = [
+  ['BW', 'Baden-Württemberg'], ['BY', 'Bayern'], ['BE', 'Berlin'], ['BB', 'Brandenburg'], ['HB', 'Bremen'], ['HH', 'Hamburg'], ['HE', 'Hessen'], ['MV', 'Mecklenburg-Vorpommern'],
+  ['NI', 'Niedersachsen'], ['NW', 'Nordrhein-Westfalen'], ['RP', 'Rheinland-Pfalz'], ['SL', 'Saarland'], ['SN', 'Sachsen'], ['ST', 'Sachsen-Anhalt'], ['SH', 'Schleswig-Holstein'], ['TH', 'Thüringen'],
+];
+const holidayYears = new Map<string, Record<string, string>>();
+/** Feiertage, die in ganz Deutschland gelten, und mit Bundesland auch die, die im ganzen Land gelten. */
+export function holiday(day: string, land: string | null = null): string | undefined {
+  const y = +day.slice(0, 4), key = `${y}${land ?? ''}`;
+  let list = holidayYears.get(key);
   if (!list) {
-    const o = easter(y);
-    list = {
-      [`${y}-01-01`]: 'Neujahr', [numDay(o - 2)]: 'Karfreitag', [numDay(o + 1)]: 'Ostermontag', [`${y}-05-01`]: 'Tag der Arbeit',
-      [numDay(o + 50)]: 'Pfingstmontag', [`${y}-10-03`]: 'Tag der Deutschen Einheit',
-      [`${y}-12-25`]: '1. Weihnachtstag', [`${y}-12-26`]: '2. Weihnachtstag',
-    };
-    // 2008 fielen Himmelfahrt und der 1. Mai zusammen.
-    const asc = numDay(o + 39);
-    list[asc] = list[asc] ? `${list[asc]}, Christi Himmelfahrt` : 'Christi Himmelfahrt';
-    holidayYears.set(y, list);
+    const o = easter(y), out: Record<string, string> = {};
+    // 2008 fielen Himmelfahrt und der 1. Mai zusammen: Dann stehen beide da.
+    const add = (d: string, name: string, lands?: string) => { if (!lands || (land && lands.split(' ').includes(land))) out[d] = out[d] ? `${out[d]}, ${name}` : name; };
+    add(`${y}-01-01`, 'Neujahr');
+    add(`${y}-01-06`, 'Heilige Drei Könige', 'BW BY ST');
+    add(`${y}-03-08`, 'Internationaler Frauentag', y >= 2023 ? 'BE MV' : y >= 2019 ? 'BE' : '-');
+    add(numDay(o - 2), 'Karfreitag');
+    add(numDay(o), 'Ostersonntag', 'BB');
+    add(numDay(o + 1), 'Ostermontag');
+    add(`${y}-05-01`, 'Tag der Arbeit');
+    add(numDay(o + 39), 'Christi Himmelfahrt');
+    add(numDay(o + 49), 'Pfingstsonntag', 'BB');
+    add(numDay(o + 50), 'Pfingstmontag');
+    add(numDay(o + 60), 'Fronleichnam', 'BW BY HE NW RP SL');
+    add(`${y}-08-15`, 'Mariä Himmelfahrt', 'SL');
+    add(`${y}-09-20`, 'Weltkindertag', y >= 2019 ? 'TH' : '-');
+    add(`${y}-10-03`, 'Tag der Deutschen Einheit');
+    add(`${y}-10-31`, 'Reformationstag', y >= 2018 ? 'BB HB HH MV NI SN ST SH TH' : 'BB MV SN ST TH');
+    add(`${y}-11-01`, 'Allerheiligen', 'BW BY NW RP SL');
+    // Der Mittwoch vor dem 23. November.
+    const nov = dayNum(`${y}-11-22`);
+    add(numDay(nov - ((wd(nov) + 4) % 7)), 'Buß- und Bettag', 'SN');
+    // Einmalig in Berlin.
+    if (y === 2025) add('2025-05-08', 'Tag der Befreiung', 'BE');
+    if (y === 2028) add('2028-06-17', 'Jahrestag des Volksaufstands', 'BE');
+    add(`${y}-12-25`, '1. Weihnachtstag');
+    add(`${y}-12-26`, '2. Weihnachtstag');
+    holidayYears.set(key, (list = out));
   }
   return list[day];
 }
@@ -346,7 +386,7 @@ export const isDay = (v: unknown): v is string => typeof v === 'string' && /^(19
 const isMin = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1440;
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-function cleanRule(r: any, start: string): Rule | null {
+export function cleanRule(r: any, start: string): Rule | null {
   if (!r || !['day', 'week', 'month', 'year'].includes(r.freq)) return null;
   return {
     freq: r.freq,
@@ -362,9 +402,12 @@ export function cleanCalendar(v: any): CalData {
   const out = emptyCalendar();
   if (!v || typeof v !== 'object') return out;
   for (const k of Object.keys(out.show) as (keyof Show)[]) if (v.show && v.show[k] === false) out.show[k] = false;
+  if (LANDS.some(([k]) => k === v.land)) out.land = v.land;
+  if (v.focus && typeof v.focus === 'object') for (const k of Object.keys(v.focus)) if (/^\d{4}-\d{2}$/.test(k) && text(v.focus[k], 200).trim()) out.focus[k] = text(v.focus[k], 200);
+  if (v.handed && typeof v.handed === 'object') for (const k of Object.keys(v.handed)) if (typeof v.handed[k] === 'string') out.handed[k] = text(v.handed[k], 400);
   const seen = new Set<string>();
   for (const e of Array.isArray(v.events) ? v.events : []) {
-    if (!e || typeof e.id !== 'string' || !e.id || e.id.includes('@') || seen.has(e.id) || typeof e.title !== 'string' || !isDay(e.start)) continue;
+    if (!e || typeof e.id !== 'string' || !e.id || /[@:]/.test(e.id) || seen.has(e.id) || typeof e.title !== 'string' || !isDay(e.start)) continue;
     const timed = isMin(e.from) && isMin(e.to);
     let end = isDay(e.end) && e.end >= e.start ? e.end : e.start;
     if (timed && end === e.start && e.to < e.from) end = plusDays(end, 1);
@@ -375,6 +418,7 @@ export function cleanCalendar(v: any): CalData {
       rule: cleanRule(e.rule, e.start), skip: Array.isArray(e.skip) ? [...new Set<string>(e.skip.filter(isDay))].sort() : [],
       place: text(e.place, 300), note: text(e.note, 5000),
       cost: Number.isInteger(e.cost) && e.cost > 0 && e.cost <= MAX_CENTS ? e.cost : 0, env: typeof e.env === 'string' && e.env ? e.env : null,
+      ...(ARTS.some((a) => a.id === e.art) ? { art: e.art } : {}),
     }));
   }
   return out;
@@ -383,7 +427,7 @@ export function cleanCalendar(v: any): CalData {
 /** Führt zwei Stände zusammen: Gleiche Termine kommen aus der Sicherung, alle anderen bleiben. */
 export function mergeCalendar(current: CalData, incoming: CalData): CalData {
   const ids = new Set(incoming.events.map((e) => e.id));
-  return { show: current.show, events: [...current.events.filter((e) => !ids.has(e.id)), ...incoming.events] };
+  return { show: current.show, land: current.land ?? incoming.land, focus: { ...current.focus, ...incoming.focus }, handed: { ...incoming.handed, ...current.handed }, events: [...current.events.filter((e) => !ids.has(e.id)), ...incoming.events] };
 }
 
 export const WEEK = ALL_DAYS;

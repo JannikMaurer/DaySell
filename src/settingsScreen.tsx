@@ -1,0 +1,46 @@
+// Einstellungen: Name, Bundesland und Sicherung.
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { fmtDate } from './logic';
+import { LANDS } from './calendar';
+import { type as T } from './theme';
+import { Card, Chip, Field, GlassButton, Screen, TintButton, TopBar, useStyles } from './ui';
+
+export type BackupProps = { last: string | null; msg: { text: string; error?: boolean } | null; onExport: () => void; onImport: () => void };
+
+export function SettingsScreen(p: { name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void }) {
+  const { ink, muted, red } = useStyles();
+  const [name, setName] = useState(p.name);
+  return (
+    <Screen>
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Einstellungen" />
+      {p.notice}
+      <Card>
+        <Field first label="Wie darf ich dich nennen?" name="Dein Name" value={name} onChange={(v) => { setName(v); p.onName(v.trim()); }} placeholder="Dein Name" maxLength={24} />
+      </Card>
+      <Card title="Benachrichtigungen">
+        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Dein iPhone-Kalender erinnert dich an deine Termine, auch wenn die App zu ist.</Text>
+        <TintButton label="Erinnerungen einrichten" onPress={p.onRemind} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+      </Card>
+      <Card title="Feiertage">
+        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2, marginBottom: 10 }]}>In welchem Bundesland bist du? Dann stehen auch die Feiertage im Kalender, die nur dort gelten.</Text>
+        <View role="radiogroup" aria-label="Bundesland" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Chip label="Nur bundesweite" selected={!p.land} onPress={() => p.onLand(null)} />
+          {LANDS.map(([id, label]) => <Chip key={id} label={label} selected={p.land === id} onPress={() => p.onLand(id)} />)}
+        </View>
+      </Card>
+      <Card title="Budget">
+        <TintButton label="Budget einrichten" onPress={p.onBudget} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
+      </Card>
+      <Card title="Sicherung">
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Alles liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.</Text>
+        <Text style={[T.small, ink, { marginTop: 8, fontWeight: '600', fontSize: 14 }]}>Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          <TintButton label="Sicherung speichern" onPress={p.backup.onExport} />
+          <TintButton label="Datei einlesen" onPress={p.backup.onImport} />
+        </View>
+        {p.backup.msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>{p.backup.msg.text}</Text> : null}
+      </Card>
+    </Screen>
+  );
+}

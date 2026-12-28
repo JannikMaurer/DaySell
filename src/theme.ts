@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 // Beerenpink auf zartem Rosé, Glasflächen. Überziehen in Orangerot, damit es sich vom Pink abhebt.
 const light = {
@@ -22,7 +22,17 @@ const light = {
   rest: 'rgba(184,21,95,0.42)',
   sel: '#4A0D2E',
   selText: '#FFFFFF',
-  blobs: ['#F38DBB', '#FBCFE2', '#E9A0CF'],
+  blobs: ['#F59CC4', '#FFC7A3', '#DDB2F0', '#FBB4CE'],
+  // Liquid Glass: heller Schimmer von oben links, Lichtkante oben, weicher Schatten.
+  sheen: 'linear-gradient(135deg, rgba(255,255,255,0.78), rgba(255,255,255,0.42) 45%, rgba(255,255,255,0.58))',
+  glow: 'inset 0px 1.5px 1px rgba(255,255,255,0.95), inset 0px -1px 1px rgba(255,255,255,0.35), 0px 10px 26px rgba(90,13,47,0.10)',
+  // Leiste und Buchrahmen in Weinrot.
+  wine: '#6D1138',
+  wineGlass: 'linear-gradient(160deg, rgba(134,34,82,0.94), rgba(94,11,46,0.96))',
+  page: 'rgba(255,252,250,0.88)',
+  tab: 'rgba(233,170,193,0.62)',
+  // Einträge aus anderen Bereichen im Kalender: neutral, das Wort daneben sagt, was es ist.
+  extra: '#8A6B7A',
   // Farben der Termine. Alle Paare sind auch bei Farbfehlsichtigkeit unterscheidbar.
   cat: { privat: '#C8186C', arbeit: '#2046B4', gesund: '#316026', familie: '#9657E8', freizeit: '#B16F23', geburtstag: '#278CAE' },
 };
@@ -48,7 +58,14 @@ const dark: typeof light = {
   rest: 'rgba(255,126,185,0.42)',
   sel: '#FCEAF3',
   selText: '#1D0915',
-  blobs: ['#8C1C5B', '#4B0F34', '#6E1749'],
+  blobs: ['#8C1C5B', '#7A3A2C', '#4F2C78', '#8A1D4C'],
+  sheen: 'linear-gradient(135deg, rgba(255,255,255,0.17), rgba(255,255,255,0.07) 45%, rgba(255,255,255,0.11))',
+  glow: 'inset 0px 1.5px 1px rgba(255,255,255,0.28), inset 0px -1px 1px rgba(255,255,255,0.08), 0px 10px 26px rgba(0,0,0,0.28)',
+  wine: '#8E3A68',
+  wineGlass: 'linear-gradient(160deg, rgba(112,28,72,0.95), rgba(70,10,38,0.97))',
+  page: 'rgba(66,28,52,0.86)',
+  tab: 'rgba(138,74,120,0.5)',
+  extra: '#B093A2',
   cat: { privat: '#E8478F', arbeit: '#096ACB', gesund: '#477B3B', familie: '#9172FE', freizeit: '#D2865B', geburtstag: '#30ACC6' },
 };
 
@@ -57,10 +74,19 @@ export function useTheme(): Theme {
   return useColorScheme() === 'dark' ? dark : light;
 }
 
+/** Verlauf als Hintergrund. Browser und App nennen die Eigenschaft verschieden. */
+export const gradient = (css: string): any => (Platform.OS === 'web' ? { backgroundImage: css } : { experimental_backgroundImage: css });
+
+/** Überschriften in Serifenschrift, die Begrüßung und Monatsnamen in Schreibschrift. Beide liegen der App bei. */
+export const SERIF = 'Titel', SCRIPT = 'Pinyon';
 export const type = {
-  h1: { fontSize: 29, lineHeight: 32, fontWeight: '800' as const, letterSpacing: -0.6 },
-  h2: { fontSize: 17, fontWeight: '700' as const },
+  h1: { fontFamily: SERIF, fontSize: 28, lineHeight: 34, letterSpacing: -0.2 },
+  h2: { fontFamily: SERIF, fontSize: 19, lineHeight: 25 },
+  script: { fontFamily: SCRIPT, fontSize: 34, lineHeight: 46 },
   body: { fontSize: 15, lineHeight: 21 },
   small: { fontSize: 13, lineHeight: 18 },
   num: { fontVariant: ['tabular-nums' as const] },
 };
+
+/** Farbe eines Eintrags im Kalender. Was aus anderen Bereichen stammt, ist neutral. */
+export const colorOf = (t: Theme, ev: { kind?: string; cat: keyof Theme['cat'] }) => (ev.kind ? t.extra : t.cat[ev.cat]);

@@ -1,37 +1,59 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, View } from 'react-native';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { emptySettings, fmtDate, iso, mkey, uid, type Entry, type Settings } from './src/logic';
+import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
 import { emptyHabits, mergeHabits, newHabit, putHabit, removeHabit, todayState, toggleDay, type HabitData } from './src/habits';
-import { addMove, mergeGoals, putGoal, removeGoal, removeMove, type Goal } from './src/goals';
+import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
 import {
-  addEvent, clock, editEvent, emptyCalendar, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
-  type CalData, type Occ,
+  addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
+  type CalData, type Draft, type Occ,
 } from './src/calendar';
+import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays } from './src/training';
+import { markHanded, pending, reminders } from './src/reminders';
+import { catchUp, clearDone, newTask, openNow, toggleTask, type Task } from './src/tasks';
+import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
+import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
+import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
+import { derive } from './src/derived';
+import { dropPhoto, loadPhotos, pickPhoto, savePhoto } from './src/photos';
+import { keepAwake, playChime, prepareChime } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
 import { backupFileName, describeBackup, makeBackup, mergeMonths, parseBackup } from './src/backupData';
-import {
-  loadAllMonths, loadCalendar, loadGoals, loadHabits, loadLastBackup, loadSettings, saveCalendar, saveGoals, saveHabits, saveLastBackup, saveMonth, saveSettings,
-} from './src/storage';
+import * as store from './src/storage';
 import { confirm, exportFile, pickFile } from './src/backup';
 import { useTheme } from './src/theme';
-import { Backdrop, Notice, TabBar, type Tab } from './src/ui';
+import { Backdrop, GlassButton, Notice, PrimaryButton, Sheet, TabBar, type Tab } from './src/ui';
 import { EntryScreen, ListScreen, Overview, SavedScreen, SetupScreen, Welcome } from './src/screens';
 import { HabitEditScreen, HabitScreen, HabitsScreen } from './src/habitScreens';
 import { GoalEditScreen, GoalScreen, GoalsScreen, PayScreen } from './src/goalScreens';
 import { ReviewScreen } from './src/reviewScreen';
 import { CalendarScreen, type CalPos } from './src/calendarScreen';
 import { EventEditScreen, EventScreen } from './src/eventScreens';
+import { HomeScreen } from './src/homeScreen';
+import { TaskEditScreen, TasksScreen } from './src/taskScreens';
+import { PlanEditScreen, PlanScreen, PlansScreen, VisionScreen } from './src/planScreens';
+import { BillEditScreen, BillsScreen, DebtEditScreen, DebtScreen, DebtsScreen } from './src/moneyScreens';
+import { TimerScreen } from './src/timerScreen';
+import { TrainingScreen } from './src/trainingScreen';
+import { SettingsScreen } from './src/settingsScreen';
+import { ReminderHint, ReminderSheet } from './src/reminderSheet';
+import type { AreaId } from './src/areas';
 import { nowMinute, scrollFor } from './src/timeline';
 
 /** Offene Bildschirme liegen übereinander, „Zurück“ nimmt den obersten weg. Ganz unten liegt immer ein Bereich der Leiste. */
 type Route =
   | { n: Tab }
+  | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'vision' }
+  | { n: 'task'; id?: string; date?: string | null }
+  | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
+  | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
+  | { n: 'habits' } | { n: 'goals' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
   | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
   | { n: 'event'; id: string; at: string }
-  | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number }
+  | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number; school?: boolean }
   | { n: 'habit'; id: string } | { n: 'habitEdit'; id?: string }
   | { n: 'goal'; id: string } | { n: 'goalEdit'; id?: string }
   | { n: 'pay'; id: string; take: boolean };
@@ -55,11 +77,23 @@ function Main() {
   const [habits, setHabits] = useState<HabitData>(emptyHabits);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [calendar, setCalendar] = useState<CalData>(emptyCalendar);
-  const [pos, setPos] = useState<CalPos>({ view: 'month', date: today });
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [vision, setVision] = useState<Vision[]>([]);
+  const [money, setMoney] = useState<MoneyData>(emptyMoney);
+  const [timer, setTimer] = useState<TimerData>(emptyTimer);
+  const [name, setName] = useState<string | null>(null);
+  // Fotos bleiben im Arbeitsspeicher: Safari erlaubt das Teilen der Sicherung nur sofort nach dem Tippen.
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [pos, setPos] = useState<CalPos>({ view: 'month', date: today, cal: 'all' });
+  const [fonts, fontError] = useFonts({ Titel: require('./assets/fonts/Serif.ttf'), Pinyon: require('./assets/fonts/Pinyon.ttf') });
+  const [late, setLate] = useState(false); // Schriften brauchen zu lange, dann ohne sie anfangen
+  const [sheet, setSheet] = useState<'new' | 'remind' | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const calScroll = useRef<number | null>(null);
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, calendar, firstRun: false });
-  const [stack, setStack] = useState<Route[]>([{ n: 'overview' }]);
+  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, photos });
+  const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
   const [firstRun, setFirstRun] = useState(false);
@@ -73,52 +107,88 @@ function Main() {
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean } | null>(null);
   live.current.settings = settings;
-  live.current.firstRun = firstRun;
 
   // Start: alles vom Gerät laden, dann erst anzeigen.
   useEffect(() => {
     (async () => {
-      const [s, m, h, g, c, b] = await Promise.all([loadSettings(), loadAllMonths(), loadHabits(), loadGoals(), loadCalendar(), loadLastBackup()]);
-      live.current.months = m; setMonths(m);
-      live.current.habits = h; setHabits(h);
-      live.current.goals = g; setGoals(g);
-      live.current.calendar = c; setCalendar(c);
+      const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph] = await Promise.all([
+        store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
+        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(),
+      ]);
+      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, photos: ph };
+      setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph);
       setLastBackup(b);
-      if (!s) { setFirstRun(true); setStack([{ n: 'overview' }, { n: 'setup' }]); }
+      if (!s && !na) setFirstRun(true);
       setSettings(s ?? emptySettings());
+      // Fotos, die zu nichts mehr gehören, belegen nur Platz.
+      for (const id of unusedPhotos(Object.keys(ph), pl, vi)) dropPhoto(id);
     })();
   }, []);
+
+  useEffect(() => { const id = setTimeout(() => setLate(true), 1500); return () => clearTimeout(id); }, []);
 
   /* ---------- Speichern ---------- */
   const report = (ok: boolean) => { if (!ok) setNotice(FULL); return ok; };
   const writeMonths = (changes: Months) => {
     live.current.months = { ...live.current.months, ...changes };
     setMonths(live.current.months);
-    return Promise.all(Object.keys(changes).map((k) => saveMonth(k, changes[k]))).then((r) => report(r.every(Boolean)));
+    return Promise.all(Object.keys(changes).map((k) => store.saveMonth(k, changes[k]))).then((r) => report(r.every(Boolean)));
   };
   const writeHabits = (fn: (d: HabitData) => HabitData) => {
     live.current.habits = fn(live.current.habits);
     setHabits(live.current.habits);
-    return saveHabits(live.current.habits).then(report);
+    return store.saveHabits(live.current.habits).then(report);
   };
   const writeGoals = (fn: (g: Goal[]) => Goal[]) => {
     live.current.goals = fn(live.current.goals);
     setGoals(live.current.goals);
-    return saveGoals(live.current.goals).then(report);
+    return store.saveGoals(live.current.goals).then(report);
   };
 
   const writeCalendar = (fn: (c: CalData) => CalData) => {
     live.current.calendar = fn(live.current.calendar);
     setCalendar(live.current.calendar);
-    return saveCalendar(live.current.calendar).then(report);
+    return store.saveCalendar(live.current.calendar).then(report);
   };
+
+  const writeTasks = (fn: (l: Task[]) => Task[]) => { live.current.tasks = fn(live.current.tasks); setTasks(live.current.tasks); return store.saveTasks(live.current.tasks).then(report); };
+  const writePlans = (fn: (l: Plan[]) => Plan[]) => { live.current.plans = fn(live.current.plans); setPlans(live.current.plans); return store.savePlans(live.current.plans).then(report); };
+  const writeVision = (fn: (l: Vision[]) => Vision[]) => { live.current.vision = fn(live.current.vision); setVision(live.current.vision); return store.saveVision(live.current.vision).then(report); };
+  const writeMoney = (fn: (m: MoneyData) => MoneyData) => { live.current.money = fn(live.current.money); setMoney(live.current.money); return store.saveMoney(live.current.money).then(report); };
+  const writeTimer = (fn: (d: TimerData) => TimerData) => { live.current.timer = fn(live.current.timer); setTimer(live.current.timer); return store.saveTimer(live.current.timer).then(report); };
+  const writeName = (n: string) => { setName(n); return store.saveName(n).then(report); };
+  const keepPhotos = (add: Record<string, string>) => {
+    live.current.photos = { ...live.current.photos, ...add };
+    setPhotos(live.current.photos);
+    return Promise.all(Object.keys(add).map((id) => savePhoto(id, add[id]))).then((r) => report(r.every(Boolean)));
+  };
+  const addPhoto = async () => { const data = await pickPhoto(); if (!data) return null; const id = uid(); await keepPhotos({ [id]: data }); return id; };
+
+  /* ---------- Zeit für mich ---------- */
+  const startTimer = (what: string, min: number) => { prepareChime(); writeTimer((d) => startRun(d, what, min)); };
+  const finishTimer = (byHand: boolean) => {
+    const old = live.current.timer, r = old.run;
+    if (!r) return;
+    const { data, min } = endRun(old), late = r.end == null ? 0 : Date.now() - r.end;
+    writeTimer(() => data);
+    // Kommt man erst viel später zurück, wäre der Klang nur ein Schreck.
+    if (!byHand && late < 20_000) playChime();
+    if (min) setDone(praise(r.what, min, weekMinutes(data, todayIso()), data.goal));
+  };
+  const runEnd = timer.run?.end ?? null;
+  useEffect(() => {
+    keepAwake(runEnd != null);
+    if (runEnd == null) return;
+    const id = setInterval(() => { if (isOverdue(live.current.timer.run)) finishTimer(false); }, 500);
+    return () => clearInterval(id);
+  }, [runEnd]);
 
   // Einstellungen kurz nach jeder Änderung speichern.
   useEffect(() => {
-    if (!settings || firstRun) return;
-    const id = setTimeout(() => { saveSettings(settings).then(report); }, 400);
+    if (!settings) return;
+    const id = setTimeout(() => { store.saveSettings(settings).then(report); }, 400);
     return () => clearTimeout(id);
-  }, [settings, firstRun]);
+  }, [settings]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (st) => {
@@ -126,7 +196,7 @@ function Main() {
         if (hiddenAt.current == null) hiddenAt.current = Date.now();
         // Nicht auf die 400 ms warten, falls die App gleich beendet wird.
         const l = live.current;
-        if (l.settings && !l.firstRun) saveSettings(l.settings);
+        if (l.settings) store.saveSettings(l.settings);
         return;
       }
       // Neu zeichnen, damit „heute“ stimmt. Hat inzwischen ein neuer Monat angefangen, dorthin springen.
@@ -155,12 +225,12 @@ function Main() {
   // Zurück-Taste auf Android.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length > 1 && !firstRun) { pop(); return true; }
-      if (stack.length === 1 && top.n !== 'overview') { openTab('overview'); return true; }
+      if (stack.length > 1) { pop(); return true; }
+      if (stack.length === 1 && top.n !== 'home') { openTab('home'); return true; }
       return false;
     });
     return () => sub.remove();
-  }, [stack, firstRun]);
+  }, [stack]);
 
   const showMonth = (y: number, m: number) => { setVy(y); setVm(m); };
   const stepMonth = (by: number) => { const p = shiftMonth(vy, vm, by); showMonth(p.y, p.m); };
@@ -169,13 +239,13 @@ function Main() {
   // Ohne Warten aufrufen: Safari öffnet das Teilen-Menü nur direkt nach dem Tippen.
   const doExport = () => {
     if (!settings) return;
-    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar }));
+    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision).length)) }));
     exportFile(json, backupFileName())
       .then((ok) => {
         if (!ok) return;
         const d = new Date().toISOString();
         setLastBackup(d);
-        saveLastBackup(d);
+        store.saveLastBackup(d);
         setBackupMsg({ text: 'Sicherung gespeichert.' });
       })
       .catch(() => setBackupMsg({ text: 'Die Sicherung hat nicht geklappt.', error: true }));
@@ -185,6 +255,17 @@ function Main() {
     try {
       const text = await pickFile();
       if (text == null) return;
+      let json: unknown = null;
+      try { json = JSON.parse(text); } catch {}
+      if (isPlanFile(json)) {
+        const plan = parsePlanFile(json), old = live.current.calendar.events.filter((e) => e.id.startsWith('plan-')).length;
+        const ok = await confirm('Ausbildungsplan einlesen?', `Der Plan${plan.stand ? ` vom ${fmtDate(plan.stand)}` : ''} enthält ${plural(plan.events.length, 'Eintrag', 'Einträge')}.${old ? ' Er ersetzt den bisherigen Plan.' : ''} Deine eigenen Termine bleiben.`, 'Einlesen');
+        if (!ok) return;
+        if (!(await writeCalendar((c) => applyPlan(c, plan)))) throw new Error(FULL);
+        if (plan.name && !name) await writeName(plan.name);
+        setBackupMsg({ text: `Ausbildungsplan eingelesen: ${plural(plan.events.length, 'Eintrag', 'Einträge')}.` });
+        return;
+      }
       const b = parseBackup(text);
       const what = describeBackup(b);
       const ok = await confirm(
@@ -199,11 +280,17 @@ function Main() {
         await writeHabits((h) => mergeHabits(h, b.habits)),
         await writeGoals((g) => mergeGoals(g, b.goals)),
         await writeCalendar((c) => mergeCalendar(c, b.calendar)),
-        await saveSettings(b.settings),
+        await store.saveSettings(b.settings),
+        await writeTasks((l) => mergeById(l, b.tasks)),
+        await writePlans((l) => mergeById(l, b.plans)),
+        await writeVision((l) => mergeById(l, b.vision)),
+        await writeMoney((m) => ({ paid: [...new Set([...m.paid, ...b.money.paid])].sort(), debts: mergeById(m.debts, b.money.debts) })),
+        await writeTimer((d) => ({ ...d, goal: b.version > 3 ? b.timer.goal : d.goal, things: [...new Set([...d.things, ...b.timer.things])], log: mergeById(d.log, b.timer.log) })),
+        await keepPhotos(b.photos),
+        !b.name || name ? true : await writeName(b.name),
       ];
       if (!done.every(Boolean)) throw new Error(FULL);
       setSettings(b.settings);
-      setFirstRun(false);
       setBackupMsg({ text: `Sicherung eingelesen: ${what}.` });
     } catch (e) {
       setBackupMsg({ text: e instanceof Error ? e.message : 'Die Sicherung ließ sich nicht einlesen.', error: true });
@@ -215,18 +302,43 @@ function Main() {
   const entries = useMemo(() => allEntries(months), [months]);
   const paid = useMemo(() => paidKeys(entries), [entries]);
   const monthEnd = iso(new Date(now.getFullYear(), now.getMonth() + 1, 0, 12));
-  const nextWeek = useMemo(() => occurrences(calendar.events, today, plusDays(today, 6)), [calendar.events, today]);
+  // Berufsschule und Praxiseinsatz stehen als Zeile am Tag, nicht als einzelne Termine.
+  const dated = useMemo(() => calendar.events.filter((e) => e.art !== 'schule' && e.art !== 'einsatz'), [calendar.events]);
+  const derived = useMemo(() => (settings ? derive({ tasks, plans, settings, money, show: calendar.show, today }) : []), [tasks, plans, settings, money, calendar.show, today]);
+  const trips = useMemo(() => derive({ tasks: [], plans, settings: emptySettings(), money: emptyMoney(), show: { ...calendar.show, plans: true }, today }), [plans, today]);
+  const near = useMemo(() => occurrences([...dated, ...trips], today, plusDays(today, 13)), [dated, trips, today]);
   const planned = useMemo(() => plannedCost(occurrences(calendar.events, today, monthEnd).filter((o) => o.start >= today), paid), [calendar.events, today, monthEnd, paid]);
-  const ahead = nextWeek.filter((o) => !isOver(o, today, minute));
-  const todays = ahead.filter((o) => o.start <= today && lastDay(o) >= today);
+  const ahead = near.filter((o) => !isOver(o, today, minute));
+  const todays = near.filter((o) => o.start <= today && lastDay(o) >= today);
+  const open = todays.filter((o) => !isOver(o, today, minute));
   // Für die Begrüßung: am liebsten der nächste mit Uhrzeit, der noch nicht angefangen hat.
-  const first = todays.find((o) => o.start === today && o.ev.from != null && o.ev.from >= minute) ?? todays[0];
+  const first = open.find((o) => o.start === today && o.ev.from != null && o.ev.from >= minute) ?? open[0];
   const greet = !first ? null
-    : (todays.length > 1 ? `Heute noch ${todays.length} Termine, als Nächstes ` : 'Heute: ') + first.ev.title
+    : (open.length > 1 ? `Heute noch ${open.length} Termine, als Nächstes ` : 'Heute: ') + first.ev.title
       + (first.start === today && first.ev.from != null && first.ev.from >= minute ? ` um ${clock(first.ev.from)} Uhr.` : '.');
-  const openEvent = (o: Occ) => push({ n: 'event', id: o.ev.id, at: o.start });
+  const stages = useMemo(() => phases(calendar), [calendar]);
+  const school = useMemo(() => new Set(schoolDays(calendar)), [calendar]);
+  const kind = dayKind(calendar, stages, school, today);
+  const change = notices(stages).filter((n) => n.date === today).map((n) => n.title);
+  const unhanded = useMemo(() => { const all = reminders(calendar, today, nowMinute(), 'abend'); return pending(all, calendar).length; }, [calendar, today, Math.floor(minute / 15)]);
+  const advice = advise(todays, today, minute);
+  const openEvent = (o: Occ) => {
+    const [from, id] = o.ev.id.split(':');
+    if (!o.ev.kind) push({ n: 'event', id: o.ev.id, at: o.start });
+    else if (from === 'task') push({ n: 'task', id });
+    else if (from === 'plan') push({ n: 'plan', id });
+    else if (from === 'debt') push({ n: 'debt', id });
+    else openBills(o.start);
+  };
+  const openBills = (day: string) => { showMonth(+day.slice(0, 4), +day.slice(5, 7) - 1); push({ n: 'bills' }); };
+  const openArea = (id: AreaId) => {
+    if (id === 'calendar' || id === 'tasks' || id === 'overview') return openTab(id);
+    if (id === 'bills') return openBills(today);
+    if (id === 'training' || id === 'goals' || id === 'habits' || id === 'timer' || id === 'vision') return push({ n: id });
+    push({ n: 'plans', kind: id });
+  };
 
-  if (!settings) {
+  if (!settings || !(fonts || fontError || late)) {
     return (
       <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator color={t.accent} />
@@ -237,7 +349,44 @@ function Main() {
   const list = months[mkey(vy, vm)] ?? [];
   const canNext = vy < now.getFullYear() || (vy === now.getFullYear() && vm < now.getMonth());
   const noticeEl = notice ? <Notice text={notice} onClose={() => setNotice(null)} /> : null;
-  const openHabits = todayState(habits, today).open;
+  const habitsNow = todayState(habits, today);
+  const openTasks = openNow(tasks, today);
+  const rates = ratesPerMonth(money.debts, today);
+  const thisMonth = calc(settings, months[today.slice(0, 7)] ?? [], now.getFullYear(), now.getMonth(), now);
+  const bills = billsIn(settings, money, today.slice(0, 7));
+  const openBillCount = bills.filter((b) => !b.paid).length;
+  const hint = <ReminderHint count={unhanded} onPress={() => setSheet('remind')} />;
+
+  /** Kurze Angabe unter den Ordnern. */
+  const notes = (): Partial<Record<AreaId, string>> => {
+    const of = (k: Kind) => sortPlans(plans, k, today), active = (k: Kind) => of(k).filter((x) => !isReached(x)).length;
+    const trip = of('reise').find((x) => x.start && (x.end ?? x.start) >= today), run = of('challenge').find((x) => !isReached(x));
+    const some = (n: number, one: string, many: string) => (n ? plural(n, one, many) : undefined);
+    const week = weekMinutes(timer, today);
+    return {
+      calendar: open.length ? `${open.length} heute` : undefined,
+      training: kind ? (kind.kind === 'schule' ? 'Berufsschule' : 'Arbeit') : undefined,
+      tasks: some(openTasks.length, 'offen', 'offen'),
+      overview: thisMonth.budget ? `${euro(thisMonth.rest)}` : undefined,
+      bills: some(openBillCount, 'offen', 'offen'),
+      goals: goals.length ? euro(goals.reduce((a, g) => a + saved(g), 0)) : undefined,
+      ziel: some(active('ziel'), 'Ziel', 'Ziele'),
+      habits: habitsNow.due ? `${habitsNow.done} von ${habitsNow.due}` : undefined,
+      timer: week ? minutes(week) : undefined,
+      vision: some(vision.length, 'Bild', 'Bilder'),
+      reise: trip ? countdown(trip, today) : undefined,
+      projekt: some(active('projekt'), 'Projekt', 'Projekte'),
+      lernen: some(active('lernen'), 'Thema', 'Themen'),
+      challenge: run ? `Tag ${run.ticks.length} von ${run.days}` : undefined,
+      liste: some(of('liste').length, 'Liste', 'Listen'),
+    };
+  };
+  const reserve = (what: string, min: number, at: number) => {
+    const d: Draft = { title: what ? `Zeit für mich: ${what}` : 'Zeit für mich', cat: 'freizeit', start: today, end: today, from: at, to: at + min, rule: null, place: '', note: '', cost: 0, env: null };
+    writeCalendar((c) => ({ ...c, events: addEvent(c.events, d) }));
+    setDone(`Ich habe dir ${clock(at)} bis ${clock(at + min)} Uhr im Kalender freigehalten.`);
+  };
+  const remove = async (title: string, text: string, fn: () => void, back = 2) => { if (await confirm(title, text, 'Löschen')) { pop(back); fn(); } };
 
   const saveEntry = (e: Entry, old?: Entry) => {
     const ek = e.date.slice(0, 7);
@@ -255,12 +404,237 @@ function Main() {
         return (
           <SetupScreen
             settings={settings}
-            firstRun={firstRun}
+            rates={rates}
             onChange={setSettings}
-            onDone={() => { setFirstRun(false); saveSettings(settings).then(report); pop(); }}
-            backup={{ last: lastBackup, msg: backupMsg, onExport: doExport, onImport: doImport }}
+            onDone={() => { store.saveSettings(settings).then(report); pop(); }}
+            onBills={() => openBills(today)}
           />
         );
+      case 'home':
+        return (
+          <HomeScreen
+            name={name}
+            today={today}
+            minute={minute}
+            notice={noticeEl}
+            hint={hint}
+            dayText={kind?.text ?? null}
+            change={change}
+            holiday={calendar.show.holidays ? holiday(today, calendar.land) : undefined}
+            events={todays}
+            tasks={openTasks}
+            bills={bills.filter((b) => !b.paid && b.date && b.date <= today)}
+            habits={habitsNow}
+            budget={thisMonth}
+            soon={ahead.filter((o) => o.start > today).slice(0, 4)}
+            advice={advice}
+            timer={timer}
+            notes={notes()}
+            onName={writeName}
+            onSettings={() => push({ n: 'settings' })}
+            onOpen={openEvent}
+            onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
+            onOpenTask={(id) => push({ n: 'task', id })}
+            onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
+            onArea={openArea}
+            onStart={(min) => { startTimer('', min); push({ n: 'timer' }); }}
+            onReserve={() => advice.at != null && reserve('', advice.min, advice.at)}
+          />
+        );
+      case 'settings':
+        return (
+          <SettingsScreen
+            name={name ?? ''}
+            land={calendar.land}
+            notice={noticeEl}
+            backup={{ last: lastBackup, msg: backupMsg, onExport: doExport, onImport: doImport }}
+            onBack={() => pop()}
+            onName={writeName}
+            onLand={(land) => writeCalendar((c) => ({ ...c, land }))}
+            onBudget={() => push({ n: 'setup' })}
+            onRemind={() => setSheet('remind')}
+          />
+        );
+      case 'training':
+        return (
+          <TrainingScreen
+            cal={calendar}
+            today={today}
+            notice={noticeEl}
+            hint={hint}
+            msg={backupMsg}
+            onBack={() => pop()}
+            onOpen={openEvent}
+            onNew={() => push({ n: 'eventEdit', date: today, school: true })}
+            onImport={doImport}
+            onRemind={() => setSheet('remind')}
+            onCalendar={() => { setPos((x) => ({ ...x, view: x.view === 'year' ? 'year' : 'month', cal: 'ausbildung' })); openTab('calendar'); }}
+          />
+        );
+      case 'timer':
+        return (
+          <TimerScreen
+            data={timer}
+            today={today}
+            advice={advice}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onStart={startTimer}
+            onPause={() => writeTimer((d) => pauseRun(d))}
+            onResume={() => { prepareChime(); writeTimer((d) => resumeRun(d)); }}
+            onEnd={() => finishTimer(true)}
+            onReserve={reserve}
+            onChange={(d) => writeTimer(() => d)}
+          />
+        );
+      case 'tasks':
+        return (
+          <TasksScreen
+            tasks={tasks}
+            today={today}
+            notice={noticeEl}
+            onToggle={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
+            onOpen={(id) => push({ n: 'task', id })}
+            onQuick={(title, group) => writeTasks((l) => [...l, newTask({ title, date: today, ...(group ? { group } : {}) })])}
+            onCatchUp={() => writeTasks((l) => catchUp(l, today))}
+            onClearDone={() => writeTasks(clearDone)}
+          />
+        );
+      case 'task': {
+        const old = tasks.find((x) => x.id === top.id);
+        if (top.id && !old) return null;
+        return (
+          <TaskEditScreen
+            task={old}
+            date={top.date ?? null}
+            today={today}
+            onCancel={() => pop()}
+            onSave={(d) => {
+              // Wird aus einer einmaligen Aufgabe eine Serie oder umgekehrt, fängt das Abhaken neu an.
+              writeTasks((l) => putIn(l, old ? { ...old, ...d, title: d.title.trim(), done: !old.rule === !d.rule ? old.done : [] } : newTask(d)));
+              pop();
+            }}
+            onDelete={old ? () => remove('Aufgabe löschen?', `„${old.title}“ wird gelöscht.`, () => writeTasks((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
+          />
+        );
+      }
+      case 'plans':
+        return <PlansScreen kind={top.kind} plans={plans} photos={photos} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'plan', id })} onNew={() => push({ n: 'planEdit', kind: top.kind })} />;
+      case 'plan': {
+        const x = plans.find((y) => y.id === top.id);
+        if (!x) return null;
+        const change = (fn: (y: Plan) => Plan) => writePlans((l) => l.map((y) => (y.id === x.id ? fn(y) : y)));
+        return (
+          <PlanScreen
+            plan={x}
+            photo={x.img ? photos[x.img] : undefined}
+            today={today}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onEdit={() => push({ n: 'planEdit', kind: x.kind, id: x.id })}
+            onStep={(id) => change((y) => toggleStep(y, id))}
+            onAdd={(text) => change((y) => ({ ...y, steps: [...y.steps, newStep(text)] }))}
+            onRemove={(id) => change((y) => ({ ...y, steps: y.steps.filter((z) => z.id !== id) }))}
+            onTick={(n) => change((y) => toggleTick(y, n))}
+            onDone={() => change((y) => ({ ...y, done: !y.done }))}
+          />
+        );
+      }
+      case 'planEdit': {
+        const old = plans.find((y) => y.id === top.id);
+        return (
+          <PlanEditScreen
+            kind={top.kind}
+            plan={old}
+            photos={photos}
+            today={today}
+            onPhoto={addPhoto}
+            onCancel={() => pop()}
+            onSave={(d) => {
+              if (old) {
+                writePlans((l) => l.map((y) => (y.id === old.id ? { ...y, ...d, steps: y.steps, title: d.title.trim(), note: d.note.trim(), ticks: y.ticks.filter((n) => n <= d.days) } : y)));
+                return pop();
+              }
+              const x = newPlan(d);
+              writePlans((l) => [...l, x]);
+              replace({ n: 'plan', id: x.id });
+            }}
+            onDelete={old ? () => remove(`${KINDS[old.kind].one} löschen?`, `„${old.title}“ wird mit allem darin gelöscht.`, () => writePlans((l) => l.filter((y) => y.id !== old.id))) : undefined}
+          />
+        );
+      }
+      case 'vision':
+        return (
+          <VisionScreen
+            items={vision}
+            photos={photos}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onPhoto={addPhoto}
+            onSave={(v) => writeVision((l) => { const old = l.find((x) => x.id === v.id); return putIn(l, { id: old?.id ?? uid(), t: old?.t ?? new Date().toISOString(), text: v.text.trim(), img: v.img }); })}
+            onDelete={(id) => writeVision((l) => l.filter((x) => x.id !== id))}
+          />
+        );
+      case 'bills':
+        return (
+          <BillsScreen
+            settings={settings}
+            money={money}
+            today={today}
+            vy={vy}
+            vm={vm}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onPrev={() => stepMonth(-1)}
+            onNext={() => stepMonth(1)}
+            onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
+            onOpen={(b) => push(b.kind === 'debt' ? { n: 'debt', id: b.id } : { n: 'billEdit', id: b.id })}
+            onNew={() => push({ n: 'billEdit' })}
+            onDebts={() => push({ n: 'debts' })}
+          />
+        );
+      case 'billEdit': {
+        const old = settings.fixed.find((r) => r.id === top.id);
+        // Leere Zeilen aus dem Budget räumt das Speichern mit weg.
+        const write = (fixed: Settings['fixed']) => setSettings({ ...settings, fixed });
+        return (
+          <BillEditScreen
+            row={old}
+            month={vm + 1}
+            onCancel={() => pop()}
+            onSave={(r) => { write(putIn(settings.fixed.filter((x) => x.id === old?.id || x.name.trim() || x.amount.trim()), { id: old?.id ?? uid(), ...r })); pop(); }}
+            onDelete={old ? () => remove('Rechnung löschen?', `„${old.name.trim() || 'Ohne Namen'}“ wird aus deinen Fixkosten gelöscht.`, () => write(settings.fixed.filter((x) => x.id !== old.id)), 1) : undefined}
+          />
+        );
+      }
+      case 'debts':
+        return <DebtsScreen debts={money.debts} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'debt', id })} onNew={() => push({ n: 'debtEdit' })} />;
+      case 'debt': {
+        const d = money.debts.find((x) => x.id === top.id);
+        const extra = (fn: (l: typeof money.debts[number]['extra']) => typeof money.debts[number]['extra']) => writeMoney((m) => ({ ...m, debts: m.debts.map((x) => (x.id === top.id ? { ...x, extra: fn(x.extra) } : x)) }));
+        return d ? (
+          <DebtScreen
+            debt={d}
+            today={today}
+            onBack={() => pop()}
+            onEdit={() => push({ n: 'debtEdit', id: d.id })}
+            onExtra={(amount) => extra((l) => [...l, { id: uid(), amount, date: today }])}
+            onRemoveExtra={(id) => extra((l) => l.filter((x) => x.id !== id))}
+          />
+        ) : null;
+      }
+      case 'debtEdit': {
+        const old = money.debts.find((x) => x.id === top.id);
+        return (
+          <DebtEditScreen
+            debt={old}
+            today={today}
+            onCancel={() => pop()}
+            onSave={(d) => { writeMoney((m) => ({ ...m, debts: putIn(m.debts, { id: old?.id ?? uid(), extra: old?.extra ?? [], ...d }) })); pop(); }}
+            onDelete={old ? () => remove('Schulden löschen?', `„${old.name}“ und alle Sonderzahlungen werden gelöscht.`, () => writeMoney((m) => ({ ...m, debts: m.debts.filter((x) => x.id !== old.id) }))) : undefined}
+          />
+        );
+      }
       case 'list':
         return (
           <ListScreen
@@ -316,6 +690,10 @@ function Main() {
         return (
           <CalendarScreen
             data={calendar}
+            derived={derived}
+            tasks={tasks}
+            money={money}
+            hint={hint}
             pos={pos}
             today={today}
             settings={settings}
@@ -325,7 +703,13 @@ function Main() {
             scroll={calScroll}
             onPos={setPos}
             onOpen={openEvent}
-            onNew={(date, min) => push({ n: 'eventEdit', date, minute: min })}
+            onNew={(date, min) => push({ n: 'eventEdit', date, minute: min, school: pos.cal === 'ausbildung' })}
+            onFocus={(month, text) => writeCalendar((c) => { const { [month]: _, ...rest } = c.focus; return { ...c, focus: text.trim() ? { ...rest, [month]: text } : rest }; })}
+            onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
+            onOpenTask={(id) => push({ n: 'task', id })}
+            onNewTask={(date) => push({ n: 'task', date })}
+            onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
+            onOpenBill={(b) => push(b.kind === 'debt' ? { n: 'debt', id: b.id } : { n: 'billEdit', id: b.id })}
             onShow={(show) => writeCalendar((c) => ({ ...c, show }))}
             onToggleHabit={(id, date) => writeHabits((d) => toggleDay(d, id, date))}
             onEntry={(e) => push({ n: 'entry', edit: e })}
@@ -344,6 +728,7 @@ function Main() {
             entry={entries.find((e) => e.ev === o.key)}
             notice={noticeEl}
             onBack={() => pop()}
+            onHanded={() => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend'); return markHanded(c, all.filter((i) => i.id === ev.id), all); })}
             onEdit={() => push({ n: 'eventEdit', id: ev.id, at: o.start })}
             onCopy={() => replace({ n: 'eventEdit', id: ev.id, at: o.start, copy: true })}
             onDelete={(scope) => { pop(); writeCalendar((c) => ({ ...c, events: removeEvent(c.events, ev.id, o.start, scope) })); }}
@@ -364,12 +749,14 @@ function Main() {
             minute={top.minute ?? (date === today ? Math.min(23, now.getHours() + 1) * 60 : 9 * 60)}
             today={today}
             settings={settings}
+            school={top.school}
             onCancel={() => pop()}
             onSave={(d, scope) => {
               calScroll.current = d.from == null ? null : scrollFor(d.from);
               if (!base || top.copy) {
                 writeCalendar((c) => ({ ...c, events: addEvent(c.events, d) }));
-                setPos((x) => ({ ...x, date: d.start }));
+                // Der neue Termin soll zu sehen sein, also notfalls den Filter lösen und aus dem Jahr in den Monat gehen.
+                setPos((x) => ({ ...x, view: x.view === 'year' ? 'month' : x.view, date: d.start, cal: x.cal === 'all' || (x.cal === 'ausbildung') === !!d.art ? x.cal : 'all' }));
                 pop();
                 return;
               }
@@ -391,6 +778,7 @@ function Main() {
             data={habits}
             today={today}
             notice={noticeEl}
+            onBack={() => pop()}
             onToggle={(id, date) => writeHabits((d) => toggleDay(d, id, date))}
             onOpen={(id) => push({ n: 'habit', id })}
             onNew={() => push({ n: 'habitEdit' })}
@@ -420,7 +808,7 @@ function Main() {
             onSave={(d) => { writeHabits((x) => putHabit(x, h ? { ...h, ...d } : newHabit(d, today))); pop(); }}
             onDelete={h ? async () => {
               if (!(await confirm('Gewohnheit löschen?', `„${h.name}“ und alle abgehakten Tage werden gelöscht.`, 'Löschen'))) return;
-              openTab('habits');
+              pop(2);
               writeHabits((x) => removeHabit(x, h.id));
             } : undefined}
           />
@@ -431,6 +819,8 @@ function Main() {
           <GoalsScreen
             goals={goals}
             settings={settings}
+            rates={rates}
+            onBack={() => pop()}
             notice={noticeEl}
             onOpen={(id) => push({ n: 'goal', id })}
             onNew={() => push({ n: 'goalEdit' })}
@@ -459,7 +849,7 @@ function Main() {
             onSave={(d) => { writeGoals((l) => putGoal(l, g ? { ...g, ...d } : { id: uid(), moves: [], ...d })); pop(); }}
             onDelete={g ? async () => {
               if (!(await confirm('Sparziel löschen?', `„${g.name}“ und alle Buchungen werden gelöscht.`, 'Löschen'))) return;
-              openTab('goals');
+              pop(2);
               writeGoals((l) => removeGoal(l, g.id));
             } : undefined}
           />
@@ -505,12 +895,18 @@ function Main() {
             onList={() => { setQuery(''); push({ n: 'list' }); }}
             onEdit={(e) => push({ n: 'entry', edit: e })}
             notice={noticeEl}
-            soon={ahead.slice(0, 3)}
+            tiles={[
+              { label: 'Rechnungen', value: bills.length ? (openBillCount ? `${openBillCount} offen` : 'alle bezahlt') : 'anlegen', onPress: () => openBills(vy === now.getFullYear() && vm === now.getMonth() ? today : `${mkey(vy, vm)}-01`) },
+              { label: 'Schulden', value: money.debts.length ? euro(money.debts.reduce((a, d) => a + leftOn(d, today), 0)) : 'keine', onPress: () => push({ n: 'debts' }) },
+              { label: 'Sparziele', value: goals.length ? euro(goals.reduce((a, g) => a + saved(g), 0)) : 'anlegen', onPress: () => push({ n: 'goals' }) },
+            ]}
+            onBackup={() => push({ n: 'settings' })}
+            soon={ahead.filter((o) => o.start <= plusDays(today, 6)).slice(0, 3)}
             planned={planned}
             today={today}
             onEvent={openEvent}
             onReview={() => push({ n: 'review' })}
-            backupHint={list.length > 0 || calendar.events.length > 0 || habits.habits.length > 0 || goals.length > 0}
+            backupHint={list.length > 0 || calendar.events.length > 0 || habits.habits.length > 0 || goals.length > 0 || tasks.length > 0 || plans.length > 0}
             lastBackup={lastBackup}
           />
         );
@@ -522,18 +918,34 @@ function Main() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Backdrop />
       {/* Eigener Schlüssel je Bildschirm, damit jeder oben anfängt. */}
-      <View key={stack.length + top.n} style={{ flex: 1 }}>{screen()}</View>
+      <View key={stack.length + top.n + ('kind' in top ? top.kind : '')} style={{ flex: 1 }}>{screen()}</View>
       {stack.length === 1 ? (
-        <TabBar tab={top.n as Tab} openHabits={openHabits} onTab={openTab} onNew={() => push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date } : { n: 'entry' })} />
+        <TabBar
+          tab={top.n as Tab}
+          openTasks={openTasks.length}
+          onTab={openTab}
+          onNew={() => (top.n === 'home' ? setSheet('new') : push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' } : top.n === 'tasks' ? { n: 'task', date: today } : { n: 'entry' }))}
+        />
       ) : null}
+      {sheet === 'new' ? (
+        <Sheet title="Was kommt dazu?" onClose={() => setSheet(null)}>
+          {([['Termin', { n: 'eventEdit', date: today }], ['Aufgabe', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
+            <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
+          ))}
+        </Sheet>
+      ) : null}
+      {sheet === 'remind' ? (
+        <ReminderSheet cal={calendar} today={today} minute={minute} onHanded={(items, all) => writeCalendar((c) => markHanded(c, items, all))} onClose={() => setSheet(null)} />
+      ) : null}
+      {done && !welcome ? <Sheet title="Zeit für mich" text={done} onClose={() => setDone(null)}><PrimaryButton label="Schön" onPress={() => setDone(null)} /></Sheet> : null}
       {welcome ? (
         <Welcome
           settings={settings}
           list={months[mkey(now.getFullYear(), now.getMonth())] ?? []}
-          openHabits={openHabits}
-          next={greet}
+          name={name ?? ''}
+          lines={[...change.map((c) => c + '.'), greet ?? '', openTasks.length ? `${plural(openTasks.length, 'Aufgabe', 'Aufgaben')} für heute.` : '', habitsNow.open ? `${plural(habitsNow.open, 'Gewohnheit', 'Gewohnheiten')} noch offen.` : ''].filter(Boolean)}
           firstRun={firstRun}
-          onDone={() => setWelcome(false)}
+          onDone={() => { setWelcome(false); setFirstRun(false); }}
         />
       ) : null}
     </View>

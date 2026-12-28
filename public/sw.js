@@ -1,7 +1,7 @@
 // Offline-Speicher: Die App startet auch ohne Internet.
 // Seite: erst aus dem Netz (für Updates), sonst aus dem Speicher.
 // Alles andere trägt eine Prüfsumme im Namen und kommt aus dem Speicher.
-const CACHE = 'ausgaben-v2';
+const CACHE = 'ausgaben-v3';
 // Ordner, in dem die App liegt: „/“ bei Netlify, „/DaySell/“ bei GitHub Pages.
 const ROOT = new URL('./', self.location).pathname;
 // Bei schlechtem Netz nicht ewig auf die Seite warten.
@@ -20,7 +20,7 @@ async function remember(res) {
     const js = await fetch(src);
     if (!js.ok) throw new Error('Programm nicht geladen: ' + src);
     const code = await js.clone().text();
-    const images = [...new Set([...code.matchAll(/"([^"\s]*\/assets\/[^"\s]+\.(?:png|jpg|svg|ttf|woff2))"/g)].map((m) => m[1]))];
+    const images = [...new Set([...code.matchAll(/"([^"\s]*\/assets\/[^"\s]+\.(?:png|jpg|webp|svg|ttf|woff2))"/g)].map((m) => m[1]))];
     // Ein fehlendes Bild darf den Offline-Start nicht verhindern.
     await Promise.all(images.map((i) => cache.add(i).catch(() => {})));
     await cache.put(src, js);
@@ -55,6 +55,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(ROOT)) return;
+  // Die Übergabe von Terminen ist eine eigene kleine Seite und gehört nicht in den Speicher der App.
+  if (url.pathname.startsWith(ROOT + 'kalender/')) return;
 
   if (req.mode === 'navigate') {
     const net = fetch(req);

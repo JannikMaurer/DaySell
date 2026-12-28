@@ -1,0 +1,85 @@
+// Rechnungen, Abos und Schulden. Ohne React Native. Rechnungen sind die Fixkosten aus dem Budget, ergänzt um Tag und Abstand.
+import { MAX_CENTS, cents, type Row, type Settings } from './logic';
+import { dayNum, isDay, plusMonths } from './calendar';
+
+export type Extra = { id: string; amount: number; date: string };
+/** start: offen am Tag „since“. Danach geht jeden Monat am Tag „day“ eine Rate ab. rate: Zinsen pro Jahr in Prozent. */
+export type Debt = { id: string; name: string; start: number; since: string; rate: number; monthly: number; day: number; extra: Extra[] };
+/** paid: bezahlte Rechnungen und Raten als „id@JJJJ-MM“. */
+export type MoneyData = { paid: string[]; debts: Debt[] };
+export const emptyMoney = (): MoneyData => ({ paid: [], debts: [] });
+
+export const EVERY: { id: number; label: string }[] = [{ id: 1, label: 'Monatlich' }, { id: 3, label: 'Alle 3 Monate' }, { id: 6, label: 'Halbjährlich' }, { id: 12, label: 'Jährlich' }];
+
+const lenOf = (key: string) => new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).getUTCDate();
+const onDay = (key: string, day: number) => `${key}-${String(Math.min(day, lenOf(key))).padStart(2, '0')}`;
+
+/** Ob die Rechnung in dem Monat dran ist. */
+export const isDueIn = (r: Row, key: string) => { const e = r.every ?? 1; return e === 1 || (((+key.slice(5, 7) - (r.month ?? 1)) % e) + e) % e === 0; };
+
+/* ---------- Schulden ---------- */
+export type Pay = { date: string; pay: number; left: number };
+/** Alle Raten, bis nichts mehr offen ist. Bricht ab, wenn die Rate nicht einmal die Zinsen deckt. */
+export function schedule(d: Debt): { pays: Pay[]; ok: boolean } {
+  const pays: Pay[] = [];
+  let left = d.start, key = d.since.slice(0, 7);
+  if (onDay(key, d.day) <= d.since) key = plusMonths(key + '-01', 1).slice(0, 7);
+  const extra = d.extra.slice().sort((a, b) => a.date.localeCompare(b.date));
+  let i = 0;
+  for (let n = 0; n < 1200 && left > 0; n++) {
+    const date = onDay(key, d.day);
+    for (; i < extra.length && extra[i].date <= date; i++) left = Math.max(0, left - extra[i].amount);
+    if (!left) return { pays, ok: true };
+    const interest = Math.round((left * d.rate) / 1200), pay = Math.min(d.monthly, left + interest);
+    if (pay <= interest) return { pays, ok: false };
+    left = left + interest - pay;
+    pays.push({ date, pay, left });
+    key = plusMonths(key + '-01', 1).slice(0, 7);
+  }
+  return { pays, ok: left === 0 };
+}
+/** Was heute noch offen ist: letzte Rate abgezogen, spätere Sonderzahlungen auch. */
+export function leftOn(d: Debt, today: string): number {
+  const last = schedule(d).pays.filter((p) => p.date <= today).pop();
+  const from = last?.date ?? '';
+  return Math.max(0, (last?.left ?? d.start) - d.extra.filter((x) => x.date > from && x.date <= today).reduce((a, x) => a + x.amount, 0));
+}
+/** Raten aller Schulden, die noch laufen, pro Monat. */
+export const ratesPerMonth = (debts: Debt[], today: string) => debts.reduce((a, d) => a + (leftOn(d, today) > 0 ? d.monthly : 0), 0);
+
+/* ---------- Rechnungen eines Monats ---------- */
+export type Bill = { key: string; id: string; kind: 'bill' | 'debt'; name: string; amount: number; date: string | null; every: number; paid: boolean };
+export function billsIn(s: Settings, m: MoneyData, key: string): Bill[] {
+  const paid = new Set(m.paid);
+  const rows: Bill[] = s.fixed.filter((r) => cents(r.amount) > 0 && isDueIn(r, key))
+    .map((r) => ({ key: `${r.id}@${key}`, id: r.id, kind: 'bill', name: r.name.trim() || 'Ohne Namen', amount: cents(r.amount), date: r.day ? onDay(key, r.day) : null, every: r.every ?? 1, paid: paid.has(`${r.id}@${key}`) }));
+  const debts: Bill[] = m.debts.flatMap((d) => schedule(d).pays.filter((p) => p.date.startsWith(key))
+    .map((p) => ({ key: `${d.id}@${key}`, id: d.id, kind: 'debt' as const, name: d.name, amount: p.pay, date: p.date, every: 1, paid: paid.has(`${d.id}@${key}`) })));
+  return [...rows, ...debts].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.name.localeCompare(b.name, 'de'));
+}
+export const togglePaid = (m: MoneyData, key: string): MoneyData => ({ ...m, paid: m.paid.includes(key) ? m.paid.filter((k) => k !== key) : [...m.paid, key].sort() });
+/** Was in den nächsten Tagen fällig und noch nicht bezahlt ist. */
+export function dueSoon(s: Settings, m: MoneyData, today: string, days = 3): Bill[] {
+  const key = today.slice(0, 7), next = plusMonths(key + '-01', 1).slice(0, 7);
+  return [...billsIn(s, m, key), ...billsIn(s, m, next)].filter((b) => !b.paid && b.date && b.date >= today && dayNum(b.date) - dayNum(today) <= days);
+}
+
+const int = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+/** Zusatzangaben einer Fixkosten-Zeile, nur wenn sie stimmen. */
+export const rowExtras = (r: any): Partial<Row> => ({
+  ...(int(r.day, 1, 31) ? { day: r.day } : {}), ...(EVERY.some((e) => e.id === r.every && e.id > 1) ? { every: r.every, month: int(r.month, 1, 12) ? r.month : 1 } : {}),
+});
+export function cleanMoney(v: any): MoneyData {
+  const out = emptyMoney();
+  if (!v || typeof v !== 'object') return out;
+  if (Array.isArray(v.paid)) out.paid = [...new Set<string>(v.paid.filter((k: unknown) => typeof k === 'string' && /^[^@]+@\d{4}-\d{2}$/.test(k)))].sort();
+  for (const d of Array.isArray(v.debts) ? v.debts : []) {
+    if (!d || typeof d.id !== 'string' || !d.id || /[@:]/.test(d.id) || out.debts.some((x) => x.id === d.id) || typeof d.name !== 'string' || !isDay(d.since)) continue;
+    if (!int(d.start, 1, MAX_CENTS) || !int(d.monthly, 1, MAX_CENTS) || !int(d.day, 1, 31)) continue;
+    out.debts.push({
+      id: d.id, name: d.name.slice(0, 120) || 'Ohne Namen', start: d.start, since: d.since, rate: typeof d.rate === 'number' && d.rate >= 0 && d.rate <= 30 ? d.rate : 0, monthly: d.monthly, day: d.day,
+      extra: (Array.isArray(d.extra) ? d.extra : []).filter((x: any) => x && typeof x.id === 'string' && int(x.amount, 1, MAX_CENTS) && isDay(x.date)).map((x: any) => ({ id: x.id, amount: x.amount, date: x.date })),
+    });
+  }
+  return out;
+}

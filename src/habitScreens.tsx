@@ -8,7 +8,7 @@ import {
 import { shiftMonth } from './stats';
 import { type as T } from './theme';
 import {
-  Bar, BottomAction, Emoji, EmojiPicker, Glass, GlassButton, Headline, Icon, MonthNav, PrimaryButton, Screen, TAB_SPACE, TintButton, TopBar, useStyles,
+  Bar, BottomAction, DangerButton, Emoji, EmojiPicker, Glass, GlassButton, Headline, Icon, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles,
 } from './ui';
 
 const daysText = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
@@ -37,7 +37,7 @@ function DayDot({ done, faded, today, size = 34, label }: { done: boolean; faded
 
 /* ---------------- Übersicht der Gewohnheiten ---------------- */
 export function HabitsScreen(p: {
-  data: HabitData; today: string; notice?: React.ReactNode;
+  data: HabitData; today: string; notice?: React.ReactNode; onBack: () => void;
   onToggle: (id: string, date: string) => void; onOpen: (id: string) => void; onNew: () => void; onIdea: (d: HabitDraft) => void;
 }) {
   const { t, ink, muted } = useStyles();
@@ -56,7 +56,8 @@ export function HabitsScreen(p: {
   const order = [...habits.filter((h) => isDue(h, p.today)), ...habits.filter((h) => !isDue(h, p.today))];
 
   return (
-    <Screen bottomSpace={TAB_SPACE}>
+    <Screen>
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Gewohnheiten" />
       {p.notice}
       <Headline head={head} sub={sub} />
       {st.due ? <View style={{ marginHorizontal: 6, marginTop: 6 }}><Bar pct={(st.done / st.due) * 100} /></View> : null}
@@ -261,16 +262,6 @@ export function HabitEditScreen(p: {
         <PrimaryButton label={p.habit ? 'Änderung speichern' : 'Gewohnheit anlegen'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), icon, days })} />
       </BottomAction>
     </View>
-  );
-}
-
-/** Löschen am Ende eines Formulars. */
-export function DangerButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const { t } = useStyles();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ height: 48, marginTop: 14, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-      <Text style={{ color: t.red, fontSize: 15, fontWeight: '700' }}>{label}</Text>
-    </Pressable>
   );
 }
 

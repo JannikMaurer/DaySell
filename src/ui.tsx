@@ -1,10 +1,10 @@
 import React, { useRef } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { euro } from './logic';
-import { useTheme, type as T } from './theme';
+import { gradient, useTheme, type as T } from './theme';
 
 // Weichzeichner auf dem iPhone und im Browser (Safari kann das), Android ohne.
 const BLUR = Platform.OS === 'ios' || Platform.OS === 'web';
@@ -13,28 +13,34 @@ const BLUR = Platform.OS === 'ios' || Platform.OS === 'web';
 export function Glass({ style, radius = 28, dense, children }: { style?: StyleProp<ViewStyle>; radius?: number; dense?: boolean; children?: React.ReactNode }) {
   const t = useTheme();
   return (
-    <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.edge }, style]}>
+    <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.edge, boxShadow: t.glow }, style]}>
       {/* zIndex -1: Browser malen Ebenen mit absoluter Lage sonst über Eingabefelder und Zeichnungen. */}
       {BLUR && !dense ? (
         <BlurView intensity={t.dark ? 40 : 55} tint={t.dark ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius }]} />
       ) : null}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius, backgroundColor: dense ? t.bar : BLUR ? t.glass : t.dark ? 'rgba(72,18,50,0.72)' : 'rgba(255,255,255,0.72)' }]}
+        style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius, backgroundColor: dense ? t.bar : BLUR ? 'transparent' : t.dark ? 'rgba(72,18,50,0.72)' : 'rgba(255,255,255,0.72)' }, !dense && gradient(t.sheen)]}
       />
       {children}
     </View>
   );
 }
 
-/** Hintergrund mit weichen Farbflächen hinter dem Glas. */
+/** Hintergrund mit weichen Farbflächen hinter dem Glas: Rosé, Pfirsich und Flieder. */
 export function Backdrop() {
   const t = useTheme();
+  const [a, b, c, d] = t.blobs;
+  const spot = (at: string, size: string, color: string) => `radial-gradient(${size} at ${at}, ${color}${t.dark ? 'B0' : 'CC'}, ${color}00 72%)`;
+  if (Platform.OS === 'web') {
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, gradient([spot('4% 2%', '78vmax 52vmax', a), spot('104% 22%', '60vmax 46vmax', b), spot('92% 98%', '70vmax 48vmax', c), spot('0% 86%', '56vmax 40vmax', d)].join(', '))]} />;
+  }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.bg, overflow: 'hidden' }]}>
-      <View style={[styles.blob, { width: 360, height: 360, left: -140, top: -80, backgroundColor: t.blobs[0] }]} />
-      <View style={[styles.blob, { width: 300, height: 300, right: -120, top: 260, backgroundColor: t.blobs[1] }]} />
-      <View style={[styles.blob, { width: 340, height: 340, left: -60, bottom: -40, backgroundColor: t.blobs[2] }]} />
+      <View style={[styles.blob, { width: 360, height: 360, left: -140, top: -80, backgroundColor: a }]} />
+      <View style={[styles.blob, { width: 300, height: 300, right: -120, top: 180, backgroundColor: b }]} />
+      <View style={[styles.blob, { width: 320, height: 320, right: -90, bottom: -40, backgroundColor: c }]} />
+      <View style={[styles.blob, { width: 280, height: 280, left: -110, bottom: 40, backgroundColor: d }]} />
       {BLUR ? <BlurView intensity={80} tint={t.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} /> : null}
     </View>
   );
@@ -54,7 +60,7 @@ type BtnProps = {
   accessibilityLabel?: string;
 };
 
-/** Hauptaktion: blau getönt. */
+/** Hauptaktion: kräftiges Pink. */
 export function PrimaryButton({ label, onPress, disabled, style, small, icon, solid }: BtnProps) {
   const t = useTheme();
   return (
@@ -68,7 +74,7 @@ export function PrimaryButton({ label, onPress, disabled, style, small, icon, so
         { height: small ? 44 : 56, borderRadius: small ? 22 : 28, paddingHorizontal: small ? 20 : 24 },
         disabled
           ? { backgroundColor: solid ? t.bar : t.track, borderWidth: solid ? 1 : 0, borderColor: t.edge }
-          : { backgroundColor: t.btn, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', shadowColor: t.btn, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 6 },
+          : { backgroundColor: t.btn, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', boxShadow: `inset 0px 1.5px 1px rgba(255,255,255,0.5), 0px 8px 16px ${t.btn}4D` },
         p && !disabled && pressed,
         style,
       ]}
@@ -104,6 +110,11 @@ const ICONS = {
   calendar: 'M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18',
   repeat: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
   check: 'M20 6 9 17l-5-5',
+  home: 'M3 11l9-8 9 8M5.500 9v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9M10 21v-6h4v6',
+  tasks: 'M9 6h12M9 12h12M9 18h12M3.500 6l1 1 2-2.200M3.500 12l1 1 2-2.200M3.500 18l1 1 2-2.200',
+  timer: 'M12 5a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 9.500V14l3 1.800M9.500 2h5',
+  camera: 'M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 10a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z',
+  star: 'M12 3l2.700 5.700 6.100.8-4.500 4.300 1.100 6.200L12 17l-5.400 3 1.100-6.200L3.200 9.500l6.100-.8z',
   back: 'M15 18l-6-6 6-6',
   next: 'M9 18l6-6-6-6',
 } as const;
@@ -130,7 +141,7 @@ export function IconButton({ onPress, accessibilityLabel, disabled, children }: 
   );
 }
 
-/** Kleine Aktion: zart blau hinterlegt. */
+/** Kleine Aktion: zart rosa hinterlegt. */
 export function TintButton({ label, onPress, style, icon }: BtnProps) {
   const t = useTheme();
   return (
@@ -161,7 +172,7 @@ export function DeleteButton({ onPress, label }: { onPress: () => void; label: s
   );
 }
 
-/** Auswahl-Kapsel für Umschläge. */
+/** Auswahl-Kapsel. */
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
@@ -267,7 +278,7 @@ export function MonthNav({ label, onPrev, onNext, canNext = true, unit = ['Vorhe
   minLabel?: number;
 }) {
   const { t, ink } = useStyles();
-  const text = <Text numberOfLines={1} style={[T.h2, ink, { fontSize: 15, textAlign: 'center', minWidth: minLabel }]}>{label}</Text>;
+  const text = <Text numberOfLines={1} style={[ink, T.num, { fontSize: 15, lineHeight: 20, fontWeight: '700', textAlign: 'center', minWidth: minLabel }]}>{label}</Text>;
   return (
     <Glass radius={22} style={{ height: 44, flexDirection: 'row', alignItems: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={unit[0]} onPress={onPrev} style={styles.x}>
@@ -322,12 +333,14 @@ export function Sheet({ title, text, onClose, children }: { title: string; text?
   const insets = useSafeAreaInsets();
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: 10, paddingBottom: Math.max(insets.bottom, 10) }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: 10, paddingTop: Math.max(insets.top, 10), paddingBottom: Math.max(insets.bottom, 10) }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(29,9,21,0.5)' }]} />
-        <View style={{ width: '100%', maxWidth: 540, borderRadius: 32, padding: 18, gap: 10, backgroundColor: t.bg, borderWidth: 1, borderColor: t.edge }}>
-          <Text accessibilityRole="header" style={[T.h2, ink, { fontSize: 19, marginHorizontal: 4 }]}>{title}</Text>
-          {text ? <Text style={[T.body, muted, { marginHorizontal: 4 }]}>{text}</Text> : null}
-          {children}
+        <View style={{ width: '100%', maxWidth: 540, maxHeight: '100%', borderRadius: 32, overflow: 'hidden', backgroundColor: t.bg, borderWidth: 1, borderColor: t.edge }}>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 18, gap: 10 }} keyboardShouldPersistTaps="handled">
+            <Text accessibilityRole="header" style={[T.h2, ink, { fontSize: 19, marginHorizontal: 4 }]}>{title}</Text>
+            {text ? <Text style={[T.body, muted, { marginHorizontal: 4 }]}>{text}</Text> : null}
+            {children}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -423,21 +436,22 @@ export function Keypad({ onKey }: { onKey: (key: string) => void }) {
   );
 }
 
-export type Tab = 'overview' | 'calendar' | 'habits' | 'goals';
+export type Tab = 'home' | 'calendar' | 'tasks' | 'overview';
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: 'overview', label: 'Budget', icon: 'wallet' },
-  { id: 'habits', label: 'Gewohnheiten', icon: 'habits' },
+  { id: 'home', label: 'Start', icon: 'home' },
   { id: 'calendar', label: 'Kalender', icon: 'calendar' },
-  { id: 'goals', label: 'Sparziele', icon: 'goal' },
+  { id: 'tasks', label: 'Aufgaben', icon: 'tasks' },
+  { id: 'overview', label: 'Finanzen', icon: 'wallet' },
 ];
+const NEW: Record<Tab, string> = { home: 'Neu eintragen', calendar: 'Termin anlegen', tasks: 'Aufgabe anlegen', overview: 'Ausgabe erfassen' };
 
-/** Leiste unten: vier Bereiche, in der Mitte das Plus: im Kalender für einen Termin, sonst für eine Ausgabe. */
-export function TabBar({ tab, openHabits, onTab, onNew }: { tab: Tab; openHabits: number; onTab: (t: Tab) => void; onNew: () => void }) {
+/** Leiste unten aus weinrotem Glas. In der Mitte das Plus, passend zum Bereich. */
+export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: number; onTab: (t: Tab) => void; onNew: () => void }) {
   const { t } = useStyles();
   const insets = useSafeAreaInsets();
   const item = (x: (typeof TABS)[number]) => {
     const on = x.id === tab;
-    const badge = x.id === 'habits' && openHabits > 0 ? openHabits : 0;
+    const badge = x.id === 'tasks' && openTasks > 0 ? openTasks : 0;
     return (
       <Pressable
         key={x.id}
@@ -445,13 +459,13 @@ export function TabBar({ tab, openHabits, onTab, onNew }: { tab: Tab; openHabits
         aria-selected={on}
         accessibilityLabel={badge ? `${x.label}, heute noch ${badge} offen` : x.label}
         onPress={() => onTab(x.id)}
-        style={({ pressed: p }) => [styles.tab, p && pressed]}
+        style={({ pressed: p }) => [styles.tab, on && { backgroundColor: 'rgba(255,255,255,0.18)' }, p && pressed]}
       >
-        <Icon name={x.icon} size={23} color={on ? t.accent : t.muted} width={on ? 2.5 : 2} />
-        <Text numberOfLines={1} style={{ fontSize: 10, lineHeight: 13, letterSpacing: -0.1, fontWeight: on ? '700' : '600', color: on ? t.accent : t.muted }}>{x.label}</Text>
+        <Icon name={x.icon} size={23} color="#FFFFFF" width={on ? 2.3 : 1.8} />
+        <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 14, letterSpacing: -0.1, fontWeight: on ? '700' : '500', color: '#FFFFFF' }}>{x.label}</Text>
         {badge ? (
-          <View style={[styles.badge, { backgroundColor: t.btn }]}>
-            <Text style={{ color: t.btnText, fontSize: 10, lineHeight: 13, fontWeight: '700' }}>{badge}</Text>
+          <View style={[styles.badge, { backgroundColor: '#FFFFFF' }]}>
+            <Text style={{ color: '#8E1550', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -459,22 +473,131 @@ export function TabBar({ tab, openHabits, onTab, onNew }: { tab: Tab; openHabits
   };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: 10, bottom: Math.max(insets.bottom - 8, 10), alignItems: 'center' }}>
-      <Glass dense radius={34} style={{ width: '100%', maxWidth: 540, height: 68 }}>
+      <View style={[styles.bar, { backgroundColor: BLUR ? 'transparent' : t.dark ? '#5A0D31' : '#6D1138' }]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 34 }, gradient(t.wineGlass)]} />
         <View role="tablist" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
           {/* Beide Hälften gleich breit, damit das Plus genau in der Mitte sitzt. */}
           <View style={styles.half}>{TABS.slice(0, 2).map(item)}</View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tab === 'calendar' ? 'Termin anlegen' : 'Ausgabe erfassen'}
-            onPress={onNew}
-            style={({ pressed: p }) => [styles.add, { backgroundColor: t.btn }, p && pressed]}
-          >
-            <Icon name="plus" size={26} color={t.btnText} width={2.6} />
+          <Pressable accessibilityRole="button" accessibilityLabel={NEW[tab]} onPress={onNew} style={({ pressed: p }) => [styles.add, p && pressed]}>
+            <Icon name="plus" size={26} color="#8E1550" width={2.6} />
           </Pressable>
           <View style={styles.half}>{TABS.slice(2).map(item)}</View>
         </View>
-      </Glass>
+      </View>
     </View>
+  );
+}
+
+/* ---------- Bausteine für Formulare und Listen ---------- */
+/** Eingabefeld mit Beschriftung. */
+export function Field({ label, value, onChange, placeholder, multiline, money, maxLength = 200, first, hint, bad, onSubmit, name }: {
+  label: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; money?: boolean; maxLength?: number;
+  /** Erstes Feld einer Karte: ohne Abstand nach oben. */ first?: boolean; hint?: string; bad?: boolean; onSubmit?: () => void; name?: string;
+}) {
+  const { t, muted, red } = useStyles();
+  return (
+    <View style={{ marginTop: first ? 0 : 14 }}>
+      {label ? <Text style={[styles.label, muted]}>{label}</Text> : null}
+      <TextInput
+        value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={t.faint} accessibilityLabel={name ?? label} maxLength={maxLength} multiline={multiline}
+        keyboardType={money ? 'decimal-pad' : 'default'} returnKeyType="done" onSubmitEditing={onSubmit} blurOnSubmit={!onSubmit}
+        style={[styles.field, money && T.num, { backgroundColor: t.field, borderColor: bad ? t.red : t.edge, color: t.ink }, multiline && { height: 104, borderRadius: 20, paddingTop: 11, paddingBottom: 11, textAlignVertical: 'top' }]}
+      />
+      {hint ? <Text accessibilityLiveRegion="polite" style={[T.small, bad ? [red, { fontWeight: '600' }] : muted, { marginHorizontal: 4, marginTop: 6 }]}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** Beschriftete Auswahl aus Kapseln. */
+export function Choice<V extends string | number | null>({ label, items, value, onChange, first }: { label: string; items: { id: V; label: string }[]; value: V; onChange: (v: V) => void; first?: boolean }) {
+  const { muted } = useStyles();
+  return (
+    <View style={{ marginTop: first ? 0 : 14 }}>
+      <Text style={[styles.label, muted]}>{label}</Text>
+      <View role="radiogroup" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {items.map((i) => <Chip key={String(i.id)} label={i.label} selected={i.id === value} onPress={() => onChange(i.id)} />)}
+      </View>
+    </View>
+  );
+}
+
+/** Runder Haken in einer 44 Punkte großen Trefferfläche. */
+export function Check({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  const { t } = useStyles();
+  return (
+    <Pressable role="checkbox" aria-checked={on} accessibilityLabel={label} onPress={onPress} style={({ pressed: p }) => [styles.x, p && pressed]}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center', borderColor: on ? t.btn : t.accent, backgroundColor: on ? t.btn : t.field }}>
+        {on ? <Icon name="check" size={16} color={t.btnText} width={3} /> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Zeile mit Haken links, Text zum Antippen und einer Angabe rechts. */
+export function CheckRow({ on, label, sub, right, rightRed, star, line, onCheck, onPress }: {
+  on: boolean; label: string; sub?: string; right?: string; rightRed?: boolean; /** Wichtig */ star?: boolean; line?: boolean; onCheck: () => void; onPress?: () => void;
+}) {
+  const { t, ink, muted, red } = useStyles();
+  const body = (
+    <>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[T.body, ink, { fontWeight: '600' }, on && { textDecorationLine: 'line-through', opacity: 0.65 }]}>{label}</Text>
+        {sub ? <Text style={[T.small, muted]}>{sub}</Text> : null}
+      </View>
+      {star ? <Icon name="star" size={18} color={t.accent} /> : null}
+      {right ? <Text style={[T.body, T.num, rightRed ? red : ink, { fontWeight: '700' }]}>{right}</Text> : null}
+    </>
+  );
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', minHeight: 50 }, line && { borderTopWidth: 1, borderTopColor: t.track }]}>
+      <Check on={on} label={label} onPress={onCheck} />
+      <Pressable accessibilityRole="button" accessibilityLabel={[onPress ? `${label} öffnen` : label, star ? 'wichtig' : '', sub, right].filter(Boolean).join(', ')} onPress={onPress ?? onCheck} style={({ pressed: p }) => [{ flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingLeft: 4 }, p && { opacity: 0.6 }]}>
+        {body}
+      </Pressable>
+    </View>
+  );
+}
+
+/** Ring, der sich leert oder füllt. In der Mitte steht der Inhalt. */
+export function Ring({ size, part, children, width = 12 }: { size: number; part: number; children?: React.ReactNode; width?: number }) {
+  const { t } = useStyles();
+  const r = (size - width) / 2, len = 2 * Math.PI * r;
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={t.track} strokeWidth={width} />
+          <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={t.btn} strokeWidth={width} strokeLinecap="round" strokeDasharray={`${len} ${len}`} strokeDashoffset={len * (1 - Math.max(0, Math.min(1, part)))} transform={`rotate(-90 ${size / 2} ${size / 2})`} opacity={part > 0 ? 1 : 0} />
+        </Svg>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Karte mit Überschrift. */
+export function Card({ title, right, children, style }: { title?: string; right?: React.ReactNode; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { ink } = useStyles();
+  return (
+    <Glass style={[{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 }, style]}>
+      {title ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: right ? 44 : undefined }}>
+          <Text accessibilityRole="header" style={[T.h2, ink, { flexShrink: 1 }]}>{title}</Text>
+          {right}
+        </View>
+      ) : null}
+      {children}
+    </Glass>
+  );
+}
+
+/** Unscheinbare Löschen-Taste am Ende eines Formulars. */
+export function DangerButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const { t } = useStyles();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed: p }) => [{ height: 48, marginTop: 14, alignItems: 'center', justifyContent: 'center' }, p && { opacity: 0.6 }]}>
+      <Text style={{ color: t.red, fontSize: 15, fontWeight: '700' }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -486,8 +609,11 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   side: { minWidth: 84 },
   notice: { marginTop: 12, paddingLeft: 16, paddingRight: 4, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
-  tab: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0, height: 56, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  bar: { width: '100%', maxWidth: 540, height: 68, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.5), inset 0px -1px 1px rgba(255,255,255,0.18), 0px 14px 34px rgba(58,8,24,0.3)' },
+  label: { fontSize: 14, fontWeight: '600', marginHorizontal: 4, marginBottom: 6 },
+  field: { height: 46, borderRadius: 23, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
+  tab: { flex: 1, borderRadius: 27, minWidth: 0, height: 54, alignItems: 'center', justifyContent: 'center', gap: 3 },
   half: { flex: 1, minWidth: 0, flexDirection: 'row' },
-  add: { width: 52, height: 52, borderRadius: 26, marginHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', top: 3, left: '50%', marginLeft: 6, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  add: { width: 52, height: 52, borderRadius: 26, marginHorizontal: 4, backgroundColor: '#FFFFFF', boxShadow: '0px 4px 12px rgba(40,5,20,0.35)', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 3, left: '50%', marginLeft: 7, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

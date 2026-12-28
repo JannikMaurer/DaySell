@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  MONTHS, backupDue, calc, dayLabel, envName, euro, fmtDate, greeting, iso, longDay, parseIso, pushDigits, sorted, totals, uid,
+  MONTHS, backupDue, calc, cents as toCents, dayLabel, envName, euro, fmtDate, iso, longDay, parseIso, perMonth, pushDigits, sorted, totals, uid,
   type Entry, type Row, type Settings,
 } from './logic';
 import { search, suggestions } from './stats';
 import { lastDay, type Occ } from './calendar';
 import { EventRow, leadOf } from './calendarScreen';
+import { Greeting } from './homeScreen';
 import { type as T } from './theme';
 import {
   Amount, Bar, BottomAction, Chip, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, Keypad, MonthNav, PrimaryButton,
@@ -15,13 +16,14 @@ import {
 } from './ui';
 
 /* ---------------- Begrüßung ---------------- */
-/** Kurze Begrüßung beim Öffnen: Symbol, Tageszeit, Tagesbudget. Blendet sich selbst aus, Tippen überspringt. */
-export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: number; next: string | null; firstRun: boolean; onDone: () => void }) {
+/** Kurze Begrüßung beim Öffnen: Symbol, Tageszeit und was heute ansteht. Blendet sich selbst aus, Tippen überspringt. */
+export function Welcome(p: { name: string; settings: Settings; list: Entry[]; /** Was heute ansteht, Wichtigstes zuerst. */ lines: string[]; firstRun: boolean; onDone: () => void }) {
   const { t, ink, muted, red } = useStyles();
   const fade = useRef(new Animated.Value(0)).current;
   const lift = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
   const native = Platform.OS !== 'web';
+  const width = Math.min(useWindowDimensions().width, 560);
 
   const close = () => {
     if (done.current) return;
@@ -40,7 +42,7 @@ export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: numb
   const now = new Date();
   let sub: string, over = false;
   const c = calc(p.settings, p.list, now.getFullYear(), now.getMonth(), now);
-  if (p.firstRun) sub = 'Schön, dass du da bist. Richten wir kurz dein Budget ein.';
+  if (p.firstRun) sub = 'Schön, dass du da bist.';
   else if (c.budget) {
     if (c.todayLeft >= 0) sub = `Heute kannst du noch ${euro(c.todayLeft)} ausgeben.`;
     else { sub = `Heute bist du ${euro(-c.todayLeft)} über dem Tagesbudget.`; over = true; }
@@ -51,16 +53,9 @@ export function Welcome(p: { settings: Settings; list: Entry[]; openHabits: numb
       <Pressable accessibilityRole="button" accessibilityLabel="Begrüßung überspringen" onPress={close} style={[StyleSheet.absoluteFill, s.welcome, { backgroundColor: t.bg }]}>
         <Animated.View style={{ alignItems: 'center', transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
           <Image source={require('../assets/icon.png')} style={s.welcomeIcon} accessibilityIgnoresInvertColors />
-          <Text accessibilityRole="header" style={[T.h1, ink, { marginTop: 22, textAlign: 'center' }]}>
-            {p.firstRun ? 'Willkommen!' : greeting(now) + '!'}
-          </Text>
-          <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 8, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
-          {!p.firstRun && p.next ? <Text style={[T.body, ink, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23, fontWeight: '600' }]}>{p.next}</Text> : null}
-          {!p.firstRun && p.openHabits ? (
-            <Text style={[T.body, muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>
-              {p.openHabits === 1 ? 'Eine Gewohnheit ist noch offen.' : `${p.openHabits} Gewohnheiten sind noch offen.`}
-            </Text>
-          ) : null}
+          <View style={{ marginTop: 16, width: width - 40 }}><Greeting name={p.name} width={width - 56} max={44} /></View>
+          <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
+          {p.lines.slice(0, 3).map((l, i) => <Text key={l} style={[T.body, i ? muted : ink, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23, fontWeight: i ? '400' : '600' }]}>{l}</Text>)}
         </Animated.View>
       </Pressable>
     </Animated.View>
@@ -75,6 +70,8 @@ export function Overview(p: {
   backupHint: boolean; lastBackup: string | null;
   /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
   soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
+  /** Rechnungen, Schulden und Sparziele mit einer kurzen Angabe. */
+  tiles: { label: string; value: string; onPress: () => void }[]; onBackup: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const narrow = useWindowDimensions().width < 360;
@@ -116,7 +113,18 @@ export function Overview(p: {
         <Headline head={head} sub={sub} over={over} />
         {!c.budget ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null}
 
-        <Glass style={{ marginTop: 16, padding: 16, paddingBottom: 10 }}>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          {p.tiles.map((x) => (
+            <Pressable key={x.label} accessibilityRole="button" accessibilityLabel={`${x.label}, ${x.value}`} onPress={x.onPress} style={({ pressed }) => [{ flex: 1, minWidth: 0 }, pressed && { opacity: 0.6 }]}>
+              <Glass radius={20} style={{ paddingHorizontal: narrow ? 6 : 10, paddingVertical: 12, minHeight: 66 }}>
+                <Text numberOfLines={1} style={[ink, { fontSize: narrow ? 12 : 13, lineHeight: 17, fontWeight: '700', letterSpacing: narrow ? -0.4 : -0.2 }]}>{x.label}</Text>
+                <Text numberOfLines={1} style={[muted, T.num, { fontSize: 13, lineHeight: 18, marginTop: 2 }]}>{x.value}</Text>
+              </Glass>
+            </Pressable>
+          ))}
+        </View>
+
+        <Glass style={{ marginTop: 12, padding: 16, paddingBottom: 10 }}>
           <View accessible accessibilityLabel="Ausgaben pro Tag. Gestrichelte Linie zeigt das Tagesbudget." style={{ height: 96, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
             {c.budget ? (
               <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: `${Math.min(100, (c.budget / c.n / max) * 100)}%`, flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -187,7 +195,7 @@ export function Overview(p: {
             <Text style={[T.small, muted, { flexShrink: 1 }]}>
               Nur auf diesem Gerät gespeichert. Letzte Sicherung: {p.lastBackup ? fmtDate(p.lastBackup) : 'noch nie'}.
             </Text>
-            <TintButton label="Jetzt sichern" onPress={p.onSetup} />
+            <TintButton label="Jetzt sichern" onPress={p.onBackup} />
           </View>
         ) : (
           <Text style={[T.small, muted, { margin: 12 }]}>Auf diesem Gerät gespeichert.</Text>
@@ -413,16 +421,13 @@ export function SavedScreen(p: { settings: Settings; entry: Entry; list: Entry[]
 }
 
 /* ---------------- Budget einrichten ---------------- */
-export type BackupProps = {
-  last: string | null; msg: { text: string; error?: boolean } | null;
-  onExport: () => void; onImport: () => void;
-};
-
 export function SetupScreen(p: {
-  settings: Settings; firstRun: boolean; onChange: (s: Settings) => void; onDone: () => void; backup: BackupProps;
+  settings: Settings; /** Raten für Schulden pro Monat */ rates: number; onChange: (s: Settings) => void; onDone: () => void; onBills: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
-  const tt = totals(p.settings);
+  const tt = totals(p.settings, p.rates);
+  // Beim ersten Mal kurz erklären.
+  const [fresh] = useState(!tt.inc && !tt.env);
   const narrow = useWindowDimensions().width < 380;
   const set = (list: keyof Settings, rows: Row[]) => p.onChange({ ...p.settings, [list]: rows });
   const update = (list: keyof Settings, id: string, field: 'name' | 'amount', value: string) =>
@@ -436,7 +441,8 @@ export function SetupScreen(p: {
       </View>
       {hint ? <Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 2 }]}>{hint}</Text> : null}
       {p.settings[list].map((r) => (
-        <View key={r.id} style={[s.row, { gap: 6, marginTop: narrow ? 14 : 10, flexWrap: narrow ? 'wrap' : 'nowrap' }]}>
+        <View key={r.id}>
+        <View style={[s.row, { gap: 6, marginTop: narrow ? 14 : 10, flexWrap: narrow ? 'wrap' : 'nowrap' }]}>
           <TextInput
             value={r.name}
             onChangeText={(v) => update(list, r.id, 'name', v)}
@@ -456,6 +462,8 @@ export function SetupScreen(p: {
           />
           <DeleteButton label={`${r.name || 'Zeile'} entfernen`} onPress={() => set(list, p.settings[list].filter((x) => x.id !== r.id))} />
         </View>
+        {(r.every ?? 1) > 1 && toCents(r.amount) > 0 ? <Text style={[T.small, muted, T.num, { marginHorizontal: 14, marginTop: 4 }]}>{r.every === 12 ? 'Einmal im Jahr' : `Alle ${r.every} Monate`}, das sind {euro(perMonth(r))} im Monat.</Text> : null}
+        </View>
       ))}
       <TintButton label={add} icon="+" onPress={() => set(list, [...p.settings[list], { id: uid(), name: '', amount: '' }])} style={{ marginTop: 12, marginBottom: 4 }} />
     </Glass>
@@ -465,7 +473,7 @@ export function SetupScreen(p: {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <TopBar title="Budget einrichten" right={<PrimaryButton small label="Fertig" onPress={p.onDone} />} />
-        {p.firstRun ? (
+        {fresh ? (
           <Text style={[T.body, muted, { marginTop: 14, marginHorizontal: 6 }]}>
             Trag dein Einkommen, deine festen Kosten und deine Umschläge ein. Du kannst alles später ändern.
           </Text>
@@ -478,32 +486,13 @@ export function SetupScreen(p: {
           <Text style={[T.small, muted, { marginTop: 4, fontSize: 14 }]}>
             {tt.free < 0
               ? 'Du hast mehr verteilt, als nach den Fixkosten übrig ist. Kürze einen Umschlag oder eine Fixkosten-Position.'
-              : 'Einkommen minus Fixkosten minus Umschläge. Der Rest bleibt frei, zum Beispiel zum Sparen.'}
+              : `Einkommen minus Fixkosten${tt.rates ? `, ${euro(tt.rates)} Raten` : ''} und Umschläge. Der Rest bleibt frei, zum Beispiel zum Sparen.`}
           </Text>
         </Glass>
         {section('Einkommen', 'income', 'z. B. Gehalt', 'Einnahme hinzufügen', '', tt.inc)}
         {section('Fixkosten', 'fixed', 'z. B. Miete', 'Fixkosten hinzufügen', 'Gehen jeden Monat automatisch ab.', tt.fix)}
         {section('Umschläge', 'env', 'z. B. Kleidung', 'Umschlag hinzufügen', 'So viel willst du pro Monat in jedem Bereich ausgeben.', tt.env)}
-        <Glass style={{ marginTop: 12, padding: 16 }}>
-          <Text style={[T.h2, ink, { marginHorizontal: 4 }]}>Sicherung</Text>
-          <Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 4, fontSize: 14 }]}>
-            {p.firstRun
-              ? 'Hast du schon eine Sicherung? Dann lies sie hier ein, statt alles neu einzutragen.'
-              : 'Ausgaben, Termine, Gewohnheiten und Sparziele liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.'}
-          </Text>
-          <Text style={[T.small, ink, { marginHorizontal: 4, marginTop: 8, fontWeight: '600', fontSize: 14 }]}>
-            Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            <TintButton label="Sicherung speichern" onPress={p.backup.onExport} />
-            <TintButton label="Sicherung einlesen" onPress={p.backup.onImport} />
-          </View>
-          {p.backup.msg ? (
-            <Text accessibilityLiveRegion="polite" style={[T.small, { marginHorizontal: 4, marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>
-              {p.backup.msg.text}
-            </Text>
-          ) : null}
-        </Glass>
+        <TintButton label="Zu den Rechnungen" onPress={p.onBills} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>Deine Angaben bleiben auf diesem Gerät.</Text>
       </Screen>
     </KeyboardAvoidingView>

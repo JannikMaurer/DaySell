@@ -3,6 +3,10 @@ import type { Entry, Settings } from './logic';
 import { cleanHabits, type HabitData } from './habits';
 import { cleanGoals, type Goal } from './goals';
 import { cleanCalendar, type CalData } from './calendar';
+import { cleanTasks, type Task } from './tasks';
+import { cleanPlans, cleanVision, type Plan, type Vision } from './plans';
+import { cleanMoney, type MoneyData } from './money';
+import { cleanTimer, type TimerData } from './timer';
 
 // Alles bleibt auf dem Gerät. Pro Monat ein Eintrag, damit nichts zu groß wird.
 const PREFIX = 'ausgaben:';
@@ -91,6 +95,19 @@ export const loadGoals = async (): Promise<Goal[]> => cleanGoals(await loadJson(
 export const saveGoals = (g: Goal[]) => saveJson('goals', g);
 export const loadCalendar = async (): Promise<CalData> => cleanCalendar(await loadJson('calendar'));
 export const saveCalendar = (c: CalData) => saveJson('calendar', c);
+export const loadTasks = async (): Promise<Task[]> => cleanTasks(await loadJson('tasks'));
+export const saveTasks = (v: Task[]) => saveJson('tasks', v);
+export const loadPlans = async (): Promise<Plan[]> => cleanPlans(await loadJson('plans'));
+export const savePlans = (v: Plan[]) => saveJson('plans', v);
+export const loadVision = async (): Promise<Vision[]> => cleanVision(await loadJson('vision'));
+export const saveVision = (v: Vision[]) => saveJson('vision', v);
+export const loadMoney = async (): Promise<MoneyData> => cleanMoney(await loadJson('money'));
+export const saveMoney = (v: MoneyData) => saveJson('money', v);
+export const loadTimer = async (): Promise<TimerData> => cleanTimer(await loadJson('timer'));
+export const saveTimer = (v: TimerData) => saveJson('timer', v);
+/** null: noch nie gefragt, '': ohne Namen. */
+export const loadName = async (): Promise<string | null> => { const v = await loadJson('name'); return typeof v === 'string' ? v.slice(0, 40) : null; };
+export const saveName = (v: string) => saveJson('name', v);
 
 /** Alle Monate auf einmal. Das ist auch nach Jahren nur wenig Text. */
 export async function loadAllMonths(): Promise<Record<string, Entry[]>> {

@@ -6,6 +6,7 @@ import {
   type CalEvent, type Draft, type Rule,
 } from '../src/calendar';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
+import { REST } from './rest';
 import { emptyHabits } from '../src/habits';
 import { emptySettings, parseIso, iso } from '../src/logic';
 
@@ -227,19 +228,19 @@ test('Beschädigte Daten werden repariert oder weggelassen', () => {
   assert.deepEqual(c.events.map((e) => e.id), ['b', 'c']);
   assert.deepEqual([c.events[0].end, c.events[0].from, c.events[0].cat, c.events[0].rule, c.events[0].cost], ['2026-12-28', null, 'privat', null, 0]);
   assert.deepEqual([c.events[1].end, c.events[1].rule!.every, c.events[1].rule!.until], ['2026-12-29', 1, null]);
-  assert.deepEqual(c.show, { holidays: true, habits: false, spending: true });
+  assert.deepEqual(c.show, { holidays: true, habits: false, spending: true, tasks: true, bills: true, plans: true });
   assert.deepEqual(cleanCalendar('kaputt'), emptyCalendar());
 });
 
 test('Sicherung enthält Termine, ältere Dateien bleiben lesbar', () => {
-  const data = { settings: emptySettings(), months: { '2026-12': [{ id: 'x', amount: 5, what: 'K', env: 'e', date: '2026-12-28', t: 't', ev: 'a@2026-12-28' }] }, habits: emptyHabits(), goals: [], calendar: { ...emptyCalendar(), events: [make({ rule: rule({ days: [1] }) })] } };
+  const data = { settings: emptySettings(), months: { '2026-12': [{ id: 'x', amount: 5, what: 'K', env: 'e', date: '2026-12-28', t: 't', ev: 'a@2026-12-28' }] }, habits: emptyHabits(), goals: [], calendar: { ...emptyCalendar(), events: [make({ rule: rule({ days: [1] }) })] }, ...REST };
   const b = parseBackup(JSON.stringify(makeBackup(data)));
   assert.deepEqual(b.calendar, data.calendar);
   assert.equal(b.months['2026-12'][0].ev, 'a@2026-12-28');
   assert.equal(describeBackup(b), '1 Ausgabe und 1 Termin');
   const { calendar, ...old } = JSON.parse(JSON.stringify(makeBackup(data)));
   assert.deepEqual(parseBackup(JSON.stringify({ ...old, version: 2 })).calendar.events, []);
-  assert.throws(() => parseBackup(JSON.stringify({ ...old, version: 4 })), /neueren Version/);
+  assert.throws(() => parseBackup(JSON.stringify({ ...old, version: 5 })), /neueren Version/);
   const m = mergeCalendar({ ...emptyCalendar(), events: [make({ title: 'Alt' }), make({}, 'z')] }, b.calendar);
   assert.deepEqual(m.events.map((e) => e.id + e.title), ['zTest', 'aTest']);
 });

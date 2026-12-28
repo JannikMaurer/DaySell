@@ -1,19 +1,24 @@
 # Ausgaben – App für iPhone und Android
 
-Ausgabenplaner mit Kalender, Gewohnheiten und Sparzielen (React Native mit Expo).
+Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit Expo).
 Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 
-- **Budget:** Tagesbudget, Umschläge, Ausgaben erfassen, ändern (antippen), löschen
-  und über alle Monate durchsuchen. Beim Tippen schlägt die App vor, was du oft einträgst.
-- **Kalender:** Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
+- **Start:** Begrüßung mit Namen, alles für heute, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause.
+- **Kalender:** Jahr, Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
   Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
   Donnerstag“). Bei Serien lässt sich ein einzelner Termin, alle ab einem Tag oder die ganze
-  Serie ändern. Geplante Kosten werden am Termin mit einem Tipp zur Ausgabe. Der Kalender zeigt
-  auch bundesweite Feiertage, Gewohnheiten und Ausgaben des Tages.
-- **Gewohnheiten:** abhaken, Wochentage festlegen, Serien und Monatskalender zum Nachtragen.
-- **Sparziele:** einzahlen, entnehmen, Fortschritt sehen.
-- **Rückblick** (im Budget)**:** Vergleich mit dem Vormonat, letzte sechs Monate, wohin das Geld ging.
-- **Sicherung:** alles zusammen als eine Datei speichern und wieder einlesen.
+  Serie ändern. Der Kalender zeigt auch Feiertage (mit Bundesland), Aufgaben, Rechnungen, Reisen,
+  Gewohnheiten und Ausgaben des Tages.
+- **Ausbildung:** eigener Kalender für Berufsschule, Arbeit, Seminare und Prüfungen. Ein Plan lässt
+  sich als Datei einlesen, ein neuer Stand ersetzt den alten.
+- **Erinnerungen:** Die App übergibt Termine an den Kalender des iPhones, der sich dann von selbst meldet.
+  Je Termin gibt es genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel.
+- **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
+- **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
+  Sparziele und Rückblick.
+- **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist.
+- **Vision Board, Ziele, Reisen, Projekte, Lernen, Challenges, Listen und Gewohnheiten.**
+- **Sicherung:** alles zusammen, auch Fotos, als eine Datei speichern und wieder einlesen.
 
 ## Als App auf dem iPhone-Home-Bildschirm (kostenlos, empfohlen)
 
@@ -46,12 +51,17 @@ holt sich die neue Version beim nächsten Öffnen mit Internet.
 iPhone. Wenn du das Symbol löschst, sind sie weg. In Safari selbst (ohne Symbol)
 siehst du andere Daten als in der App. Deshalb:
 
-**Sicherung:** Über das Zahnrad (Budget einrichten) ganz unten auf **Sicherung speichern**
+**Sicherung:** Auf **Start** über das Zahnrad ganz unten auf **Sicherung speichern**
 tippen und **In Dateien sichern** wählen, am besten in iCloud Drive. Zum
-Wiederherstellen (z. B. auf einem neuen iPhone) dort **Sicherung einlesen** und die
-Datei auswählen. Ausgaben, Termine, Gewohnheiten und Sparziele kommen zu den vorhandenen dazu, nichts wird
-doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
+Wiederherstellen (z. B. auf einem neuen iPhone) dort **Datei einlesen** und die
+Datei auswählen. Alles kommt zu deinen vorhandenen Daten dazu, nichts wird doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
+
+**Benachrichtigungen:** Eine App auf dem Home-Bildschirm kann sich ohne eigenen Server nicht selbst
+melden. Deshalb gibt es **Erinnerungen einrichten**: Die Termine gehen über Safari in den
+iPhone-Kalender, der dann erinnert. Danach geänderte oder neue Termine zeigt die App mit einem Hinweis an.
+Die Übergabeseite liegt in `public/kalender/`. Die Termine stehen dabei nur in der Adresse hinter „#“,
+an einen Server gehen sie nicht.
 
 ## Mit Expo Go testen (braucht den PC)
 
@@ -103,11 +113,17 @@ eigenständige App mit eigenem Symbol:
 | `App.tsx` | Steuerung: welcher Bildschirm, Laden und Speichern |
 | `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
 | `src/calendar.ts` | Kalender: Wiederholungen, Serien ändern, Feiertage, Suche |
+| `src/training.ts` | Ausbildung: Phasen, Nachrichten zum Wechsel, Plan einlesen |
+| `src/reminders.ts`, `src/ics.ts`, `src/handoff*.ts` | Erinnerungen, Kalenderdatei, Übergabe ans iPhone |
+| `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
+| `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
-| `src/screens.tsx` | Budget: Übersicht, Liste, Erfassen, Einrichten, Begrüßung |
-| `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx` | Kalender, Stundenplan, Termin ansehen und bearbeiten |
-| `src/habitScreens.tsx`, `src/goalScreens.tsx`, `src/reviewScreen.tsx` | die anderen Bereiche |
+| `src/homeScreen.tsx`, `src/areas.tsx`, `src/script.ts` | Start, Ordner, Größe der Schreibschrift |
+| `src/screens.tsx`, `src/moneyScreens.tsx`, `src/reviewScreen.tsx` | Finanzen und Begrüßung |
+| `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx`, `src/when.tsx` | Kalender, Stundenplan, Termine, Datum und Uhrzeit wählen |
+| `src/*Screen.tsx`, `src/*Screens.tsx` | die anderen Bereiche |
 | `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
+| `assets/ordner/`, `assets/fonts/` | Ordner mit Tiermuster (selbst gezeichnet), Schriften mit Lizenz |
 | `src/storage.ts` | Speichern auf dem Gerät |
 | `src/backupData.ts` | Inhalt der Sicherung erzeugen und prüfen |
 | `src/backup.ts`, `src/backup.web.ts` | Sicherungsdatei speichern und öffnen (App bzw. Browser) |
@@ -123,5 +139,4 @@ und ohne Weichzeichner, weil Android das nicht überall gleich gut kann.
 
 ## Hinweis
 
-Die Daten aus der Web-Version auf claude.ai werden nicht übernommen. Die App startet
-mit „Budget einrichten“.
+Die Daten aus der Web-Version auf claude.ai werden nicht übernommen.

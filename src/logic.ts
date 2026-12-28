@@ -1,7 +1,8 @@
 // Rechenlogik der Ausgaben-App. Keine Abhängigkeiten zu React Native,
 // damit sie sich einzeln testen lässt.
 
-export type Row = { id: string; name: string; amount: string };
+/** every, day und month nur bei Fixkosten: alle 1, 3, 6 oder 12 Monate, am Tag, erstmals im Monat (1–12). */
+export type Row = { id: string; name: string; amount: string; day?: number; every?: number; month?: number };
 export type Settings = { income: Row[]; fixed: Row[]; env: Row[] };
 export type Entry = {
   id: string;
@@ -71,10 +72,13 @@ export function emptySettings(): Settings {
   };
 }
 
-export function totals(s: Settings) {
-  const sum = (l: Row[]) => l.reduce((a, r) => a + cents(r.amount), 0);
+/** Anteil pro Monat: 120 € im Jahr sind 10 € im Monat. */
+export const perMonth = (r: Row) => Math.round(cents(r.amount) / (r.every ?? 1));
+/** rates: Raten für Schulden pro Monat, sie zählen wie Fixkosten. */
+export function totals(s: Settings, rates = 0) {
+  const sum = (l: Row[]) => l.reduce((a, r) => a + perMonth(r), 0);
   const inc = sum(s.income), fix = sum(s.fixed), env = sum(s.env);
-  return { inc, fix, env, free: inc - fix - env };
+  return { inc, fix, env, rates, free: inc - fix - rates - env };
 }
 
 export const envName = (s: Settings, id: string) => {
@@ -145,11 +149,23 @@ export function backupDue(last: string | null, now = new Date()): boolean {
   return isNaN(t) || now.getTime() - t > 30 * 864e5;
 }
 
-/** Begrüßung nach Tageszeit. */
-export function greeting(now = new Date()): string {
+/** Begrüßung nach Tageszeit, mit Namen: „Good Morning Lena“. */
+export function greeting(name = '', now = new Date()): string {
   const h = now.getHours();
-  if (h >= 5 && h < 11) return 'Guten Morgen';
-  if (h >= 11 && h < 18) return 'Guten Tag';
-  if (h >= 18 && h < 23) return 'Guten Abend';
-  return 'Gute Nacht';
+  const hi = h >= 5 && h < 12 ? 'Good Morning' : h >= 12 && h < 18 ? 'Good Afternoon' : h >= 18 && h < 23 ? 'Good Evening' : 'Good Night';
+  return name.trim() ? `${hi} ${name.trim()}` : hi;
 }
+
+/** „1 Std 40 Min“, „45 Min“. */
+export function minutes(min: number): string {
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return [h ? `${h} Std` : '', m || !h ? `${m} Min` : ''].filter(Boolean).join(' ');
+}
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+/** „a, b und c“ */
+export const listing = (l: string[]) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] ?? '');
+
+/** Ersetzt den Eintrag mit derselben id oder hängt ihn an. */
+export const putIn = <X extends { id: string }>(list: X[], x: X): X[] => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
+/** Führt zwei Listen zusammen: Gleiche Einträge kommen aus der zweiten, alle anderen bleiben. */
+export const mergeById = <X extends { id: string }>(current: X[], incoming: X[]): X[] => incoming.reduce(putIn, current);
