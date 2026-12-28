@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cleanCalendar, emptyCalendar, newEvent, plusDays, weekday, type Art, type CalData, type CalEvent, type Draft } from '../src/calendar';
-import { applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, phaseAt, phases, schoolDays } from '../src/training';
+import { applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays } from '../src/training';
 import { markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
 import { scriptSize, scriptWidth } from '../src/script';
@@ -112,6 +112,13 @@ test('Kalenderdatei mit mehreren Terminen: je Termin genau eine Erinnerung', () 
   assert.deepEqual([count('BEGIN:VCALENDAR'), count('BEGIN:VEVENT'), count('BEGIN:VALARM'), count('UID:')], [1, items.length, items.length, items.length]);
   assert.equal(new Set(ics.match(/UID:.*/g)).size, items.length);
   assert.ok(ics.includes('SUMMARY:Ab morgen hast du Berufsschule') && !ics.includes('SUMMARY:a\r\n'));
+});
+
+test('Zusammenfassung vor dem Eintragen', () => {
+  const p = (events: CalEvent[]) => planLines({ stand: '', name: '', land: null, events });
+  assert.deepEqual(p([ev('plan-e', 'einsatz', '2026-08-03', '2026-12-18'), ev('plan-1', 'schule', '2026-09-07', '2026-09-11'), ev('plan-2', 'schule', '2026-09-14', '2026-09-18'), ev('plan-3', 'schule', '2026-11-16', '2026-11-20'), ev('plan-4', 'seminar', '2026-10-06'), ev('plan-5', 'pruefung', '2026-12-01'), ev('plan-6', 'pruefung', '2026-12-02')]),
+    ['2 Blöcke Berufsschule, dazwischen Arbeit', '1 Seminar', '2 Prüfungstermine']);
+  assert.deepEqual(p([ev('plan-7', 'sonst', '2026-12-01')]), ['1 weiterer Termin']);
 });
 
 test('Begrüßung passt in jede Breite', () => {

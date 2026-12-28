@@ -1,6 +1,7 @@
 // Ausbildung: Berufsschule und Arbeit im Wechsel. Ohne React Native.
 // Die Zeiten selbst stehen nicht hier, sondern als Termine im Kalender des Geräts.
-import { dayNum, holiday, isDay, numDay, occurrences, plusDays, weekday, cleanCalendar, LANDS, type CalData, type CalEvent } from './calendar';
+import { dayNum, holiday, isDay, numDay, occurrences, plusDays, weekday, cleanCalendar, emptyCalendar, LANDS, type Art, type CalData, type CalEvent } from './calendar';
+import { plural } from './logic';
 
 /** from und to sind echte Schul- oder Arbeitstage. to: null, wenn danach kein Wechsel mehr geplant ist. */
 export type Phase = { kind: 'schule' | 'arbeit'; from: string; to: string | null };
@@ -81,17 +82,31 @@ export function notices(list: Phase[]): Notice[] {
 /* ---------- Plan einlesen ---------- */
 /** Ein Ausbildungsplan als Datei. Alle Einträge daraus haben eine id, die mit „plan-“ beginnt. */
 export type PlanFile = { stand: string; name: string; land: string | null; events: CalEvent[] };
+/** Aus dem eingelesenen Plan, nicht von Hand eingetragen. */
+export const isPlanEvent = (e: CalEvent) => e.id.startsWith('plan-');
 export const isPlanFile = (v: any) => !!v && v.app === 'ausgaben' && v.plan === 'ausbildung';
 export function parsePlanFile(v: any): PlanFile {
   if (!isPlanFile(v)) throw new Error('Das ist kein Ausbildungsplan.');
-  const events = cleanCalendar(v).events.filter((e) => e.id.startsWith('plan-') && e.art);
+  const events = cleanCalendar(v).events.filter((e) => isPlanEvent(e) && e.art);
   if (!events.length) throw new Error('In dieser Datei stehen keine Termine.');
   return { stand: isDay(v.stand) ? v.stand : '', name: typeof v.name === 'string' ? v.name.slice(0, 24) : '', land: LANDS.some(([k]) => k === v.land) ? v.land : null, events };
 }
 /** Ersetzt den vorherigen Plan. Eigene Termine und was von Hand dazukam bleiben. */
 export const applyPlan = (cal: CalData, plan: PlanFile): CalData => ({
-  ...cal, land: cal.land ?? plan.land, events: [...cal.events.filter((e) => !e.id.startsWith('plan-')), ...plan.events],
+  ...cal, land: cal.land ?? plan.land, events: [...cal.events.filter((e) => !isPlanEvent(e)), ...plan.events],
 });
+
+/** Was in einem Plan steckt, zum Beispiel „3 Seminare“. */
+export function planLines(plan: PlanFile): string[] {
+  const n = (a: Art) => plan.events.filter((e) => e.art === a).length;
+  const school = phases(applyPlan(emptyCalendar(), plan)).filter((p) => p.kind === 'schule').length;
+  return [
+    school ? `${plural(school, 'Block', 'Blöcke')} Berufsschule, dazwischen Arbeit` : '',
+    n('seminar') ? plural(n('seminar'), 'Seminar', 'Seminare') : '',
+    n('pruefung') ? plural(n('pruefung'), 'Prüfungstermin', 'Prüfungstermine') : '',
+    n('sonst') ? plural(n('sonst'), 'weiterer Termin', 'weitere Termine') : '',
+  ].filter(Boolean);
+}
 
 /** Arbeitstage bzw. Schultage von heute bis zum Ende der Phase, einschließlich. */
 export function daysLeft(p: Phase, cal: CalData, today: string): number | null {

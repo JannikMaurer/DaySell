@@ -10,7 +10,7 @@ import {
   addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
   type CalData, type Draft, type Occ,
 } from './src/calendar';
-import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays } from './src/training';
+import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, type PlanFile } from './src/training';
 import { markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, newTask, openNow, toggleTask, type Task } from './src/tasks';
 import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
@@ -39,6 +39,7 @@ import { TimerScreen } from './src/timerScreen';
 import { TrainingScreen } from './src/trainingScreen';
 import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
+import { PlanSheet } from './src/planSheet';
 import type { AreaId } from './src/areas';
 import { nowMinute, scrollFor } from './src/timeline';
 
@@ -90,6 +91,7 @@ function Main() {
   const [late, setLate] = useState(false); // Schriften brauchen zu lange, dann ohne sie anfangen
   const [sheet, setSheet] = useState<'new' | 'remind' | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [plan, setPlan] = useState<PlanFile | null>(null); // eingelesen, wartet auf „Eintragen“
   const calScroll = useRef<number | null>(null);
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
   const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, photos });
@@ -258,12 +260,8 @@ function Main() {
       let json: unknown = null;
       try { json = JSON.parse(text); } catch {}
       if (isPlanFile(json)) {
-        const plan = parsePlanFile(json), old = live.current.calendar.events.filter((e) => e.id.startsWith('plan-')).length;
-        const ok = await confirm('Ausbildungsplan einlesen?', `Der Plan${plan.stand ? ` vom ${fmtDate(plan.stand)}` : ''} enthält ${plural(plan.events.length, 'Eintrag', 'Einträge')}.${old ? ' Er ersetzt den bisherigen Plan.' : ''} Deine eigenen Termine bleiben.`, 'Einlesen');
-        if (!ok) return;
-        if (!(await writeCalendar((c) => applyPlan(c, plan)))) throw new Error(FULL);
-        if (plan.name && !name) await writeName(plan.name);
-        setBackupMsg({ text: `Ausbildungsplan eingelesen: ${plural(plan.events.length, 'Eintrag', 'Einträge')}.` });
+        setBackupMsg(null);
+        setPlan(parsePlanFile(json));
         return;
       }
       const b = parseBackup(text);
@@ -295,6 +293,13 @@ function Main() {
     } catch (e) {
       setBackupMsg({ text: e instanceof Error ? e.message : 'Die Sicherung ließ sich nicht einlesen.', error: true });
     }
+  };
+
+  const savePlan = async (f: PlanFile) => {
+    if (!(await writeCalendar((c) => applyPlan(c, f)))) return false;
+    if (f.name && !name) await writeName(f.name);
+    setBackupMsg({ text: `Ausbildungsplan eingetragen: ${plural(f.events.length, 'Eintrag', 'Einträge')}.` });
+    return true;
   };
 
   /* ---------- Termine ---------- */
@@ -936,6 +941,16 @@ function Main() {
       ) : null}
       {sheet === 'remind' ? (
         <ReminderSheet cal={calendar} today={today} minute={minute} onHanded={(items, all) => writeCalendar((c) => markHanded(c, items, all))} onClose={() => setSheet(null)} />
+      ) : null}
+      {plan ? (
+        <PlanSheet
+          plan={plan}
+          cal={calendar}
+          onSave={() => savePlan(plan)}
+          onCalendar={() => { setPlan(null); setPos({ view: 'month', date: today, cal: 'all' }); openTab('calendar'); }}
+          onRemind={unhanded ? () => { setPlan(null); setSheet('remind'); } : null}
+          onClose={() => setPlan(null)}
+        />
       ) : null}
       {done && !welcome ? <Sheet title="Zeit für mich" text={done} onClose={() => setDone(null)}><PrimaryButton label="Schön" onPress={() => setDone(null)} /></Sheet> : null}
       {welcome ? (

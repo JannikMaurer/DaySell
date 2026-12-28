@@ -56,7 +56,7 @@ export function TrainingScreen(p: {
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Ausbildung" right={<IconButton accessibilityLabel="Im Kalender ansehen" onPress={p.onCalendar}><Icon name="calendar" color={t.ink} /></IconButton>} />
+        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Ausbildung" right={<IconButton accessibilityLabel="Neuer Termin" onPress={p.onNew}><Icon name="plus" color={t.ink} /></IconButton>} />
         {p.notice}
         <Headline head={head} sub={sub} />
         {at && cur?.kind === 'arbeit' ? <Text style={[T.body, ink, { marginHorizontal: 6, marginTop: 6, fontWeight: '600' }]}>{[at.title, at.place].filter(Boolean).join(', ')}</Text> : null}
@@ -89,9 +89,10 @@ export function TrainingScreen(p: {
           </Card>
         ) : null}
         <TintButton label="Erinnerungen einrichten" onPress={p.onRemind} style={{ marginTop: 14 }} />
+        <TintButton label="Neuer Termin" onPress={p.onNew} style={{ marginTop: 10 }} />
         <TintButton label="Neuen Plan einlesen" onPress={p.onImport} style={{ marginTop: 10 }} />
       </Screen>
-      <BottomAction><PrimaryButton label="Termin eintragen" onPress={p.onNew} /></BottomAction>
+      <BottomAction><PrimaryButton label="Im Kalender ansehen" onPress={p.onCalendar} /></BottomAction>
     </View>
   );
 }

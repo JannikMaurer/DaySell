@@ -10,7 +10,7 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
   Serie ändern. Der Kalender zeigt auch Feiertage (mit Bundesland), Aufgaben, Rechnungen, Reisen,
   Gewohnheiten und Ausgaben des Tages.
 - **Ausbildung:** eigener Kalender für Berufsschule, Arbeit, Seminare und Prüfungen. Ein Plan lässt
-  sich als Datei einlesen, ein neuer Stand ersetzt den alten.
+  sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.
 - **Erinnerungen:** Die App übergibt Termine an den Kalender des iPhones, der sich dann von selbst meldet.
   Je Termin gibt es genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
@@ -114,6 +114,7 @@ eigenständige App mit eigenem Symbol:
 | `src/logic.ts` | Budget: Tagesbudget, Umschläge, Beträge lesen und formatieren |
 | `src/calendar.ts` | Kalender: Wiederholungen, Serien ändern, Feiertage, Suche |
 | `src/training.ts` | Ausbildung: Phasen, Nachrichten zum Wechsel, Plan einlesen |
+| `src/planSheet.tsx` | Eingelesenen Plan zeigen und eintragen |
 | `src/reminders.ts`, `src/ics.ts`, `src/handoff*.ts` | Erinnerungen, Kalenderdatei, Übergabe ans iPhone |
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
