@@ -22,7 +22,7 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
         <Field first label="Wie darf ich dich nennen?" name="Dein Name" value={name} onChange={(v) => { setName(v); p.onName(v.trim()); }} placeholder="Dein Name" maxLength={24} />
       </Card>
       <Card title="Benachrichtigungen">
-        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Dein iPhone-Kalender erinnert dich an deine Termine, auch wenn die App zu ist.</Text>
+        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Dein iPhone-Kalender erinnert dich an Termine, Aufgaben und Rechnungen, auch wenn die App zu ist.</Text>
         <TintButton label="Erinnerungen einrichten" onPress={p.onRemind} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
       </Card>
       <Card title="Feiertage">

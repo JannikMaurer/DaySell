@@ -1,13 +1,13 @@
-// Erinnerungen einrichten: alle Termine auf einmal an den Kalender des iPhones übergeben.
+// Erinnerungen einrichten: Termine, Aufgaben und Rechnungen auf einmal an den Kalender des iPhones übergeben.
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { plural } from './logic';
-import type { CalData } from './calendar';
-import { WHEN, pending, reminders, toReminders, type Item, type When } from './reminders';
+import type { CalData, CalEvent, Remind } from './calendar';
+import { WHEN, countText, pending, reminders, toReminders, type Item, type When } from './reminders';
 import { toIcsAll } from './ics';
 import { handOver, packSmall, ways, type Handoff, type Way } from './handoff';
 import { type as T } from './theme';
-import { Chip, GlassButton, PrimaryButton, Sheet, useStyles } from './ui';
+import { Chip, GlassButton, PrimaryButton, Sheet, Switch, useStyles } from './ui';
 
 const LABEL: Record<Way, string> = { safari: 'Weiter in Safari', share: 'Als Datei teilen', download: 'Kalenderdatei speichern' };
 const HOW: Record<Way, string> = {
@@ -16,13 +16,16 @@ const HOW: Record<Way, string> = {
   download: 'Öffne die Datei danach mit deinem Kalender.',
 };
 
-export function ReminderSheet({ cal, today, minute, onHanded, onClose }: { cal: CalData; today: string; minute: number; onHanded: (items: Item[], all: Item[]) => void; onClose: () => void }) {
+export function ReminderSheet({ cal, due, today, minute, onRemind, onHanded, onClose }: {
+  cal: CalData; /** Aufgaben und Rechnungen, siehe dues(). */ due: CalEvent[]; today: string; minute: number;
+  onRemind: (r: Remind) => void; onHanded: (items: Item[]) => void; onClose: () => void;
+}) {
   const { t, ink, muted, red } = useStyles();
   const [when, setWhen] = useState<When>('abend');
   const [every, setEvery] = useState(false);
   // Der Stand beim Öffnen gilt: Nach der Übergabe soll die Liste nicht leer werden, falls man es noch einmal versucht.
   const [start] = useState(cal);
-  const all = useMemo(() => reminders(start, today, minute, when), [start, today, when]);
+  const all = useMemo(() => reminders(start, today, minute, when, due), [start, today, when, due]);
   const open = useMemo(() => pending(all, start), [all, start]);
   const items = every || !open.length ? all : open;
   const [main, other] = useMemo(ways, []);
@@ -44,14 +47,18 @@ export function ReminderSheet({ cal, today, minute, onHanded, onClose }: { cal: 
     setMsg(null);
     // Ohne Warten aufrufen: Safari erlaubt das Öffnen und Teilen nur direkt beim Tippen.
     handOver(ready, way)
-      .then((ok) => { if (!ok) return; onHanded(items, all); setMsg({ text: 'Übergeben. Hat das Hinzufügen nicht geklappt, tippe einfach noch einmal.' }); })
+      .then((ok) => { if (!ok) return; onHanded(items); setMsg({ text: 'Übergeben. Hat das Hinzufügen nicht geklappt, tippe einfach noch einmal.' }); })
       .catch(() => setMsg({ text: 'Die Übergabe hat nicht geklappt.', bad: true }));
   };
   return (
     <Sheet title="Erinnerungen aufs iPhone" text="Du bekommst zu jedem Termin genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel." onClose={onClose}>
-      {!all.length ? <Text style={[T.body, ink, { marginHorizontal: 4 }]}>Es stehen keine Termine an, an die ich dich erinnern kann.</Text> : (
+      <View>
+        <Switch label="Aufgaben" hint="Zur Uhrzeit, sonst um 9 Uhr am selben Tag" on={cal.remind.tasks} onChange={(tasks) => onRemind({ ...cal.remind, tasks })} />
+        <Switch label="Rechnungen und Raten" hint="Um 9 Uhr, wenn sie fällig sind" on={cal.remind.bills} onChange={(bills) => onRemind({ ...cal.remind, bills })} />
+      </View>
+      {!all.length ? <Text style={[T.body, ink, { marginHorizontal: 4 }]}>Es steht nichts mit einem Tag an, an das ich dich erinnern kann.</Text> : (
         <>
-          <Text style={[muted, { fontSize: 14, fontWeight: '600', marginHorizontal: 4 }]}>Wann erinnern?</Text>
+          <Text style={[muted, { fontSize: 14, fontWeight: '600', marginHorizontal: 4 }]}>Wann an Termine erinnern?</Text>
           <View role="radiogroup" aria-label="Wann erinnern?" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {WHEN.map((w) => <Chip key={w.id} label={w.label} selected={w.id === when} onPress={() => setWhen(w.id)} />)}
           </View>
@@ -66,7 +73,7 @@ export function ReminderSheet({ cal, today, minute, onHanded, onClose }: { cal: 
             ))}
           </ScrollView>
           <PrimaryButton label={LABEL[main]} disabled={!ready} onPress={() => go(main)} />
-          <Text style={[T.small, muted, { marginHorizontal: 4 }]}>{HOW[main]}</Text>
+          <Text style={[T.small, muted, { marginHorizontal: 4 }]}>{HOW[main]}{items.some((i) => i.kind !== 'termin') ? ' Was du hier vorher abhakst, meldet sich dort trotzdem noch.' : ''}</Text>
           {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, msg.bad ? red : ink, { marginHorizontal: 4, fontWeight: '600' }]}>{msg.text}</Text> : null}
           {other ? <GlassButton label={LABEL[other]} small={false} onPress={() => go(other)} /> : null}
           {open.length && open.length < all.length && !every ? <GlassButton label={`Alle ${all.length} noch einmal`} small={false} onPress={() => setEvery(true)} /> : null}
@@ -79,13 +86,13 @@ export function ReminderSheet({ cal, today, minute, onHanded, onClose }: { cal: 
   );
 }
 
-/** Hinweis mit Taste, solange Termine noch keine Erinnerung haben. */
-export function ReminderHint({ count, onPress }: { count: number; onPress: () => void }) {
+/** Hinweis mit Taste, solange etwas noch keine Erinnerung hat. */
+export function ReminderHint({ items, onPress }: { items: Item[]; onPress: () => void }) {
   const { t, ink } = useStyles();
-  if (!count) return null;
+  if (!items.length) return null;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ marginTop: 12, minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, pressed && { opacity: 0.6 }]}>
-      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{count === 1 ? 'Ein Termin hat' : `${count} Termine haben`} noch keine Erinnerung.</Text>
+      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{countText(items)} noch keine Erinnerung.</Text>
       <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>Einrichten</Text>
     </Pressable>
   );

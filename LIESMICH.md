@@ -15,7 +15,7 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
   Gewohnheiten und Ausgaben des Tages.
 - **Ausbildung:** eigener Kalender für Berufsschule, Arbeit, Seminare und Prüfungen. Ein Plan lässt
   sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.
-- **Erinnerungen:** Die App übergibt Termine an den Kalender des iPhones, der sich dann von selbst meldet.
+- **Erinnerungen:** Die App übergibt Termine, Aufgaben und Rechnungen an den Kalender des iPhones, der sich dann von selbst meldet.
   Je Termin gibt es genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel.
   **Urlaub** trägst du über das Plus ein, er ersetzt an diesen Tagen die Arbeit.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
@@ -63,8 +63,10 @@ Datei auswählen. Alles kommt zu deinen vorhandenen Daten dazu, nichts wird dopp
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
 
 **Benachrichtigungen:** Eine App auf dem Home-Bildschirm kann sich ohne eigenen Server nicht selbst
-melden. Deshalb gibt es **Erinnerungen einrichten**: Die Termine gehen über Safari in den
-iPhone-Kalender, der dann erinnert. Danach geänderte oder neue Termine zeigt die App mit einem Hinweis an.
+melden. Deshalb gibt es **Erinnerungen einrichten**: Termine, Aufgaben mit einem Tag,
+Rechnungen und Raten gehen über Safari in den iPhone-Kalender, der dann erinnert. Aufgaben und Rechnungen
+lassen sich dort ausschalten. Was danach neu ist oder sich ändert, zeigt die App mit einem Hinweis an.
+Was in der App abgehakt, bezahlt oder gelöscht wird, bleibt im iPhone-Kalender stehen.
 Die Übergabeseite liegt in `public/kalender/`. Die Termine stehen dabei nur in der Adresse hinter „#“,
 an einen Server gehen sie nicht.
 

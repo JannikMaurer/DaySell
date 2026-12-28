@@ -12,7 +12,7 @@ export const emptyMoney = (): MoneyData => ({ paid: [], debts: [] });
 export const EVERY: { id: number; label: string }[] = [{ id: 1, label: 'Monatlich' }, { id: 3, label: 'Alle 3 Monate' }, { id: 6, label: 'Halbjährlich' }, { id: 12, label: 'Jährlich' }];
 
 const lenOf = (key: string) => new Date(Date.UTC(+key.slice(0, 4), +key.slice(5, 7), 0)).getUTCDate();
-const onDay = (key: string, day: number) => `${key}-${String(Math.min(day, lenOf(key))).padStart(2, '0')}`;
+export const onDay = (key: string, day: number) => `${key}-${String(Math.min(day, lenOf(key))).padStart(2, '0')}`;
 
 /** Ob die Rechnung in dem Monat dran ist. */
 export const isDueIn = (r: Row, key: string) => { const e = r.every ?? 1; return e === 1 || (((+key.slice(5, 7) - (r.month ?? 1)) % e) + e) % e === 0; };

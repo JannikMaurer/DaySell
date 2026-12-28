@@ -48,7 +48,7 @@ export function rrule(r: Rule, start: string, allDay: boolean): string {
 
 const trigger = (before: number) => (before > 0 ? `-PT${before}M` : `PT${-before}M`);
 
-function vevent(ev: CalEvent, alarm: Alarm, now: Date): string[] {
+function vevent({ ev, alarm, base }: Reminder, now: Date): string[] {
   const all = ev.from == null || ev.to == null;
   const from = ev.from ?? 0;
   // Gleicher Anfang und gleiches Ende: Manche iPhones öffnen so eine Datei nicht, deshalb 15 Minuten.
@@ -66,15 +66,16 @@ function vevent(ev: CalEvent, alarm: Alarm, now: Date): string[] {
     ...(ev.place ? [`LOCATION:${escape(ev.place)}`] : []),
     ...(ev.note ? [`DESCRIPTION:${escape(ev.note)}`] : []),
     `CATEGORIES:${escape(labelOf(ev))}`,
-    ...(ev.rule ? [`RRULE:${rrule(ev.rule, ev.start, all)}`, ...ev.skip.map((d) => at('EXDATE', d, from))] : []),
+    ...(ev.rule ? [`RRULE:${rrule(ev.rule, base ?? ev.start, all)}`, ...ev.skip.map((d) => at('EXDATE', d, from))] : []),
     ...(alarm == null ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(ev.title)}`, `TRIGGER:${trigger(alarm)}`, 'END:VALARM']),
     'END:VEVENT',
   ];
 }
-export type Reminder = { ev: CalEvent; alarm: Alarm };
+/** base: der erste Tag der Serie, falls die Datei erst mit einem späteren Vorkommen beginnt. An ihm hängt etwa „am 31.“. */
+export type Reminder = { ev: CalEvent; alarm: Alarm; base?: string };
 /** Eine Datei mit beliebig vielen Terminen. */
 export const toIcsAll = (list: Reminder[], now = new Date()): string =>
-  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ausgaben//Kalender//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...list.flatMap((r) => vevent(r.ev, r.alarm, now)), 'END:VCALENDAR']
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ausgaben//Kalender//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...list.flatMap((r) => vevent(r, now)), 'END:VCALENDAR']
     .map(fold).join('\r\n') + '\r\n';
 export const toIcs = (ev: CalEvent, alarm: Alarm, now = new Date()): string => toIcsAll([{ ev, alarm }], now);
 

@@ -52,14 +52,15 @@ export type Draft = Omit<CalEvent, 'id' | 'skip' | 'kind' | 'tag' | 'first'>;
 /** Was außer den Terminen im Kalender steht. */
 export type Show = { holidays: boolean; habits: boolean; spending: boolean; tasks: boolean; bills: boolean; plans: boolean };
 /** focus: worum es in einem Monat geht („2027-01“). land: Kürzel des Bundeslands für die Feiertage.
- *  handed: Erinnerungen, die schon im Kalender des iPhones stehen, mit ihrem damaligen Stand (siehe reminders.ts). */
-export type CalData = { events: CalEvent[]; show: Show; focus: Record<string, string>; land: string | null; handed: Record<string, string> };
+ *  remind: woran außer den Terminen noch erinnert wird. handed: Erinnerungen, die schon im Kalender des iPhones stehen, mit ihrem damaligen Stand (siehe reminders.ts). */
+export type Remind = { tasks: boolean; bills: boolean };
+export type CalData = { events: CalEvent[]; show: Show; focus: Record<string, string>; land: string | null; remind: Remind; handed: Record<string, string> };
 /** Ein Vorkommen: bei Serien gibt es je Termin viele, sonst genau eins. */
 export type Occ = { ev: CalEvent; start: string; end: string; key: string };
 export type Scope = 'one' | 'following' | 'all';
 
 export const emptyCalendar = (): CalData => ({
-  events: [], show: { holidays: true, habits: true, spending: true, tasks: true, bills: true, plans: true }, focus: {}, land: null, handed: {},
+  events: [], show: { holidays: true, habits: true, spending: true, tasks: true, bills: true, plans: true }, focus: {}, land: null, remind: { tasks: true, bills: true }, handed: {},
 });
 
 /* ---------- Tage ---------- */
@@ -402,6 +403,7 @@ export function cleanCalendar(v: any): CalData {
   const out = emptyCalendar();
   if (!v || typeof v !== 'object') return out;
   for (const k of Object.keys(out.show) as (keyof Show)[]) if (v.show && v.show[k] === false) out.show[k] = false;
+  for (const k of ['tasks', 'bills'] as const) if (v.remind && v.remind[k] === false) out.remind[k] = false;
   if (LANDS.some(([k]) => k === v.land)) out.land = v.land;
   if (v.focus && typeof v.focus === 'object') for (const k of Object.keys(v.focus)) if (/^\d{4}-\d{2}$/.test(k) && text(v.focus[k], 200).trim()) out.focus[k] = text(v.focus[k], 200);
   if (v.handed && typeof v.handed === 'object') for (const k of Object.keys(v.handed)) if (typeof v.handed[k] === 'string') out.handed[k] = text(v.handed[k], 400);
@@ -427,7 +429,7 @@ export function cleanCalendar(v: any): CalData {
 /** Führt zwei Stände zusammen: Gleiche Termine kommen aus der Sicherung, alle anderen bleiben. */
 export function mergeCalendar(current: CalData, incoming: CalData): CalData {
   const ids = new Set(incoming.events.map((e) => e.id));
-  return { show: current.show, land: current.land ?? incoming.land, focus: { ...current.focus, ...incoming.focus }, handed: { ...incoming.handed, ...current.handed }, events: [...current.events.filter((e) => !ids.has(e.id)), ...incoming.events] };
+  return { show: current.show, remind: current.remind, land: current.land ?? incoming.land, focus: { ...current.focus, ...incoming.focus }, handed: { ...incoming.handed, ...current.handed }, events: [...current.events.filter((e) => !ids.has(e.id)), ...incoming.events] };
 }
 
 export const WEEK = ALL_DAYS;

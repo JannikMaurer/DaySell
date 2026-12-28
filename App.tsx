@@ -11,7 +11,7 @@ import {
   type CalData, type Draft, type Occ,
 } from './src/calendar';
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
-import { markHanded, pending, reminders } from './src/reminders';
+import { dues, markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, newTask, openNow, toggleTask, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
 import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
@@ -332,7 +332,10 @@ function Main() {
   const kind = dayKind(calendar, stages, school, today);
   const work = useMemo(() => workDay(calendar, stages, school, today), [calendar, stages, school, today]);
   const change = notices(stages).filter((n) => n.date === today).map((n) => n.title);
-  const unhanded = useMemo(() => { const all = reminders(calendar, today, nowMinute(), 'abend'); return pending(all, calendar).length; }, [calendar, today, Math.floor(minute / 15)]);
+  const due = useMemo(() => (settings ? dues({ tasks, settings, money, remind: calendar.remind, today }) : []), [tasks, settings, money, calendar.remind, today]);
+  const unhanded = useMemo(() => pending(reminders(calendar, today, nowMinute(), 'abend', due), calendar), [calendar, due, today, Math.floor(minute / 15)]);
+  // Auch was gerade ausgeschaltet ist, bleibt als übergeben gemerkt.
+  const handed = (is: (id: string) => boolean) => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend', settings ? dues({ tasks, settings, money, remind: { tasks: true, bills: true }, today }) : []); return markHanded(c, all.filter((i) => is(i.id)), all); });
   const advice = advise(todays, today, minute);
   const openEvent = (o: Occ) => {
     const [from, id] = o.ev.id.split(':');
@@ -367,7 +370,7 @@ function Main() {
   const thisMonth = calc(settings, months[today.slice(0, 7)] ?? [], now.getFullYear(), now.getMonth(), now);
   const bills = billsIn(settings, money, today.slice(0, 7));
   const openBillCount = bills.filter((b) => !b.paid).length;
-  const hint = <ReminderHint count={unhanded} onPress={() => setSheet('remind')} />;
+  const hint = <ReminderHint items={unhanded} onPress={() => setSheet('remind')} />;
 
   /** Kurze Angabe unter den Ordnern. */
   const notes = (): Partial<Record<AreaId, string>> => {
@@ -525,7 +528,7 @@ function Main() {
           <TasksScreen
             tasks={tasks}
             today={today}
-            notice={noticeEl}
+            notice={<>{noticeEl}{hint}</>}
             onToggle={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpen={(id) => push({ n: 'task', id })}
             onQuick={(title, group) => writeTasks((l) => [...l, newTask({ title, date: today, ...(group ? { group } : {}) })])}
@@ -764,7 +767,7 @@ function Main() {
             entry={entries.find((e) => e.ev === o.key)}
             notice={noticeEl}
             onBack={() => pop()}
-            onHanded={() => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend'); return markHanded(c, all.filter((i) => i.id === ev.id), all); })}
+            onHanded={() => handed((id) => id === ev.id)}
             onEdit={() => push({ n: 'eventEdit', id: ev.id, at: o.start })}
             onCopy={() => replace({ n: 'eventEdit', id: ev.id, at: o.start, copy: true })}
             onDelete={(scope) => { pop(); writeCalendar((c) => ({ ...c, events: removeEvent(c.events, ev.id, o.start, scope) })); }}
@@ -975,7 +978,7 @@ function Main() {
         </Sheet>
       ) : null}
       {sheet === 'remind' ? (
-        <ReminderSheet cal={calendar} today={today} minute={minute} onHanded={(items, all) => writeCalendar((c) => markHanded(c, items, all))} onClose={() => setSheet(null)} />
+        <ReminderSheet cal={calendar} due={due} today={today} minute={minute} onRemind={(remind) => writeCalendar((c) => ({ ...c, remind }))} onHanded={(items) => { const ids = new Set(items.map((i) => i.id)); handed((id) => ids.has(id)); }} onClose={() => setSheet(null)} />
       ) : null}
       {sheet === 'vacation' ? (
         <VacationSheet
@@ -990,7 +993,7 @@ function Main() {
           cal={calendar}
           onSave={() => savePlan(plan)}
           onCalendar={() => { setPlan(null); setPos({ view: 'month', date: today, cal: 'all' }); openTab('calendar'); }}
-          onRemind={unhanded ? () => { setPlan(null); setSheet('remind'); } : null}
+          onRemind={unhanded.length ? () => { setPlan(null); setSheet('remind'); } : null}
           onClose={() => setPlan(null)}
         />
       ) : null}
