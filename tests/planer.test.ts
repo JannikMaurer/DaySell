@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptySettings, greeting, listing, minutes, perMonth, totals, type Settings } from '../src/logic';
-import { cleanCalendar, daysOf, emptyCalendar, holiday, mergeCalendar, newEvent, occurrences, type Rule } from '../src/calendar';
+import { NATIONWIDE, cleanCalendar, daysOf, emptyCalendar, holiday, mergeCalendar, newEvent, occurrences, type Rule } from '../src/calendar';
 import { board, catchUp, cleanTasks, clearDone, newTask, openNow, tasksOn, toggleTask, type Task } from '../src/tasks';
 import { cleanPlans, cleanVision, countdown, isPhoto, isReached, newPlan, progress, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type PlanDraft } from '../src/plans';
 import { billsIn, cleanMoney, dueSoon, emptyMoney, isDueIn, leftOn, ratesPerMonth, schedule, togglePaid, type Debt } from '../src/money';
@@ -125,7 +125,7 @@ test('Im Kalender stehen auch Aufgaben, Rechnungen, Raten, Reisen und Fristen', 
 
 test('Feiertage 2027 je Bundesland', () => {
   const of = (land: string | null) => daysOf({ start: '2027-01-01', rule: daily, skip: [] }, '2027-01-01', '2027-12-31').filter((d) => holiday(d, land));
-  assert.deepEqual(of(null), ['2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-10-03', '2027-12-25', '2027-12-26']);
+  assert.deepEqual(of(NATIONWIDE), ['2027-01-01', '2027-03-26', '2027-03-29', '2027-05-01', '2027-05-06', '2027-05-17', '2027-10-03', '2027-12-25', '2027-12-26']);
   assert.equal(holiday('2027-11-17', 'SN'), 'Buß- und Bettag');
   assert.equal(holiday('2027-05-27', 'NW'), 'Fronleichnam');
   assert.equal(holiday('2027-05-27', 'BE'), undefined);

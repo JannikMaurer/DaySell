@@ -3,7 +3,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { clock, labelOf, relDay, ruleText, type CalEvent } from './calendar';
 import { toDraft, toTask, understand, type Said, type What } from './assistant';
-import { type as T } from './theme';
+import { colorOf, type as T } from './theme';
 import { Glass, GlassButton, Icon, PrimaryButton, Segments, TintButton, useStyles } from './ui';
 import { DateField, dayText } from './when';
 
@@ -80,7 +80,7 @@ export function AssistantCard(p: {
           {items.map((r, i) => (
             <View key={i} style={i ? [s.next, { borderTopColor: t.track }] : null}>
               <View accessible accessibilityLabel={`Verstanden: ${r.said.title || 'noch kein Name'}, ${detail(r, p.today)}`} style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ width: 5, borderRadius: 3, backgroundColor: r.said.what === 'aufgabe' ? t.accent : r.said.what === 'ausbildung' ? (r.said.art === 'urlaub' ? t.cat.freizeit : t.cat.arbeit) : t.cat[r.said.cat] }} />
+                <View style={{ width: 5, borderRadius: 3, backgroundColor: r.said.what === 'aufgabe' ? t.accent : colorOf(t, r.said.what === 'ausbildung' ? { cat: 'arbeit', art: r.said.art } : { cat: r.said.cat }) }} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[T.h2, ink]}>{r.said.title || 'Was steht an?'}</Text>
                   <Text style={[T.body, muted, T.num]}>{detail(r, p.today)}</Text>

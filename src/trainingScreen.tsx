@@ -80,7 +80,7 @@ export function TrainingScreen(p: {
               const on = x === cur;
               return (
                 <View key={x.from} aria-current={on || undefined} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 7 }, i > 0 && { borderTopWidth: 1, borderTopColor: t.track }]}>
-                  <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: x.kind === 'schule' ? t.cat.arbeit : x.kind === 'urlaub' ? t.cat.freizeit : t.extra, opacity: x.kind === 'arbeit' ? 0.5 : 1 }} />
+                  <View style={{ width: 5, alignSelf: 'stretch', borderRadius: 3, backgroundColor: t.phase[x.kind] }} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={[T.body, ink, { fontWeight: on ? '800' : '600' }]}>{NAME[x.kind]}{on ? ', jetzt' : ''}</Text>
                     <Text style={[T.small, muted, T.num, { fontSize: 14 }]}>{x.to ? `${dayText(x.from, today)} bis ${dayText(x.to, today)}` : `ab ${dayText(x.from, today)}`}</Text>

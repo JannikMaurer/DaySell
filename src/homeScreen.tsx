@@ -97,7 +97,7 @@ export function HomeScreen(p: {
 
       {hasJob ? (
         <Card>
-          {head(p.work?.title ?? 'Arbeit', p.work?.place || p.work?.sub || '', p.work?.kind === 'urlaub' ? t.cat.freizeit : t.cat.arbeit, p.work?.kind === 'urlaub' ? <TintButton label="Ändern" onPress={p.onVacation} /> : plus('Neue Aufgabe für die Arbeit', p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit'))}
+          {head(p.work?.title ?? 'Arbeit', p.work?.place || p.work?.sub || '', p.work?.title === 'Prüfung' ? t.phase.pruefung : p.work?.kind === 'termin' ? t.phase.seminar : p.work?.kind === 'schule' || p.work?.kind === 'urlaub' ? t.phase[p.work.kind] : t.phase.arbeit, p.work?.kind === 'urlaub' ? <TintButton label="Ändern" onPress={p.onVacation} /> : plus('Neue Aufgabe für die Arbeit', p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit'))}
           {away ? null : p.change.map((c) => <Text key={c} style={[T.body, { color: t.accent, fontWeight: '700', marginTop: 4 }]}>{c}.</Text>)}
           {rows(jobEvents, jobs)}
           {!away && !jobEvents.length && !jobs.length ? none : null}

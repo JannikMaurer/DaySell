@@ -205,6 +205,15 @@ export function lanes(occs: Occ[], week: string[]): { o: Occ; lane: number; a: n
     });
 }
 
+/** Tägliches stünde auf jedem Feld und verdeckte alles andere. Es steht nur unten beim Tag. */
+const isDaily = (e: CalEvent) => e.kind === 'task' && !!e.rule && e.rule.every === 1 && (e.rule.freq === 'day' || e.rule.days.length > 4);
+export const isLong = (o: Occ) => lastDay(o) > o.start;
+/** Was im Monat auf dem Feld eines Tages steht: erst die Termine nach Uhrzeit, dann Reisen, zuletzt Aufgaben und Rechnungen. Mehrtägiges ist ein Balken und fehlt hier. */
+export function dayNotes(list: Occ[]): Occ[] {
+  const rank = (o: Occ) => (!o.ev.kind ? 0 : o.ev.kind === 'plan' ? 1 : 2);
+  return list.filter((o) => !isLong(o) && !isDaily(o.ev)).sort((a, b) => rank(a) - rank(b) || order(a, b));
+}
+
 /* ---------- Ändern ---------- */
 /** Bringt Anfang und Regel in Einklang: Eine Serie beginnt an ihrem ersten echten Termin. */
 function tidy(ev: CalEvent): CalEvent {
@@ -344,23 +353,28 @@ export const LANDS: [string, string][] = [
   ['NI', 'Niedersachsen'], ['NW', 'Nordrhein-Westfalen'], ['RP', 'Rheinland-Pfalz'], ['SL', 'Saarland'], ['SN', 'Sachsen'], ['ST', 'Sachsen-Anhalt'], ['SH', 'Schleswig-Holstein'], ['TH', 'Thüringen'],
 ];
 const holidayYears = new Map<string, Record<string, string>>();
-/** Feiertage, die in ganz Deutschland gelten, und mit Bundesland auch die, die im ganzen Land gelten. */
-export function holiday(day: string, land: string | null = null): string | undefined {
-  const y = +day.slice(0, 4), key = `${y}${land ?? ''}`;
+/** Nur die Feiertage, die in ganz Deutschland gelten. */
+export const NATIONWIDE = '-';
+/** Bundesland, solange keins gewählt ist. */
+export const HOME_LAND = 'HE';
+/** Feiertage eines Bundeslands. null: keins gewählt, dann gilt HOME_LAND. */
+export function holiday(day: string, chosen: string | null = null): string | undefined {
+  const land = chosen ?? HOME_LAND, y = +day.slice(0, 4), key = y + land;
   let list = holidayYears.get(key);
   if (!list) {
     const o = easter(y), out: Record<string, string> = {};
     // 2008 fielen Himmelfahrt und der 1. Mai zusammen: Dann stehen beide da.
-    const add = (d: string, name: string, lands?: string) => { if (!lands || (land && lands.split(' ').includes(land))) out[d] = out[d] ? `${out[d]}, ${name}` : name; };
+    const add = (d: string, name: string, lands?: string) => { if (!lands || lands.split(' ').includes(land)) out[d] = out[d] ? `${out[d]}, ${name}` : name; };
     add(`${y}-01-01`, 'Neujahr');
     add(`${y}-01-06`, 'Heilige Drei Könige', 'BW BY ST');
     add(`${y}-03-08`, 'Internationaler Frauentag', y >= 2023 ? 'BE MV' : y >= 2019 ? 'BE' : '-');
     add(numDay(o - 2), 'Karfreitag');
-    add(numDay(o), 'Ostersonntag', 'BB');
+    // In Hessen sind alle Sonntage gesetzliche Feiertage, diese beiden haben einen Namen.
+    add(numDay(o), 'Ostersonntag', 'BB HE');
     add(numDay(o + 1), 'Ostermontag');
     add(`${y}-05-01`, 'Tag der Arbeit');
     add(numDay(o + 39), 'Christi Himmelfahrt');
-    add(numDay(o + 49), 'Pfingstsonntag', 'BB');
+    add(numDay(o + 49), 'Pfingstsonntag', 'BB HE');
     add(numDay(o + 50), 'Pfingstmontag');
     add(numDay(o + 60), 'Fronleichnam', 'BW BY HE NW RP SL');
     add(`${y}-08-15`, 'Mariä Himmelfahrt', 'SL');
@@ -404,7 +418,7 @@ export function cleanCalendar(v: any): CalData {
   if (!v || typeof v !== 'object') return out;
   for (const k of Object.keys(out.show) as (keyof Show)[]) if (v.show && v.show[k] === false) out.show[k] = false;
   for (const k of ['tasks', 'bills'] as const) if (v.remind && v.remind[k] === false) out.remind[k] = false;
-  if (LANDS.some(([k]) => k === v.land)) out.land = v.land;
+  if (v.land === NATIONWIDE || LANDS.some(([k]) => k === v.land)) out.land = v.land;
   if (v.focus && typeof v.focus === 'object') for (const k of Object.keys(v.focus)) if (/^\d{4}-\d{2}$/.test(k) && text(v.focus[k], 200).trim()) out.focus[k] = text(v.focus[k], 200);
   if (v.handed && typeof v.handed === 'object') for (const k of Object.keys(v.handed)) if (typeof v.handed[k] === 'string') out.handed[k] = text(v.handed[k], 400);
   const seen = new Set<string>();

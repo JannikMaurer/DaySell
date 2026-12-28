@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   byDay, cleanCalendar, columns, dayNum, editEvent, emptyCalendar, holiday, isBanner, isoWeek, lanes, lastDay, mergeCalendar, monday, monthWeeks,
   nearest, newEvent, numDay, occAt, occurrences, paidKeys, plannedCost, plusDays, plusMonths, removeEvent, ruleText, searchEvents, timeOn, weekday, whenText,
-  type CalEvent, type Draft, type Rule,
+  dayNotes, NATIONWIDE, type CalEvent, type Draft, type Rule,
 } from '../src/calendar';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { REST } from './rest';
@@ -203,10 +203,10 @@ test('Suche findet Titel, Ort, Notiz und Kategorie; Serien einmal mit dem nächs
 });
 
 test('Feiertage', () => {
-  const y = (n: number) => { const out: string[] = []; for (let d = `${n}-01-01`; d.startsWith(String(n)); d = plusDays(d, 1)) if (holiday(d)) out.push(d.slice(5)); return out; };
+  const y = (n: number) => { const out: string[] = []; for (let d = `${n}-01-01`; d.startsWith(String(n)); d = plusDays(d, 1)) if (holiday(d, NATIONWIDE)) out.push(d.slice(5)); return out; };
   assert.deepEqual(y(2027), ['01-01', '03-26', '03-29', '05-01', '05-06', '05-17', '10-03', '12-25', '12-26']);
   assert.deepEqual(y(2026), ['01-01', '04-03', '04-06', '05-01', '05-14', '05-25', '10-03', '12-25', '12-26']);
-  assert.equal(holiday('2008-05-01'), 'Tag der Arbeit, Christi Himmelfahrt');
+  assert.equal(holiday('2008-05-01', NATIONWIDE), 'Tag der Arbeit, Christi Himmelfahrt');
 });
 
 test('Geplante Kosten zählen nur, solange keine Ausgabe dazu erfasst ist', () => {
@@ -253,4 +253,26 @@ test('Schnell genug: 1.000 Termine und 200 lange Serien in einem Monat', () => {
   const t = performance.now();
   for (let i = 0; i < 10; i++) byDay(occurrences(list, '2026-11-30', '2027-01-03'), '2026-11-30', '2027-01-03');
   assert.ok((performance.now() - t) / 10 < 50, `${(performance.now() - t) / 10} ms`);
+});
+
+test('Feiertage in Hessen gelten, solange kein Bundesland gewählt ist', () => {
+  const y = (land: string | null) => { const out: string[] = []; for (let d = '2027-01-01'; d <= '2027-12-31'; d = plusDays(d, 1)) { const n = holiday(d, land); if (n) out.push(`${d.slice(5)} ${n}`); } return out; };
+  assert.deepEqual(y(null), ['01-01 Neujahr', '03-26 Karfreitag', '03-28 Ostersonntag', '03-29 Ostermontag', '05-01 Tag der Arbeit', '05-06 Christi Himmelfahrt', '05-16 Pfingstsonntag', '05-17 Pfingstmontag', '05-27 Fronleichnam', '10-03 Tag der Deutschen Einheit', '12-25 1. Weihnachtstag', '12-26 2. Weihnachtstag']);
+  assert.deepEqual(y('HE'), y(null));
+  assert.equal(y(NATIONWIDE).length, 9);
+  assert.equal(cleanCalendar({ land: NATIONWIDE }).land, NATIONWIDE, 'die Wahl „nur bundesweite“ bleibt');
+  assert.equal(cleanCalendar({ land: null }).land, null);
+});
+
+test('Zettel im Monat: Termine nach Uhrzeit, dann Reisen, zuletzt Aufgaben und Rechnungen', () => {
+  const D = '2027-01-01';
+  const ev = (id: string, o: Partial<Draft>, x: Partial<CalEvent> = {}): CalEvent => ({ ...newEvent(draft({ title: id, start: D, end: D, ...o })), id, ...x });
+  const all = { from: null, to: null };
+  const list = [
+    ev('Miete', all, { kind: 'bill' }), ev('spät', { from: 1000, to: 1060 }), ev('Ausflug', all, { kind: 'plan' }), ev('früh', { from: 500, to: 560 }),
+    ev('Ferien', { ...all, start: '2026-12-30', end: '2027-01-03' }), ev('Lesen', { ...all, start: '2026-12-01', end: '2026-12-01', rule: rule({ freq: 'day' }) }, { kind: 'task' }),
+    ev('Putzen', { ...all, start: '2026-12-25', end: '2026-12-25', rule: rule({ freq: 'week', days: [5] }) }, { kind: 'task' }),
+  ];
+  assert.deepEqual(dayNotes(byDay(occurrences(list, D, D), D, D)[D]).map((o) => o.ev.title).slice(0, 3), ['früh', 'spät', 'Ausflug']);
+  assert.deepEqual(dayNotes(byDay(occurrences(list, D, D), D, D)[D]).map((o) => o.ev.title).slice(3).sort(), ['Miete', 'Putzen'], 'Mehrtägiges und Tägliches fehlen');
 });

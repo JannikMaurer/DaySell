@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cleanCalendar, emptyCalendar, newEvent, plusDays, weekday, type Art, type CalData, type CalEvent, type Draft } from '../src/calendar';
-import { applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays, vacations, workDay } from '../src/training';
+import { dayLooks, applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays, vacations, workDay } from '../src/training';
 import { markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
 import { scriptSize, scriptWidth } from '../src/script';
@@ -181,4 +181,22 @@ test('Ein ganzes Ausbildungsjahr bleibt schnell', () => {
   const l = phases(c); schoolDays(c); reminders(c, '2026-08-01', NOON, 'abend');
   assert.equal(l.filter((p) => p.kind === 'schule').length, 60);
   assert.ok(performance.now() - t0 < 400, `${performance.now() - t0} ms`);
+});
+
+test('Farben der Tage: Schule, Arbeit, Seminar, Prüfung, Urlaub', () => {
+  const c = cal([
+    ev('e', 'einsatz', '2027-05-03', '2027-05-28'), ev('s', 'schule', '2027-05-10', '2027-05-21'), ev('sem', 'seminar', '2027-05-05', '2027-05-05', { from: 540, to: 750 }),
+    ev('p', 'pruefung', '2027-05-12', '2027-05-12', { from: 540, to: 660 }), ev('u', 'urlaub', '2027-05-24', '2027-05-25'),
+  ]);
+  const days = Array.from({ length: 28 }, (_, i) => `2027-05-${String(i + 1).padStart(2, '0')}`), looks = dayLooks(c, days);
+  const of = (id: string) => days.filter((d) => looks[d] === id).map((d) => +d.slice(8));
+  // Christi Himmelfahrt (6.), Pfingstmontag (17.) und Fronleichnam (27.) sind in Hessen frei.
+  assert.deepEqual(of('arbeit'), [3, 4, 7, 26, 28]);
+  assert.deepEqual(of('seminar'), [5], 'auch ein halber Tag');
+  assert.deepEqual(of('pruefung'), [12]);
+  assert.deepEqual(of('urlaub'), [24, 25]);
+  assert.deepEqual(of('schule'), [10, 11, 13, 14, 18, 19, 20, 21]);
+  assert.deepEqual([looks['2027-05-08'], looks['2027-05-16'], looks['2027-05-27']], [undefined, undefined, undefined]);
+  assert.deepEqual(dayLooks(emptyCalendar(), days), {});
+  assert.deepEqual(dayLooks(c, []), {});
 });

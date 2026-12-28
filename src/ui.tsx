@@ -230,12 +230,12 @@ export const useStyles = () => {
 /** Höhe der Leiste unten samt Abstand. Bildschirme mit Leiste lassen so viel Platz frei. */
 export const TAB_SPACE = 100;
 
-export function Screen({ children, bottomSpace = 24 }: { children: React.ReactNode; bottomSpace?: number }) {
+export function Screen({ children, bottomSpace = 24, maxWidth = 560 }: { children: React.ReactNode; bottomSpace?: number; maxWidth?: number }) {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + bottomSpace, paddingHorizontal: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}
+      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + bottomSpace, paddingHorizontal: 14, maxWidth, width: '100%', alignSelf: 'center' }}
     >
       {children}
     </ScrollView>

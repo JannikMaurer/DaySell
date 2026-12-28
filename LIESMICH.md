@@ -8,10 +8,11 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 - **Assistent:** Auf Start einen Satz ansagen (Mikrofon der Tastatur) oder tippen, etwa „Klausur Mathe am
   3. Februar um 9 Uhr“. Die App erkennt Art, Tag, Uhrzeit, Ort und Wiederholung, auch mehrere Termine auf
   einmal, und zeigt alles vor dem Eintragen. Das läuft auf dem Gerät, ohne Internet.
-- **Kalender:** Jahr, Monat, Woche, Tag und Liste. Termine mit Uhrzeit, ganztägig oder über mehrere
+- **Kalender:** Jahr, Monat, Woche, Tag und Liste. Im Monat steht auf jedem Feld, was ansteht. Die Tage sind
+  getönt: Berufsschule rosa, Arbeit blau, Seminar gelb, Urlaub grün. Termine mit Uhrzeit, ganztägig oder über mehrere
   Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
   Donnerstag“). Bei Serien lässt sich ein einzelner Termin, alle ab einem Tag oder die ganze
-  Serie ändern. Der Kalender zeigt auch Feiertage (mit Bundesland), Aufgaben, Rechnungen, Reisen,
+  Serie ändern. Der Kalender zeigt auch Feiertage (Hessen, in den Einstellungen änderbar), Aufgaben, Rechnungen, Reisen,
   Gewohnheiten und Ausgaben des Tages.
 - **Ausbildung:** eigener Kalender für Berufsschule, Arbeit, Seminare und Prüfungen. Ein Plan lässt
   sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.

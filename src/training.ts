@@ -98,6 +98,21 @@ export function dayKind(cal: CalData, list: Phase[], school: Set<string>, day: s
   return of('arbeit', placeOf(cal, 'einsatz', day));
 }
 
+export type Look = 'schule' | 'arbeit' | 'seminar' | 'pruefung' | 'urlaub';
+export const LOOKS: { id: Look; name: string }[] = [{ id: 'schule', name: 'Berufsschule' }, { id: 'arbeit', name: 'Arbeit' }, { id: 'seminar', name: 'Seminar' }, { id: 'pruefung', name: 'Prüfung' }, { id: 'urlaub', name: 'Urlaub' }];
+/** Womit ein Tag im Kalender getönt ist. Prüfung und Seminar gehen vor, auch wenn sie nur ein paar Stunden dauern. */
+export function dayLooks(cal: CalData, days: string[]): Record<string, Look> {
+  const out: Record<string, Look> = {}, list = phases(cal), school = new Set(schoolDays(cal));
+  if (!days.length) return out;
+  const special = occurrences(cal.events.filter((e) => e.art === 'seminar' || e.art === 'pruefung'), days[0], days[days.length - 1]);
+  for (const d of days) {
+    const on = special.filter((o) => o.start <= d && d <= o.end), look = on.some((o) => o.ev.art === 'pruefung') ? 'pruefung' : on.length ? 'seminar' : dayKind(cal, list, school, d)?.kind;
+    // Ein Feiertag mitten im Schulblock ist frei.
+    if (look && !(look === 'schule' && holiday(d, cal.land))) out[d] = look;
+  }
+  return out;
+}
+
 /** Kopf der Karte „Arbeit“ auf Start. */
 export type WorkDay = { kind: DayKind['kind'] | 'termin' | 'frei'; title: string; place: string; sub: string };
 export function workDay(cal: CalData, list: Phase[], school: Set<string>, day: string): WorkDay | null {

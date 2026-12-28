@@ -35,6 +35,9 @@ const light = {
   extra: '#8A6B7A',
   // Farben der Termine. Alle Paare sind auch bei Farbfehlsichtigkeit unterscheidbar.
   cat: { privat: '#C8186C', arbeit: '#2046B4', gesund: '#316026', familie: '#9657E8', freizeit: '#B16F23', geburtstag: '#278CAE' },
+  // Ausbildung: tönt im Kalender die ganzen Tage.
+  phase: { schule: '#D43C9C', arbeit: '#2F6BE0', seminar: '#E3AE00', urlaub: '#3FA66B', pruefung: '#6D1138' },
+  wash: { schule: '#D43C9C47', arbeit: '#2F6BE033', seminar: '#F5C80080', urlaub: '#3FA66B47', pruefung: '#6D113847' },
 };
 
 const dark: typeof light = {
@@ -67,6 +70,8 @@ const dark: typeof light = {
   tab: 'rgba(138,74,120,0.5)',
   extra: '#B093A2',
   cat: { privat: '#E8478F', arbeit: '#096ACB', gesund: '#477B3B', familie: '#9172FE', freizeit: '#D2865B', geburtstag: '#30ACC6' },
+  phase: { schule: '#E66AB6', arbeit: '#3B7DF0', seminar: '#BE9012', urlaub: '#1F8560', pruefung: '#C98BA8' },
+  wash: { schule: '#E66AB673', arbeit: '#3B7DF066', seminar: '#D9A81A80', urlaub: '#1F8560A6', pruefung: '#C98BA873' },
 };
 
 export type Theme = typeof light;
@@ -89,4 +94,4 @@ export const type = {
 };
 
 /** Farbe eines Eintrags im Kalender. Was aus anderen Bereichen stammt, ist neutral. */
-export const colorOf = (t: Theme, ev: { kind?: string; art?: string; cat: keyof Theme['cat'] }) => (ev.kind ? t.extra : ev.art === 'urlaub' ? t.cat.freizeit : t.cat[ev.cat]);
+export const colorOf = (t: Theme, ev: { kind?: string; art?: string; cat: keyof Theme['cat'] }) => (ev.kind ? t.extra : ev.art && ev.art in t.phase ? t.phase[ev.art as keyof Theme['phase']] : t.cat[ev.cat]);

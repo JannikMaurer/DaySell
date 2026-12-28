@@ -6,14 +6,14 @@ import { MONTHS, envName, euro, longDay, plural, type Entry, type Settings } fro
 import { DAY_SHORT, isDue, type HabitData } from './habits';
 import type { Months } from './stats';
 import {
-  WEEK, byDay, clock, holiday, isOver, isoWeek, labelOf, lanes, lastDay, monday, monthWeeks, occurrences, plusDays, plusMonths, relDay, searchEvents, shortDay,
+  WEEK, byDay, clock, dayNotes, holiday, isLong, isOver, isoWeek, labelOf, lanes, lastDay, monday, monthWeeks, occurrences, plusDays, plusMonths, relDay, searchEvents, shortDay,
   shortMonth, timeOn, type CalData, type CalEvent, type Occ, type Show,
 } from './calendar';
-import { dayKind, phases, schoolDays } from './training';
+import { LOOKS, dayKind, dayLooks, phases, schoolDays, type Look } from './training';
 import { tasksOn, type Task } from './tasks';
 import { billsIn, type Bill, type MoneyData } from './money';
 import { Timeline, nowMinute } from './timeline';
-import { SCRIPT, colorOf, type as T } from './theme';
+import { SCRIPT, colorOf, type as T, type Theme } from './theme';
 import { CheckRow, Chip, Glass, GlassButton, Icon, IconButton, MonthNav, Screen, Segments, Sheet, Switch, TAB_SPACE, TintButton, useStyles, useSwipe } from './ui';
 
 export type CalView = 'year' | 'month' | 'week' | 'day' | 'list';
@@ -76,13 +76,12 @@ export function CalendarScreen(p: DayActions & {
   const { t } = useStyles();
   const { view, date, cal } = p.pos;
   const insets = useSafeAreaInsets();
-  const narrow = useWindowDimensions().width < 360;
+  const width = useWindowDimensions().width, narrow = width < 360;
   const [sheet, setSheet] = useState<'jump' | 'show' | null>(null);
   const y = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
   const go = (d: string) => p.onPos({ view, date: d, cal });
   // Der Praxiseinsatz geht über Monate. Er steht bei der Ausbildung und als Zeile am Tag, nicht als Balken.
   const events = useMemo(() => [...data.events.filter((e) => e.art !== 'einsatz' && (cal === 'all' || !!e.art === (cal === 'ausbildung'))), ...(cal === 'ausbildung' ? [] : p.derived)], [data.events, p.derived, cal]);
-  const school = useMemo(() => new Set(cal === 'privat' ? [] : schoolDays(data)), [data, cal]);
   const land = data.land;
 
   // Nur berechnen, was gerade zu sehen ist.
@@ -91,6 +90,14 @@ export function CalendarScreen(p: DayActions & {
   const days = useMemo(() => (view === 'year' ? [`${y}-01-01`, `${y}-12-31`] : view === 'month' ? weeks.flat() : view === 'week' ? Array.from({ length: 7 }, (_, i) => plusDays(weekStart, i)) : [date]), [view, weeks, view === 'week' ? weekStart : view === 'year' ? y : date]);
   const occs = useMemo(() => (view === 'list' ? [] : occurrences(events, days[0], days[days.length - 1])), [events, days, view]);
   const map = useMemo(() => byDay(occs, days[0], days[days.length - 1]), [occs, days]);
+
+  // Getönte Tage: Berufsschule, Arbeit, Seminar und Urlaub. Im privaten Kalender nicht.
+  const looks = useMemo<Record<string, Look>>(() => {
+    if (cal === 'privat' || view === 'list') return {};
+    const all: string[] = [];
+    for (let d = days[0]; d <= days[days.length - 1]; d = plusDays(d, 1)) all.push(d);
+    return dayLooks(data, all);
+  }, [data, cal, view, days]);
 
   const step = (by: number) => {
     if (view === 'week') return go(plusDays(date, 7 * by));
@@ -156,6 +163,7 @@ export function CalendarScreen(p: DayActions & {
             occs={occs}
             map={map}
             today={today}
+            looks={looks}
             holidays={data.show.holidays}
             land={land}
             scroll={p.scroll}
@@ -170,18 +178,18 @@ export function CalendarScreen(p: DayActions & {
   }
 
   return (
-    <Screen bottomSpace={TAB_SPACE}>
+    <Screen bottomSpace={TAB_SPACE} maxWidth={view === 'month' ? MONTH_WIDTH : undefined}>
       {head}
       {p.hint}
       {view === 'year' ? (
-        <YearGrid year={y} today={today} map={map} school={school} holidays={data.show.holidays} land={land} focus={data.focus} onPick={(first) => p.onPos({ view: 'month', date: first.slice(0, 7) === today.slice(0, 7) ? today : first, cal })} />
+        <YearGrid year={y} today={today} map={map} looks={looks} holidays={data.show.holidays} land={land} focus={data.focus} onPick={(first) => p.onPos({ view: 'month', date: first.slice(0, 7) === today.slice(0, 7) ? today : first, cal })} />
       ) : view === 'month' ? (
         <>
           <MonthTabs year={y} month={m} onPick={(i) => { const first = `${y}-${String(i + 1).padStart(2, '0')}-01`; go(first.slice(0, 7) === today.slice(0, 7) ? today : first); }} />
-          <View style={{ borderRadius: 28, borderWidth: 6, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, paddingHorizontal: 5, paddingTop: 6, paddingBottom: 8 }}>
+          <View style={{ borderRadius: 28, borderWidth: 6, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, paddingHorizontal: 3, paddingTop: 6, paddingBottom: 8 }}>
             <View {...swipe}>
               <Text accessibilityRole="header" style={{ fontFamily: SCRIPT, fontSize: 38, lineHeight: 54, color: t.ink, paddingHorizontal: 12 }}>{MONTHS[m]}</Text>
-              <MonthGrid weeks={weeks} month={date.slice(0, 7)} date={date} today={today} occs={occs} map={map} school={school} holidays={data.show.holidays} land={land} onPick={go} />
+              <MonthGrid weeks={weeks} month={date.slice(0, 7)} date={date} today={today} occs={occs} map={map} looks={looks} cell={(Math.min(width, MONTH_WIDTH) - 46) / 7} holidays={data.show.holidays} land={land} onPick={go} />
             </View>
             <Focus key={date.slice(0, 7)} month={date.slice(0, 7)} value={data.focus[date.slice(0, 7)] ?? ''} onSave={p.onFocus} />
           </View>
@@ -239,76 +247,119 @@ function Focus({ month, value, onSave }: { month: string; value: string; onSave:
   );
 }
 
-const MARKS = 3;
-/** Getönte Tage: Berufsschule. */
-const schoolTint = (t: ReturnType<typeof useStyles>['t']) => t.cat.arbeit + (t.dark ? '66' : '2E');
+/** So viele Einträge stehen höchstens auf einem Feld, weitere als „+2“. */
+const MARKS = 3, MONTH_WIDTH = 760;
+/** Breite eines Textes, grob geschätzt: Passt er in eine Zeile? */
+const textWidth = (text: string, size: number) => [...text].reduce((n, c) => n + (/[iljtfrI.,:;'!| ()-]/.test(c) ? 0.34 : /[mwMWGOQ]/.test(c) ? 0.88 : /[A-ZÄÖÜ]/.test(c) ? 0.7 : 0.6), 0) * size;
+/** Bricht lange Wörter zur Not mitten im Wort um, mit Trennstrich, wo der Browser das kann. */
+const BREAK = { hyphens: 'auto', overflowWrap: 'anywhere' } as object;
+
+/** Was die Farben der Tage bedeuten. */
+function Legend({ looks, days }: { looks: Record<string, Look>; days?: string[] }) {
+  const { t, muted } = useStyles();
+  const seen = new Set(days ? days.map((d) => looks[d]) : Object.values(looks));
+  const shown = LOOKS.filter((l) => seen.has(l.id));
+  if (!shown.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 4, marginTop: 8, marginHorizontal: 8 }}>
+      {shown.map((l) => (
+        <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1.5, borderColor: t.phase[l.id], backgroundColor: t.wash[l.id] }} />
+          <Text style={[T.small, muted, { fontWeight: '600' }]}>{l.name}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Kleiner Zettel mit farbigem Rand. Der Untergrund ist deckend, damit er sich auch auf getönten Tagen abhebt. */
+function Slip({ text, color, size: normal, width, lines, begins = true, ends = true }: { text: string; color: string; size: number; /** Platz für den Text. */ width: number; lines: number; begins?: boolean; ends?: boolean }) {
+  const { t } = useStyles();
+  // Lieber einen Hauch kleiner als mitten im Wort getrennt.
+  const word = text.split(/[ -]/).reduce((a, b) => (textWidth(b, 1) > textWidth(a, 1) ? b : a)), size = [normal, normal - 0.5, normal - 1].find((n) => textWidth(word, n) - 0.2 * word.length <= width) ?? normal;
+  return (
+    <View style={[{ borderWidth: 1, borderColor: color, backgroundColor: t.dark ? '#2A0C20' : '#FFFFFF', overflow: 'hidden' }, begins ? { borderTopLeftRadius: 5, borderBottomLeftRadius: 5 } : { borderLeftWidth: 0 }, ends ? { borderTopRightRadius: 5, borderBottomRightRadius: 5 } : { borderRightWidth: 0 }]}>
+      <View style={{ backgroundColor: color + (t.dark ? '59' : '24'), paddingVertical: 0.5 }}>
+        <Text numberOfLines={lines} style={[{ fontSize: size, lineHeight: normal + 2, letterSpacing: -0.2, fontWeight: '600', textAlign: 'center', color: t.ink }, lines > 1 && BREAK]}>{text}</Text>
+      </View>
+    </View>
+  );
+}
+
 const MonthGrid = React.memo(function MonthGrid(p: {
-  weeks: string[][]; month: string; date: string; today: string; occs: Occ[]; map: Record<string, Occ[]>; school: Set<string>; holidays: boolean; land: string | null; onPick: (d: string) => void;
+  weeks: string[][]; month: string; date: string; today: string; occs: Occ[]; map: Record<string, Occ[]>; looks: Record<string, Look>; /** Breite eines Feldes. */ cell: number; holidays: boolean; land: string | null; onPick: (d: string) => void;
 }) {
   const { t, muted } = useStyles();
-  // Berufsschultage sind getönt und brauchen keinen Strich.
-  const bars = p.occs.filter((o) => o.ev.art !== 'schule');
-  const anySchool = p.weeks.flat().some((d) => d.startsWith(p.month) && p.school.has(d));
+  const wide = p.cell > 70, size = wide ? 12 : 10, inner = p.cell - 8;
+  // Die Berufsschule zeigt schon die Farbe. Steht etwas Eigenes darin, etwa „Klausur“, steht es auch auf dem Feld.
+  const named = (o: Occ) => o.ev.art !== 'schule' || o.ev.title !== 'Berufsschule';
+  const long = p.occs.filter((o) => isLong(o) && named(o));
   return (
     <View>
       <View style={{ flexDirection: 'row' }}>
         {WEEK.map((d) => <Text key={d} style={[muted, { flex: 1, fontSize: 12, fontWeight: '700', textAlign: 'center' }]}>{DAY_SHORT[d]}</Text>)}
       </View>
       <View role="radiogroup" aria-label="Tag wählen" style={{ marginTop: 4 }}>
-        {p.weeks.map((week) => (
-          <View key={week[0]} style={{ flexDirection: 'row', height: 58 }}>
-            {week.map((d) => {
-              const list = p.map[d] ?? [], own = list.filter((o) => !o.ev.kind).length, more = list.length - own;
-              const on = d === p.date, now = d === p.today, free = p.holidays ? holiday(d, p.land) : undefined, school = p.school.has(d);
-              return (
-                <Pressable
-                  key={d}
-                  role="radio"
-                  aria-checked={on}
-                  accessibilityLabel={[longDay(d), now ? 'heute' : '', free, own ? plural(own, 'Termin', 'Termine') : '', school ? 'Berufsschule' : '', more ? plural(more, 'weiterer Eintrag', 'weitere Einträge') : ''].filter(Boolean).join(', ')}
-                  onPress={() => p.onPick(d)}
-                  style={({ pressed }) => [{ flex: 1, padding: 2 }, !d.startsWith(p.month) && { opacity: 0.4 }, pressed && { opacity: 0.5 }]}
-                >
-                  <View style={{ flex: 1, borderRadius: 12, alignItems: 'center', paddingTop: on ? 2 : 3, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.tintEdge, backgroundColor: school ? schoolTint(t) : t.field }}>
-                    <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: now ? t.btn : 'transparent' }}>
-                      <Text style={[T.num, { fontSize: 15, fontWeight: on || now || free ? '800' : '600', color: now ? t.btnText : free ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
-                    </View>
-                  </View>
-                </Pressable>
-              );
-            })}
-            {/* Ein Strich je Termin, bei mehrtägigen durchgehend. */}
-            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 35 }}>
-              {lanes(bars, week).filter((l) => l.lane < MARKS).map((l) => {
-                const wide = l.b > l.a || !l.begins || !l.ends;
+        {p.weeks.map((week) => {
+          // Mehrtägiges geht als Balken durch, darunter hat jeder Tag seine eigenen Zettel.
+          const all = lanes(long, week), bars = all.filter((b) => b.lane < MARKS).map((b) => ({ ...b, lines: textWidth(b.o.ev.title, size) > (b.b - b.a + 1) * p.cell - 10 ? 2 : 1 }));
+          const tops = [0];
+          for (let i = 0; i < MARKS; i++) tops.push(tops[i] + Math.max(0, ...bars.filter((b) => b.lane === i).map((b) => b.lines * (size + 2) + 5)));
+          return (
+            <View key={week[0]} style={{ flexDirection: 'row' }}>
+              {week.map((d, i) => {
+                const list = p.map[d] ?? [], own = list.filter((o) => !o.ev.kind), more = list.length - own.length;
+                const on = d === p.date, now = d === p.today, free = p.holidays ? holiday(d, p.land) : undefined, look = p.looks[d];
+                const over = bars.filter((b) => b.a <= i && b.b >= i), notes = dayNotes(list.filter(named));
+                // Ein einzelner weiterer Eintrag braucht nicht mehr Platz als „+1“.
+                const room = Math.max(0, MARKS - over.length - (free ? 1 : 0)), shown = notes.length <= room + 1 ? notes : notes.slice(0, room);
+                const hidden = notes.length - shown.length + all.filter((b) => b.lane >= MARKS && b.a <= i && b.b >= i).length;
                 return (
-                  <View key={l.o.key} style={{ position: 'absolute', top: l.lane * 6, left: `${(l.a / 7) * 100}%`, width: `${((l.b - l.a + 1) / 7) * 100}%`, paddingLeft: l.begins ? (wide ? 7 : 14) : 0, paddingRight: l.ends ? (wide ? 7 : 14) : 0 }}>
-                    <View style={{ height: 4, borderRadius: 2, backgroundColor: colorOf(t, l.o.ev) }} />
-                  </View>
+                  <Pressable
+                    key={d}
+                    role="radio"
+                    aria-checked={on}
+                    accessibilityLabel={[longDay(d), now ? 'heute' : '', free, own.length ? plural(own.length, 'Termin', 'Termine') : '', look ? LOOKS.find((l) => l.id === look)!.name : '', more ? plural(more, 'weiterer Eintrag', 'weitere Einträge') : ''].filter(Boolean).join(', ')}
+                    onPress={() => p.onPick(d)}
+                    style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: wide ? 84 : 58, padding: 1.5 }, !d.startsWith(p.month) && { opacity: 0.4 }, pressed && { opacity: 0.5 }]}
+                  >
+                    <View style={{ flex: 1, borderRadius: 11, paddingTop: on ? 1 : 2, paddingBottom: on ? 2 : 3, borderWidth: on ? 2 : 1, borderColor: on ? t.accent : t.tintEdge, backgroundColor: look ? t.wash[look] : t.field }}>
+                      <View style={{ width: 26, height: 26, borderRadius: 13, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: now ? t.btn : 'transparent' }}>
+                        <Text style={[T.num, { fontSize: 15, fontWeight: on || now || free ? '800' : '600', color: now ? t.btnText : free ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
+                      </View>
+                      <View style={{ marginTop: tops[Math.max(0, ...over.map((b) => b.lane + 1))], gap: 2 }}>
+                        {free ? <Slip text={free} color={t.accent} size={size} width={inner} lines={shown.length ? 3 : 4} /> : null}
+                        {shown.map((o) => <Slip key={o.key} text={(wide && o.ev.from != null ? `${clock(o.ev.from)} ` : '') + o.ev.title} color={colorOf(t, o.ev)} size={size} width={inner} lines={free || shown.length > 1 ? 3 : 4} />)}
+                        {hidden ? <Text style={[T.num, { textAlign: 'center', fontSize: 11, lineHeight: 13, fontWeight: '700', color: t.ink }]}>+{hidden}</Text> : null}
+                      </View>
+                    </View>
+                  </Pressable>
                 );
               })}
+              <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
+                {bars.map((b) => (
+                  <View key={b.o.key} style={{ position: 'absolute', top: 30 + tops[b.lane], left: `${(b.a / 7) * 100}%`, width: `${((b.b - b.a + 1) / 7) * 100}%`, paddingLeft: b.begins ? 3 : 0, paddingRight: b.ends ? 3 : 0 }}>
+                    <Slip text={b.o.ev.title} color={colorOf(t, b.o.ev)} size={size} width={(b.b - b.a + 1) * p.cell - 10} lines={b.lines} begins={b.begins} ends={b.ends} />
+                  </View>
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
+          );
+        })}
       </View>
-      {anySchool ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, marginHorizontal: 8 }}>
-          <View style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1, borderColor: t.tintEdge, backgroundColor: schoolTint(t) }} />
-          <Text style={[T.small, muted]}>Berufsschule</Text>
-        </View>
-      ) : null}
+      <Legend looks={p.looks} days={p.weeks.flat().filter((d) => d.startsWith(p.month))} />
     </View>
   );
 });
 
 /* ---------------- Jahr ---------------- */
-function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; school: Set<string>; holidays: boolean; land: string | null; focus: Record<string, string>; onPick: (first: string) => void }) {
+function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; looks: Record<string, Look>; holidays: boolean; land: string | null; focus: Record<string, string>; onPick: (first: string) => void }) {
   const { t, ink, muted } = useStyles();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginTop: 4 }}>
       {MONTHS.map((name, m) => {
         const key = `${p.year}-${String(m + 1).padStart(2, '0')}`, weeks = monthWeeks(p.year, m), days = weeks.flat().filter((d) => d.startsWith(key));
-        const seen = new Set(days.flatMap((d) => (p.map[d] ?? []).filter((o) => !o.ev.kind && o.ev.art !== 'schule').map((o) => o.key))).size, inSchool = days.filter((d) => p.school.has(d)).length;
+        const seen = new Set(days.flatMap((d) => (p.map[d] ?? []).filter((o) => !o.ev.kind && o.ev.art !== 'schule').map((o) => o.key))).size, inSchool = days.filter((d) => p.looks[d] === 'schule').length;
         return (
           <View key={key} style={{ width: '50%', padding: 5 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={[`${name} ${p.year}`, seen ? plural(seen, 'Termin', 'Termine') : '', inSchool ? plural(inSchool, 'Berufsschultag', 'Berufsschultage') : '', p.focus[key]].filter(Boolean).join(', ')} onPress={() => p.onPick(`${key}-01`)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
@@ -322,7 +373,7 @@ function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; 
                         if (!d.startsWith(key)) return <View key={d} style={{ flex: 1, height: 21 }} />;
                         const now = d === p.today, free = p.holidays && holiday(d, p.land), has = (p.map[d] ?? []).some((o) => !o.ev.kind && o.ev.art !== 'schule');
                         return (
-                          <View key={d} style={{ flex: 1, height: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: p.school.has(d) ? schoolTint(t) : 'transparent' }}>
+                          <View key={d} style={{ flex: 1, height: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: p.looks[d] ? t.wash[p.looks[d]] : 'transparent' }}>
                             <View style={{ width: 19, height: 19, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: has && !now ? 1.5 : 0, borderColor: t.accent, backgroundColor: now ? t.btn : 'transparent' }}>
                               <Text style={[T.num, { fontSize: 11, lineHeight: 14, fontWeight: now || free || has ? '800' : '500', color: now ? t.btnText : free ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
                             </View>
@@ -337,7 +388,8 @@ function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; 
           </View>
         );
       })}
-      <Text style={[T.small, muted, { marginHorizontal: 12, marginTop: 6 }]}>Umrandet: Termine.{p.school.size ? ' Getönt: Berufsschule.' : ''} Tippe auf einen Monat, um ihn zu öffnen.</Text>
+      <View style={{ width: '100%', paddingHorizontal: 5 }}><Legend looks={p.looks} /></View>
+      <Text style={[T.small, muted, { marginHorizontal: 12, marginTop: 6 }]}>Umrandet: Termine. Tippe auf einen Monat, um ihn zu öffnen.</Text>
     </View>
   );
 }

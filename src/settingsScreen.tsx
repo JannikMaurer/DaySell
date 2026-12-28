@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
-import { LANDS } from './calendar';
+import { HOME_LAND, LANDS, NATIONWIDE } from './calendar';
 import { CC_BY, FURS } from './credits';
 import { type as T } from './theme';
 import { Card, Chip, Field, GlassButton, Screen, TintButton, TopBar, useStyles } from './ui';
@@ -28,8 +28,8 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
       <Card title="Feiertage">
         <Text style={[T.small, muted, { fontSize: 14, marginTop: 2, marginBottom: 10 }]}>In welchem Bundesland bist du? Dann stehen auch die Feiertage im Kalender, die nur dort gelten.</Text>
         <View role="radiogroup" aria-label="Bundesland" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="Nur bundesweite" selected={!p.land} onPress={() => p.onLand(null)} />
-          {LANDS.map(([id, label]) => <Chip key={id} label={label} selected={p.land === id} onPress={() => p.onLand(id)} />)}
+          <Chip label="Nur bundesweite" selected={p.land === NATIONWIDE} onPress={() => p.onLand(NATIONWIDE)} />
+          {LANDS.map(([id, label]) => <Chip key={id} label={label} selected={(p.land ?? HOME_LAND) === id} onPress={() => p.onLand(id)} />)}
         </View>
       </Card>
       <Card title="Budget">

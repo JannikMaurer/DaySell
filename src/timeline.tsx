@@ -6,6 +6,7 @@ import { DAY_SHORT } from './habits';
 import { longDay } from './logic';
 import { clock, columns, holiday, isBanner, isOver, lanes, timeOn, weekday, type Occ } from './calendar';
 import { colorOf, type as T, type Theme } from './theme';
+import { LOOKS, type Look } from './training';
 import { Glass, TAB_SPACE, useStyles } from './ui';
 
 const HOUR = 54, GUTTER = 46, MAX_LANES = 3;
@@ -17,7 +18,7 @@ export const nowMinute = () => { const d = new Date(); return d.getHours() * 60 
 export const block = (t: Theme, color: string) => ({ backgroundColor: color + (t.dark ? '55' : '2B'), borderLeftColor: color, borderLeftWidth: 4 });
 
 export function Timeline(p: {
-  days: string[]; occs: Occ[]; map: Record<string, Occ[]>; today: string; holidays: boolean; land: string | null;
+  days: string[]; occs: Occ[]; map: Record<string, Occ[]>; today: string; holidays: boolean; land: string | null; /** Berufsschule, Arbeit, Seminar oder Urlaub. */ looks: Record<string, Look>;
   /** Merkt sich die Stelle, damit man nach dem Öffnen eines Termins dort weitermacht. */
   scroll: React.MutableRefObject<number | null>;
   onOpen: (o: Occ) => void; onNew: (day: string, minute: number) => void; onDay: (day: string) => void;
@@ -46,13 +47,18 @@ export function Timeline(p: {
       {week ? (
         <View style={{ flexDirection: 'row', paddingLeft: GUTTER, paddingTop: 6 }}>
           {p.days.map((d) => (
-            <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${longDay(d)} öffnen`} onPress={() => p.onDay(d)} style={({ pressed }) => [{ flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+            <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${longDay(d)} öffnen`} onPress={() => p.onDay(d)} style={({ pressed }) => [{ flex: 1, height: 54, marginHorizontal: 1, marginBottom: 4, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, p.looks[d] && { backgroundColor: t.wash[p.looks[d]] }, pressed && { opacity: 0.6 }]}>
               <Text style={[muted, { fontSize: 12, lineHeight: 15 }]}>{DAY_SHORT[weekday(d)]}</Text>
               <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: d === p.today ? t.btn : 'transparent' }}>
                 <Text style={[T.num, { fontSize: 16, fontWeight: '700', color: d === p.today ? t.btnText : p.holidays && holiday(d, p.land) ? t.accent : t.ink }]}>{+d.slice(8)}</Text>
               </View>
             </Pressable>
           ))}
+        </View>
+      ) : null}
+      {!week && p.looks[p.days[0]] ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 10, marginTop: 10, paddingHorizontal: 10, height: 32, borderRadius: 10, backgroundColor: t.wash[p.looks[p.days[0]]] }}>
+          <Text style={[ink, { fontSize: 14, fontWeight: '700' }]}>{LOOKS.find((l) => l.id === p.looks[p.days[0]])!.name}</Text>
         </View>
       ) : null}
       {names.length ? (
