@@ -59,7 +59,7 @@ self.addEventListener('install', (e) => {
     if (!res.ok) throw new Error('Seite nicht geladen');
     await remember(res);
     const cache = await caches.open(CACHE);
-    await cache.addAll(['manifest.webmanifest', 'favicon.ico', 'falter-180.png', 'falter-192.png'].map((f) => new Request(ROOT + f, { cache: 'no-cache' })));
+    await cache.addAll(['manifest.webmanifest', 'favicon.ico', 'schwan-180.png', 'schwan-192.png'].map((f) => new Request(ROOT + f, { cache: 'no-cache' })));
     await self.skipWaiting();
   })());
 });
@@ -104,7 +104,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let n = {};
   try { n = e.data.json().notification || {}; } catch { /* unlesbar: Eine Mitteilung muss trotzdem erscheinen. */ }
-  e.waitUntil(self.registration.showNotification(n.title || 'Dein Planer', { body: n.body || '', tag: n.tag || 'planer', renotify: true, lang: 'de', icon: ROOT + 'falter-192.png', badge: ROOT + 'falter-192.png' }));
+  e.waitUntil(self.registration.showNotification(n.title || 'Dein Planer', { body: n.body || '', tag: n.tag || 'planer', renotify: true, lang: 'de', icon: ROOT + 'schwan-192.png', badge: ROOT + 'schwan-192.png' }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

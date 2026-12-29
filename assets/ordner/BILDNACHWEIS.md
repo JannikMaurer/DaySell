@@ -70,5 +70,5 @@ Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und ver
 
 ## App-Logo
 
-`assets/icon.png`, `assets/favicon.png` und `public/falter-*.png` sind selbst modelliert und gerendert, ohne fremde Vorlage: ein Schmetterling aus vier
-Tropfen in rosa Liquid Glass.
+`assets/icon.png`, `assets/favicon.png` und `public/schwan-*.png` sind selbst modelliert und gerendert, ohne fremde Vorlage: ein Schwan aus flüssigem
+rosa Chrom auf dunklem Beerenton.
