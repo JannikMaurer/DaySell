@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { MONTHS, euro, greeting, longDay, minutes, type MonthCalc } from './logic';
 import { clock, dayNum, isoWeek, type Occ } from './calendar';
 import { EventRow, leadOf } from './calendarScreen';
-import { isWorkTask, type TaskItem } from './tasks';
+import { isWorkTask, type Side, type TaskItem } from './tasks';
 import type { WorkDay } from './training';
 import { taskInfo } from './taskScreens';
 import type { Bill } from './money';
@@ -36,10 +36,10 @@ const HQ: SectionId[] = ['today', 'week', 'month', 'year', 'tasks', 'timer'];
 export function HomeScreen(p: {
   name: string | null; today: string; minute: number; notice?: React.ReactNode; hint?: React.ReactNode; /** Feld zum Ansagen. */ assistant: React.ReactNode;
   /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ work: WorkDay | null; change: string[]; holiday?: string;
-  events: Occ[]; tasks: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
+  events: Occ[]; tasks: TaskItem[]; /** Aufgaben ab morgen und ohne Tag. */ later: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
   advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
-  /** Nur auf einem Gerät ohne Abgleich. */ onSync?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; onVacation: () => void;
+  /** Nur auf einem Gerät ohne Abgleich. */ onSync?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
   onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
 }) {
@@ -54,16 +54,21 @@ export function HomeScreen(p: {
   const isWork = (o: Occ) => !o.ev.kind && (!!o.ev.art || o.ev.cat === 'arbeit');
   const jobs = p.tasks.filter((i) => isWorkTask(i.task)), own = p.tasks.filter((i) => !isWorkTask(i.task));
   const jobEvents = p.events.filter(isWork), ownEvents = p.events.filter((o) => !isWork(o));
-  const hasJob = !!p.work || !!jobs.length || !!jobEvents.length;
+  const hasJob = !!p.work || !!jobs.length || !!jobEvents.length || p.later.some((i) => isWorkTask(i.task));
   const away = p.work?.kind === 'urlaub' || p.work?.kind === 'frei';
-  const rows = (events: Occ[], tasks: TaskItem[]) => (
+  const empty = (text: string) => <Text style={[T.body, muted, { marginTop: 2, marginBottom: 6 }]}>{text}</Text>;
+  const small = (text: string) => <Text style={[T.small, muted, { fontWeight: '700', marginTop: 8, marginBottom: 2 }]}>{text}</Text>;
+  const eventRows = (events: Occ[]) => events.map((o) => <EventRow key={o.key} o={o} day={p.today} today={p.today} onPress={() => p.onOpen(o)} />);
+  const taskRow = (i: TaskItem, withDay: boolean) => <CheckRow key={i.task.id + i.day} on={i.done} label={i.task.title} star={i.task.prio} sub={(i.day && i.day < p.today ? 'Überfällig, ' : '') + taskInfo(i, p.today, withDay)} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />;
+  /** Offene Aufgaben einer Abteilung, darunter die nächsten drei. */
+  const taskRows = (side: Side, tasks: TaskItem[], later: TaskItem[]) => (
     <>
-      {events.map((o) => <EventRow key={o.key} o={o} day={p.today} today={p.today} onPress={() => p.onOpen(o)} />)}
-      {tasks.slice(0, 5).map((i) => <CheckRow key={i.task.id + i.day} on={i.done} label={i.task.title} star={i.task.prio} sub={(i.day && i.day < p.today ? 'Überfällig, ' : '') + taskInfo(i, p.today, false)} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />)}
-      {tasks.length > 5 ? <TintButton label={tasks.length === 6 ? '1 weitere Aufgabe' : `${tasks.length - 5} weitere Aufgaben`} onPress={() => p.onArea('tasks')} style={{ marginVertical: 6 }} /> : null}
+      {tasks.length ? null : empty('Für heute ist nichts offen.')}
+      {tasks.slice(0, 5).map((i) => taskRow(i, false))}
+      {tasks.length > 5 ? <TintButton label={tasks.length === 6 ? '1 weitere Aufgabe' : `${tasks.length - 5} weitere Aufgaben`} onPress={() => p.onTasks(side)} style={{ marginVertical: 6 }} /> : null}
+      {later.length ? <>{small('Demnächst')}{later.slice(0, 3).map((i) => taskRow(i, true))}</> : null}
     </>
   );
-  const empty = (text: string) => <Text style={[T.body, muted, { marginTop: 2, marginBottom: 6 }]}>{text}</Text>;
   const add = (label: string, onPress: () => void) => (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, pressed && { opacity: 0.6 }]}>
       <Icon name="plus" size={20} color={t.accent} width={2.5} />
@@ -98,24 +103,23 @@ export function HomeScreen(p: {
   const dateLine = [longDay(p.today), p.holiday].filter(Boolean).join(', ');
   // Laptop: Was ansteht, bekommt eine eigene Karte. Am Handy steht es gleich darunter in derselben.
   const next = (list: Occ[]) => list.map((o) => <EventRow key={o.key} o={o} day={o.start} today={p.today} lead={leadOf(o, p.today)} onPress={() => p.onOpen(o)} />);
-  const small = (text: string) => <Text style={[T.small, muted, { fontWeight: '700', marginTop: 8, marginBottom: 2 }]}>{text}</Text>;
   const jobSoon = p.soon.filter(isWork).slice(0, page ? 4 : 2), ownSoon = p.soon.filter((o) => !isWork(o)).slice(0, page ? 3 : 2);
   const workCard = hasJob ? (
-    <Card style={{ flexGrow: 1 }}>
-      {head(p.work?.title ?? 'Arbeit', p.work?.place || p.work?.sub || '', p.work?.title === 'Prüfung' ? t.phase.pruefung : p.work?.kind === 'termin' ? t.phase.seminar : p.work?.kind === 'schule' || p.work?.kind === 'urlaub' ? t.phase[p.work.kind] : t.phase.arbeit, p.work?.kind === 'urlaub' ? <TintButton label="Ändern" onPress={p.onVacation} /> : add('Neue Aufgabe für die Arbeit', () => p.onNewTask(p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit')))}
+    <Card key="work" style={{ flexGrow: 1 }}>
+      {head(p.work?.title ?? 'Arbeit', p.work?.place || p.work?.sub || '', p.work?.title === 'Prüfung' ? t.phase.pruefung : p.work?.kind === 'termin' ? t.phase.seminar : p.work?.kind === 'schule' || p.work?.kind === 'urlaub' ? t.phase[p.work.kind] : t.phase.arbeit, p.work?.kind === 'urlaub' ? <TintButton label="Ändern" onPress={p.onVacation} /> : add('Neuer Termin für die Ausbildung', p.onNewJob))}
       {away ? null : p.change.map((c) => <Text key={c} style={[T.body, { color: t.accent, fontWeight: '700', marginTop: 4 }]}>{c}.</Text>)}
-      {rows(jobEvents, jobs)}
-      {!away && !jobEvents.length && !jobs.length ? empty('Keine Termine und keine Aufgaben.') : null}
+      {eventRows(jobEvents)}
+      {!away && !jobEvents.length ? empty('Heute keine Termine.') : null}
       {!page && jobSoon.length ? <>{small('Demnächst')}{next(jobSoon)}</> : null}
     </Card>
   ) : null;
   const workSoon = page && hasJob && jobSoon.length ? <Card title="Demnächst" style={{ flexGrow: 1 }}>{next(jobSoon)}</Card> : null;
 
   // Privat: vier eigene Karten. Der Titel öffnet den Bereich.
-  const part = (key: string, title: string, icon: IconName, open: () => void, right: React.ReactNode, body: React.ReactNode) => (
+  const part = (key: string, title: string, icon: IconName, open: () => void, right: React.ReactNode, body: React.ReactNode, label = `${title} öffnen`) => (
     <Card key={key} style={{ flexGrow: 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginBottom: 2 }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${title} öffnen`} onPress={open} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.6 }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }, pressed && { opacity: 0.6 }]}>
           <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: t.tint }}><Icon name={icon} size={18} color={t.accent} /></View>
           <Text accessibilityRole="header" style={[T.h2, ink, { flexShrink: 1 }]}>{title}</Text>
         </Pressable>
@@ -126,11 +130,12 @@ export function HomeScreen(p: {
   );
   const eventsPart = part('events', 'Termine', 'calendar', () => p.onGo('month'), add('Neuer Termin', () => p.onAdd('termin')), (
     <>
-      {ownEvents.length ? rows(ownEvents, []) : empty('Heute keine Termine.')}
+      {ownEvents.length ? eventRows(ownEvents) : empty('Heute keine Termine.')}
       {ownSoon.length ? <>{small('Demnächst')}{next(ownSoon)}</> : null}
     </>
   ));
-  const tasksPart = part('tasks', 'Aufgaben', 'tasks', () => p.onArea('tasks'), add(hasJob ? 'Neue private Aufgabe' : 'Neue Aufgabe', () => p.onNewTask()), own.length ? rows([], own) : empty('Für heute ist nichts offen.'));
+  const tasksPart = part('tasks', 'Aufgaben', 'tasks', () => p.onTasks('own'), add(hasJob ? 'Neue private Aufgabe' : 'Neue Aufgabe', () => p.onNewTask()), taskRows('own', own, p.later.filter((i) => !isWorkTask(i.task))), hasJob ? 'Private Aufgaben öffnen' : 'Aufgaben öffnen');
+  const jobTasks = part('jobs', 'Aufgaben', 'tasks', () => p.onTasks('job'), add('Neue Aufgabe für die Ausbildung', () => p.onNewTask(p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit')), taskRows('job', jobs, p.later.filter((i) => isWorkTask(i.task))), 'Aufgaben für die Ausbildung öffnen');
   const m = p.budget, over = m.todayLeft < 0;
   const moneyPart = part('money', 'Finanzen', 'wallet', () => p.onArea('overview'), add('Neue Ausgabe', () => p.onAdd('ausgabe')), (
     <>
@@ -243,7 +248,7 @@ export function HomeScreen(p: {
           <View style={{ flex: two ? 1 : undefined, minWidth: 0 }}><QuoteCard day={dayNum(p.today)} height={230} style={two ? { flex: 1 } : undefined} /></View>
         </View>
         {p.hint}
-        {hasJob ? section('Ausbildung', columns([workCard, workSoon], two ? 2 : 1)) : null}
+        {hasJob ? section('Ausbildung', columns([workCard, jobTasks, workSoon], width >= 900 ? 3 : two ? 2 : 1)) : null}
         {section(hasJob ? 'Privat' : 'Heute', columns(parts, width >= 1040 ? 4 : two ? 2 : 1))}
         <View style={{ height: 2 }} />
         <Grid>{[timerCard, tripCard, bookCard]}</Grid>
@@ -268,7 +273,7 @@ export function HomeScreen(p: {
       </ScrollView>
       {askName ?? p.assistant}
       {p.hint}
-      {hasJob ? section('Ausbildung', workCard) : null}
+      {hasJob ? section('Ausbildung', [workCard, jobTasks]) : null}
       {section(hasJob ? 'Privat' : 'Heute', parts)}
       {areas}
       {timerCard}

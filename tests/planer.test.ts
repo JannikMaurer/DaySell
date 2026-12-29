@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptySettings, greeting, listing, minutes, perMonth, totals, type Settings } from '../src/logic';
 import { NATIONWIDE, cleanCalendar, daysOf, emptyCalendar, holiday, mergeCalendar, newEvent, occurrences, type Rule } from '../src/calendar';
-import { board, catchUp, cleanTasks, clearDone, newTask, openNow, tasksOn, toggleTask, type Task } from '../src/tasks';
+import { board, catchUp, cleanTasks, clearDone, newTask, openNext, openNow, tasksOn, toggleTask, type Task } from '../src/tasks';
 import { cleanPlans, cleanVision, countdown, isPhoto, isReached, newPlan, progress, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type PlanDraft } from '../src/plans';
 import { billsIn, cleanMoney, dueSoon, emptyMoney, isDueIn, leftOn, ratesPerMonth, schedule, togglePaid, type Debt } from '../src/money';
 import { advise, cleanTimer, emptyTimer, endRun, isOverdue, mmss, pauseRun, resumeRun, secondsLeft, startRun, weekMinutes } from '../src/timer';
@@ -190,4 +190,25 @@ test('Sicherung enthält alles Neue, Version 3 lässt sich weiter einlesen', () 
   const old = parseBackup(JSON.stringify({ app: 'ausgaben', version: 3, exported: '', settings, months: {}, habits: null, goals: [], calendar: emptyCalendar() }));
   assert.deepEqual([old.tasks, old.plans, old.money, old.name, old.photos, old.items, old.days], [[], [], emptyMoney(), '', {}, [], emptyDays()]);
   assert.deepEqual(parseBackup(JSON.stringify({ ...makeBackup(d), photos: { f: 'data:text/html;base64,AAAA' } })).photos, {});
+});
+
+test('Aufgaben: Ausbildung und Privat bleiben getrennt', () => {
+  const l = [
+    newTask({ title: 'Heft', group: 'Arbeit', date: '2026-12-20' }), newTask({ title: 'Müll', group: 'Haushalt', date: '2026-12-20' }),
+    { ...newTask({ title: 'Referat', group: 'Berufsschule', date: '2026-12-20' }), done: ['*'] }, { ...newTask({ title: 'Brot', group: 'Einkauf', date: '2026-12-20' }), done: ['*'] },
+  ];
+  const day = (list: Task[], t: string) => list.find((x) => x.title === t)?.date;
+  const job = catchUp(l, '2026-12-28', 'job'), own = catchUp(l, '2026-12-28', 'own'), both = catchUp(l, '2026-12-28');
+  assert.deepEqual([day(job, 'Heft'), day(job, 'Müll')], ['2026-12-28', '2026-12-20']);
+  assert.deepEqual([day(own, 'Heft'), day(own, 'Müll')], ['2026-12-20', '2026-12-28']);
+  assert.deepEqual([day(both, 'Heft'), day(both, 'Müll')], ['2026-12-28', '2026-12-28']);
+  assert.deepEqual(clearDone(l, 'job').map((x) => x.title), ['Heft', 'Müll', 'Brot']);
+  assert.deepEqual(clearDone(l, 'own').map((x) => x.title), ['Heft', 'Müll', 'Referat']);
+  assert.deepEqual(clearDone(l).map((x) => x.title), ['Heft', 'Müll']);
+});
+
+test('Aufgaben: „Demnächst“ zeigt Kommendes und Undatiertes, aber nicht, was heute schon abgehakt ist', () => {
+  const T = '2026-12-28', daily = { every: 1, freq: 'day' as const, days: [], nth: null, until: null } as unknown as Task['rule'];
+  const l = [newTask({ title: 'morgen', date: '2026-12-29' }), newTask({ title: 'irgendwann' }), { ...newTask({ title: 'täglich', date: '2026-12-01', rule: daily }), done: [T] }, newTask({ title: 'heute', date: T })];
+  assert.deepEqual(openNext(l, T).map((i) => i.task.title), ['morgen', 'irgendwann']);
 });

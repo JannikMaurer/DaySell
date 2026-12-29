@@ -5,6 +5,9 @@ import { cleanRule, daysOf, isDay, plusDays, type Rule } from './calendar';
 export const GROUPS = ['Persönlich', 'Haushalt', 'Einkauf', 'Arbeit', 'Berufsschule', 'Familie', 'Behörden'];
 /** Gehört zu Arbeit und Schule, alles andere ist privat. */
 export const isWorkTask = (t: { group: string }) => t.group === 'Arbeit' || t.group === 'Berufsschule';
+export type Side = 'job' | 'own';
+export const onSide = (side: Side | null) => (t: { group: string }) => !side || isWorkTask(t) === (side === 'job');
+export const GROUPS_OF: Record<Side, string[]> = { job: GROUPS.filter((g) => isWorkTask({ group: g })), own: GROUPS.filter((g) => !isWorkTask({ group: g })) };
 export type Task = {
   id: string; title: string; note: string;
   date: string | null; // null = irgendwann
@@ -52,6 +55,8 @@ export function board(list: Task[], today: string): Board {
 }
 /** Was heute noch zu tun ist, samt Überfälligem. */
 export const openNow = (list: Task[], today: string) => { const b = board(list, today); return [...b.late, ...b.today]; };
+/** Was danach kommt: erst mit Tag, dann ohne. Was heute schon abgehakt ist, steht nicht gleich wieder für morgen da. */
+export const openNext = (list: Task[], today: string) => { const b = board(list, today); return [...b.later, ...b.someday].filter((i) => !isDone(i.task, today)); };
 
 export const toggleTask = (list: Task[], id: string, day: string | null): Task[] => list.map((t) => {
   if (t.id !== id) return t;
@@ -59,9 +64,9 @@ export const toggleTask = (list: Task[], id: string, day: string | null): Task[]
   return !day ? t : { ...t, done: t.done.includes(day) ? t.done.filter((d) => d !== day) : [...t.done, day].sort() };
 });
 /** Holt alles Überfällige auf heute. */
-export const catchUp = (list: Task[], today: string): Task[] => list.map((t) => (!t.rule && !t.done.length && t.date && t.date < today ? { ...t, date: today } : t));
+export const catchUp = (list: Task[], today: string, side: Side | null = null): Task[] => list.map((t) => (onSide(side)(t) && !t.rule && !t.done.length && t.date && t.date < today ? { ...t, date: today } : t));
 /** Räumt erledigte einmalige Aufgaben weg. */
-export const clearDone = (list: Task[]): Task[] => list.filter((t) => t.rule || !t.done.length);
+export const clearDone = (list: Task[], side: Side | null = null): Task[] => list.filter((t) => t.rule || !t.done.length || !onSide(side)(t));
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 export function cleanTasks(v: any): Task[] {

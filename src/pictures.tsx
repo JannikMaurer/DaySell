@@ -6,14 +6,25 @@ import { coverFor, type Plan } from './plans';
 import { SCRIPT, gradient, type as T } from './theme';
 import { useStyles } from './ui';
 
+/** Titelbilder für Reisen, 1920 Punkte breit. */
 export const COVER_IMG: Record<string, ImageSourcePropType> = {
   palme: require('../assets/bilder/palme.webp'), meer: require('../assets/bilder/meer.webp'), kueste: require('../assets/bilder/kueste.webp'), japan: require('../assets/bilder/japan.webp'),
   altstadt: require('../assets/bilder/altstadt.webp'), berge: require('../assets/bilder/berge.webp'), stadt: require('../assets/bilder/stadt.webp'), wolken: require('../assets/bilder/wolken.webp'),
+  insel: require('../assets/bilder/insel.webp'), bali: require('../assets/bilder/bali.webp'), italien: require('../assets/bilder/italien.webp'), paris: require('../assets/bilder/paris.webp'),
 };
-export const PICS = {
-  blumen: require('../assets/bilder/blumen.webp') as ImageSourcePropType, ballon: require('../assets/bilder/ballon.webp') as ImageSourcePropType,
-  buecher: require('../assets/bilder/buecher.webp') as ImageSourcePropType, geschenk: require('../assets/bilder/geschenk.webp') as ImageSourcePropType,
+/** Dieselben winzig, für die Auswahl. */
+export const COVER_SMALL: Record<string, ImageSourcePropType> = {
+  palme: require('../assets/bilder/klein/palme.webp'), meer: require('../assets/bilder/klein/meer.webp'), kueste: require('../assets/bilder/klein/kueste.webp'), japan: require('../assets/bilder/klein/japan.webp'),
+  altstadt: require('../assets/bilder/klein/altstadt.webp'), berge: require('../assets/bilder/klein/berge.webp'), stadt: require('../assets/bilder/klein/stadt.webp'), wolken: require('../assets/bilder/klein/wolken.webp'),
+  insel: require('../assets/bilder/klein/insel.webp'), bali: require('../assets/bilder/klein/bali.webp'), italien: require('../assets/bilder/klein/italien.webp'), paris: require('../assets/bilder/klein/paris.webp'),
 };
+export const PICS: Record<'rosen' | 'kirsche' | 'tulpe' | 'strauss' | 'ballon' | 'buecher' | 'bibliothek' | 'geschenk' | 'lavendel' | 'sparen', ImageSourcePropType> = {
+  rosen: require('../assets/bilder/rosen.webp'), kirsche: require('../assets/bilder/kirsche.webp'), tulpe: require('../assets/bilder/tulpe.webp'), strauss: require('../assets/bilder/strauss.webp'),
+  ballon: require('../assets/bilder/ballon.webp'), buecher: require('../assets/bilder/buecher.webp'), bibliothek: require('../assets/bilder/bibliothek.webp'), geschenk: require('../assets/bilder/geschenk.webp'),
+  lavendel: require('../assets/bilder/lavendel.webp'), sparen: require('../assets/bilder/sparen.webp'),
+};
+/** Jeden Tag andere Blumen hinter dem Spruch. */
+const FLOWERS = [PICS.rosen, PICS.kirsche, PICS.strauss, PICS.tulpe];
 /** Eigenes Foto, sonst bei Reisen ein passendes mitgeliefertes. */
 export const planImage = (p: Plan, photos: Record<string, string>): ImageSourcePropType | null => (p.img && photos[p.img] ? { uri: photos[p.img] } : p.kind === 'reise' ? COVER_IMG[coverFor(p)] : null);
 
@@ -40,7 +51,7 @@ const QUOTES = [
 ];
 export const quoteFor = (day: number) => QUOTES[((day % QUOTES.length) + QUOTES.length) % QUOTES.length];
 export function QuoteCard({ day, height, style }: { day: number; height?: number; style?: StyleProp<ViewStyle> }) {
-  return <Picture source={PICS.blumen} height={height} style={style}><Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 34, lineHeight: 44 }]}>{quoteFor(day)}</Text></Picture>;
+  return <Picture source={FLOWERS[((day % 4) + 4) % 4]} height={height} style={style}><Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 34, lineHeight: 44 }]}>{quoteFor(day)}</Text></Picture>;
 }
 
 /** Laufender Countdown in vier Kreisen. */

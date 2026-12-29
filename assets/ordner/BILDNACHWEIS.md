@@ -1,46 +1,58 @@
 # Bildnachweis
 
-Die Felle auf den Ordnern sind Fotos von Flickr, gefunden über die Sammlung Open Images. Alle stehen unter der Lizenz
+## Ordner mit Fotos von Flickr
+
+Diese Fellfotos sind von Flickr, gefunden über die Sammlung Open Images. Alle stehen unter der Lizenz
 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Sie wurden zugeschnitten, in Licht und Schärfe angepasst, auf die Ordner
 gelegt und zum Teil rosa eingefärbt.
 
 | Datei | Fell | Foto | Von |
 |---|---|---|---|
 | `kalender.webp` | Zebra | [Zebra](https://www.flickr.com/photos/artberri/14282258546) | [Alberto Varela](https://www.flickr.com/people/artberri/) |
-| `ausbildung.webp` | Kuh | [M1501020](https://www.flickr.com/photos/agriflanders/16333525455) | [agriflanders](https://www.flickr.com/people/agriflanders/) |
 | `aufgaben.webp` | Jaguar | [Animal \#jaguar \#onça \#felinos](https://www.flickr.com/photos/adirparaagir/8461510884) | [@admatooth](https://www.flickr.com/people/adirparaagir/) |
 | `finanzen.webp` | Leopard | [African leopard, Panthera pardus pardus, near Lake Panic, Kruger National Park, South Africa](https://www.flickr.com/photos/dkeats/19448805970) | [Derek Keats](https://www.flickr.com/people/dkeats/) |
 | `rechnungen.webp` | Leopard, rosa eingefärbt | [IMG_0516](https://www.flickr.com/photos/reporterdofuturo/5996483375) | [Repórter do Futuro](https://www.flickr.com/people/reporterdofuturo/) |
 | `sparziele.webp` | Gepard, rosa eingefärbt | [Asian Cheetah: Interesting Facts](https://www.flickr.com/photos/thespeakernews/15177876847) | [Day Donaldson](https://www.flickr.com/people/thespeakernews/) |
 | `ziele.webp` | Giraffe | [Giraffe Tail](https://www.flickr.com/photos/vickiwells/6915261279) | [Victoria Wells](https://www.flickr.com/people/vickiwells/) |
-| `gewohnheiten.webp` | Tiger, rosa eingefärbt | [The Tiger at Baluarte](https://www.flickr.com/photos/untilblack/1375587923) | [asteegabo](https://www.flickr.com/people/untilblack/) |
-| `zeit.webp` | Kuh | [Dairy Cow](https://www.flickr.com/photos/usdagov/16802162424) | [U.S. Department of Agriculture](https://www.flickr.com/people/usdagov/) |
 | `vision.webp` | Leopard, rosa eingefärbt | [four leopard print coats](https://www.flickr.com/photos/pinkmoose/2924841827) | [Anthony Easton](https://www.flickr.com/people/pinkmoose/) |
-| `reisen.webp` | Giraffe | [Giraffe Abstract](https://www.flickr.com/photos/kretyen/3338311876) | [Ken Bosma](https://www.flickr.com/people/kretyen/) |
-| `projekte.webp` | Zebra, rosa eingefärbt | [ZOO DE MARCELLE](https://www.flickr.com/photos/cudipeich/7661049712) | [José Antonio Cartelle](https://www.flickr.com/people/cudipeich/) |
 | `lernen.webp` | Dalmatiner | [Cherry @ Sydney, Australia](https://www.flickr.com/photos/timparkinson/104222040) | [Tim Parkinson](https://www.flickr.com/people/timparkinson/) |
-| `challenges.webp` | Tiger | [The Tiger at Baluarte](https://www.flickr.com/photos/untilblack/1375587923) | [asteegabo](https://www.flickr.com/people/untilblack/) |
 | `listen.webp` | Schneeleopard | [Snow Leopard](https://www.flickr.com/photos/31064702@N05/21392583365) | [Dawn Huczek](https://www.flickr.com/people/31064702@N05/) |
-| `bucketlist.webp` | Tiger, rosa eingefärbt | [The Tiger at Baluarte](https://www.flickr.com/photos/untilblack/1375587923) | [asteegabo](https://www.flickr.com/people/untilblack/) |
-| `wunschliste.webp` | Giraffe, rosa eingefärbt | [Giraffe Tail](https://www.flickr.com/photos/vickiwells/6915261279) | [Victoria Wells](https://www.flickr.com/people/vickiwells/) |
-| `buchliste.webp` | Kuh, rosa eingefärbt | [M1501020](https://www.flickr.com/photos/agriflanders/16333525455) | [agriflanders](https://www.flickr.com/people/agriflanders/) |
 
-## Fotos in `assets/bilder/`
+## Fotos von Unsplash
 
-Die Bilder bei Reisen, Zielen, Listen und auf der Startseite kommen aus derselben Quelle und stehen ebenfalls unter
-[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Sie wurden zugeschnitten, verkleinert und in den Farben angepasst.
+Alle anderen Fotos sind von [Unsplash](https://unsplash.com). Die [Unsplash-Lizenz](https://unsplash.com/license) erlaubt die freie
+Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und verkleinert, die Felle zum Teil rosa eingefärbt.
 
-| Datei | Motiv | Foto | Von |
-|---|---|---|---|
-| `palme.webp` | Palmen | [On my own at atoll beach 1, Maldives.](https://www.flickr.com/photos/rahul3/2289078284) | [R Barraez D´Lucca](https://www.flickr.com/people/rahul3/) |
-| `meer.webp` | Meer | [P1060739](https://www.flickr.com/photos/bjoern/3968506970) | [bjoern](https://www.flickr.com/people/bjoern/) |
-| `kueste.webp` | Küste | [Sun and Sand](https://www.flickr.com/photos/audiinsperation/1517947905) | [audi_insperation](https://www.flickr.com/people/audiinsperation/) |
-| `japan.webp` | Japan | [大鳥居と夕日。ほんと美しい！](https://www.flickr.com/photos/26958633@N02/10204794734) | [Junpei Abe](https://www.flickr.com/people/26958633@N02/) |
-| `altstadt.webp` | Altstadt | [Venice](https://www.flickr.com/photos/photographerglen/4874401192) | [Glen Scarborough](https://www.flickr.com/people/photographerglen/) |
-| `berge.webp` | Berge | [Torre del Paine-Patagonia](https://www.flickr.com/photos/regienycarlos/5002321336) | [regienbb](https://www.flickr.com/people/regienycarlos/) |
-| `stadt.webp` | Stadt | [MADRID](https://www.flickr.com/photos/130517132@N06/16499080702) | [Ángela Ojeda Heyper](https://www.flickr.com/people/130517132@N06/) |
-| `wolken.webp` | Über den Wolken | [Sunrise over Chicago at 30k](https://www.flickr.com/photos/seligmanwaite/5411326579) | [seligmanwaite](https://www.flickr.com/people/seligmanwaite/) |
-| `blumen.webp` | Rosen | [rose](https://www.flickr.com/photos/markusspiske/15116024045) | [Markus Spiske](https://www.flickr.com/people/markusspiske/) |
-| `ballon.webp` | Ballons | [Hot Air Ballons in the distance](https://www.flickr.com/photos/rcstanley/32378387) | [rcstanley](https://www.flickr.com/people/rcstanley/) |
-| `buecher.webp` | Bücher | [書](https://www.flickr.com/photos/sizumaru/4893909573) | [Yellow](https://www.flickr.com/people/sizumaru/) |
-| `geschenk.webp` | Geschenke | [Birthday gifts](https://www.flickr.com/photos/63259711@N04/5754481003) | [Droid Gingerbread](https://www.flickr.com/people/63259711@N04/) |
+| Datei | Motiv | Vorlage |
+|---|---|---|
+| `assets/ordner/ausbildung.webp` | Kuh | [1596733430284-f7437764b1a9](https://images.unsplash.com/photo-1596733430284-f7437764b1a9) |
+| `assets/ordner/gewohnheiten.webp` | Weißer Tiger, rosa eingefärbt | [1503066211613-c17ebc9daef0](https://images.unsplash.com/photo-1503066211613-c17ebc9daef0) |
+| `assets/ordner/zeit.webp` | Kunstfell | [1516642898673-edd1ced08e87](https://images.unsplash.com/photo-1516642898673-edd1ced08e87) |
+| `assets/ordner/reisen.webp` | Giraffe | [1534567110243-8875d64ca8ff](https://images.unsplash.com/photo-1534567110243-8875d64ca8ff) |
+| `assets/ordner/projekte.webp` | Zebra, rosa eingefärbt | [1501706362039-c06b2d715385](https://images.unsplash.com/photo-1501706362039-c06b2d715385) |
+| `assets/ordner/challenges.webp` | Tiger | [1549480017-d76466a4b7e8](https://images.unsplash.com/photo-1549480017-d76466a4b7e8) |
+| `assets/ordner/bucketlist.webp` | Tiger, rosa eingefärbt | [1549480017-d76466a4b7e8](https://images.unsplash.com/photo-1549480017-d76466a4b7e8) |
+| `assets/ordner/wunschliste.webp` | Giraffe, rosa eingefärbt | [1534567110243-8875d64ca8ff](https://images.unsplash.com/photo-1534567110243-8875d64ca8ff) |
+| `assets/ordner/buchliste.webp` | Kuh, rosa eingefärbt | [1596733430284-f7437764b1a9](https://images.unsplash.com/photo-1596733430284-f7437764b1a9) |
+| `assets/bilder/palme.webp` | Palmen | [1519046904884-53103b34b206](https://images.unsplash.com/photo-1519046904884-53103b34b206) |
+| `assets/bilder/meer.webp` | Meer | [1507525428034-b723cf961d3e](https://images.unsplash.com/photo-1507525428034-b723cf961d3e) |
+| `assets/bilder/kueste.webp` | Küste | [1570077188670-e3a8d69ac5ff](https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff) |
+| `assets/bilder/japan.webp` | Japan | [1490806843957-31f4c9a91c65](https://images.unsplash.com/photo-1490806843957-31f4c9a91c65) |
+| `assets/bilder/altstadt.webp` | Altstadt | [1514890547357-a9ee288728e0](https://images.unsplash.com/photo-1514890547357-a9ee288728e0) |
+| `assets/bilder/berge.webp` | Berge | [1506905925346-21bda4d32df4](https://images.unsplash.com/photo-1506905925346-21bda4d32df4) |
+| `assets/bilder/stadt.webp` | Stadt | [1477959858617-67f85cf4f1df](https://images.unsplash.com/photo-1477959858617-67f85cf4f1df) |
+| `assets/bilder/wolken.webp` | Über den Wolken | [1436491865332-7a61a109cc05](https://images.unsplash.com/photo-1436491865332-7a61a109cc05) |
+| `assets/bilder/insel.webp` | Trauminsel | [1514282401047-d79a71a590e8](https://images.unsplash.com/photo-1514282401047-d79a71a590e8) |
+| `assets/bilder/bali.webp` | Bali | [1537996194471-e657df975ab4](https://images.unsplash.com/photo-1537996194471-e657df975ab4) |
+| `assets/bilder/italien.webp` | Italien | [1516483638261-f4dbaf036963](https://images.unsplash.com/photo-1516483638261-f4dbaf036963) |
+| `assets/bilder/paris.webp` | Paris | [1502602898657-3e91760cbb34](https://images.unsplash.com/photo-1502602898657-3e91760cbb34) |
+| `assets/bilder/rosen.webp` | Rosen | [1582794543139-8ac9cb0f7b11](https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11) |
+| `assets/bilder/kirsche.webp` | Kirschblüten | [1522383225653-ed111181a951](https://images.unsplash.com/photo-1522383225653-ed111181a951) |
+| `assets/bilder/tulpe.webp` | Tulpe | [1520763185298-1b434c919102](https://images.unsplash.com/photo-1520763185298-1b434c919102) |
+| `assets/bilder/strauss.webp` | Blumenstrauß | [1487530811176-3780de880c2d](https://images.unsplash.com/photo-1487530811176-3780de880c2d) |
+| `assets/bilder/ballon.webp` | Ballons | [1507608616759-54f48f0af0ee](https://images.unsplash.com/photo-1507608616759-54f48f0af0ee) |
+| `assets/bilder/buecher.webp` | Bücher | [1481627834876-b7833e8f5570](https://images.unsplash.com/photo-1481627834876-b7833e8f5570) |
+| `assets/bilder/bibliothek.webp` | Bibliothek | [1524995997946-a1c2e315a42f](https://images.unsplash.com/photo-1524995997946-a1c2e315a42f) |
+| `assets/bilder/geschenk.webp` | Geschenk | [1549465220-1a8b9238cd48](https://images.unsplash.com/photo-1549465220-1a8b9238cd48) |
+| `assets/bilder/lavendel.webp` | Lavendel | [1499002238440-d264edd596ec](https://images.unsplash.com/photo-1499002238440-d264edd596ec) |
+| `assets/bilder/sparen.webp` | Sparglas | [1579621970795-87facc2f976d](https://images.unsplash.com/photo-1579621970795-87facc2f976d) |

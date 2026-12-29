@@ -67,7 +67,7 @@ export function TripsScreen(p: { plans: Plan[]; photos: Record<string, string>; 
             {big ? null : <Card>{prep}</Card>}
           </>
         ) : (
-          <Picture source={COVER_IMG.palme} height={big ? 420 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 38, lineHeight: 52 }]}>Fernweh?</Text>}>
+          <Picture source={COVER_IMG.insel} height={big ? 420 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 38, lineHeight: 52 }]}>Fernweh?</Text>}>
             <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: 30, lineHeight: 38 }]}>{k.empty}</Text>
             <Text style={[T.body, WHITE, { marginTop: 6, marginBottom: 14, maxWidth: 420 }]}>{k.hint}</Text>
             <OnPicture label="Erste Reise planen" onPress={p.onNew} />

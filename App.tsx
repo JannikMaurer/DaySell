@@ -16,7 +16,7 @@ import {
 } from './src/calendar';
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
 import { dues, markHanded, pending, reminders } from './src/reminders';
-import { catchUp, clearDone, newTask, openNow, toggleTask, type Task, type TaskDraft } from './src/tasks';
+import { catchUp, clearDone, isWorkTask, newTask, openNext, openNow, toggleTask, type Side, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
 import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
@@ -125,6 +125,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const [timer, setTimer] = useState<TimerData>(emptyTimer);
   const [items, setItems] = useState<Item[]>([]);
   const [days, setDays] = useState<DayData>(emptyDays);
+  const [taskSide, setTaskSide] = useState<Side>('own'); // Aufgaben am Handy: Ausbildung oder Privat
   const [day, setDay] = useState(today); // aufgeschlagener Tag unter „Heute“
   const [name, setName] = useState<string | null>(null);
   // Fotos bleiben im Arbeitsspeicher: Safari erlaubt das Teilen der Sicherung nur sofort nach dem Tippen.
@@ -530,6 +531,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const noticeEl = notice ? <Notice text={notice} onClose={() => setNotice(null)} /> : null;
   const habitsNow = todayState(habits, today);
   const openTasks = openNow(tasks, today);
+  const jobGroup = work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit';
   const rates = ratesPerMonth(money.debts, today);
   const thisMonth = calc(settings, months[today.slice(0, 7)] ?? [], now.getFullYear(), now.getMonth(), now);
   const bills = billsIn(settings, money, today.slice(0, 7));
@@ -623,6 +625,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             holiday={calendar.show.holidays ? holiday(today, calendar.land) : undefined}
             events={todays}
             tasks={openTasks}
+            later={openNext(tasks, today)}
             bills={bills.filter((b) => !b.paid && b.date && b.date <= today)}
             habits={{ any: habits.habits.length > 0, due: habitsNow.due, done: habitsNow.done, list: habits.habits.filter((h) => isDue(h, today)).map((h) => { const d = doneDays(habits, h.id); return { id: h.id, name: h.name, icon: h.icon, on: d.has(today), row: streak(h, d, today) }; }) }}
             onHabit={(id) => writeHabits((d) => toggleDay(d, id, today))}
@@ -638,6 +641,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpenTask={(id) => push({ n: 'task', id })}
             onNewTask={(group) => push({ n: 'task', date: today, group })}
+            onTasks={(side) => { setTaskSide(side); openTab('tasks'); }}
+            onNewJob={() => push({ n: 'eventEdit', date: today, school: true })}
             onVacation={() => { const e = calendar.events.find((x) => x.art === 'urlaub' && x.start <= today && today <= x.end); if (e) push({ n: 'event', id: e.id, at: e.start }); }}
             onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
             onArea={openArea}
@@ -783,9 +788,13 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onToggle={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpen={(id) => push({ n: 'task', id })}
             onQuick={(title, group) => writeTasks((l) => [...l, newTask({ title, date: today, ...(group ? { group } : {}) })])}
-            onCatchUp={() => writeTasks((l) => catchUp(l, today))}
-            onClearDone={() => writeTasks(clearDone)}
-            onNew={() => push({ n: 'task', date: today })}
+            onCatchUp={(side) => writeTasks((l) => catchUp(l, today, side))}
+            onClearDone={(side) => writeTasks((l) => clearDone(l, side))}
+            onNew={(side) => push({ n: 'task', date: today, group: side === 'job' ? jobGroup : undefined })}
+            split={stages.length > 0 || tasks.some(isWorkTask)}
+            job={jobGroup}
+            side={taskSide}
+            onSide={setTaskSide}
           />
         );
       case 'task': {
@@ -1260,7 +1269,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
               tab={top.n as Tab}
               openTasks={openTasks.length}
               onTab={openTab}
-              onNew={() => (top.n === 'home' ? setSheet('new') : push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' } : top.n === 'tasks' ? { n: 'task', date: today } : { n: 'entry' }))}
+              onNew={() => (top.n === 'home' ? setSheet('new') : push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' } : top.n === 'tasks' ? { n: 'task', date: today, group: taskSide === 'job' ? jobGroup : undefined } : { n: 'entry' }))}
             />
           ) : null}
         </View>

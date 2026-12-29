@@ -24,14 +24,18 @@ export type Vision = { id: string; text: string; img: string | null; t: string }
 export const COST_CATS = ['Anreise', 'Unterkunft', 'Essen', 'Ausflüge', 'Shopping', 'Sonstiges'];
 /** Titelbilder für Reisen, dazu die Wörter, an denen ein passendes Bild erkannt wird. */
 export const COVERS: { id: string; name: string; words: RegExp }[] = [
-  { id: 'palme', name: 'Palmen', words: /thailand|bali|karibik|kuba|mexiko|dominikan|hawaii|phuket|punta|cancun|philippin|vietnam|sri lanka|sansibar|insel/i },
-  { id: 'meer', name: 'Meer', words: /malediven|mauritius|seychell|bahamas|aruba|zypern|ägypten|hurghada|dubai/i },
+  { id: 'palme', name: 'Palmen', words: /thailand|karibik|kuba|mexiko|dominikan|hawaii|phuket|punta|cancun|philippin|vietnam|sri lanka|sansibar|insel/i },
+  { id: 'meer', name: 'Meer', words: /zypern|ägypten|hurghada|dubai/i },
   { id: 'kueste', name: 'Küste', words: /portugal|algarve|lissabon|mallorca|ibiza|menorca|kreta|kroatien|griechen|santorin|sardinien|sizilien|korsika|teneriffa|gran canaria|kanar|fuerteventura|malta|türkei|antalya|strand|meer|ostsee|nordsee|küste/i },
   { id: 'japan', name: 'Japan', words: /japan|tokio|tokyo|kyoto|osaka|asien|korea|seoul|china|taiwan/i },
-  { id: 'altstadt', name: 'Altstadt', words: /venedig|italien|rom\b|florenz|verona|mailand|amsterdam|brügge|hamburg|straßburg|colmar/i },
+  { id: 'altstadt', name: 'Altstadt', words: /venedig|rom\b|florenz|verona|mailand|amsterdam|brügge|hamburg|straßburg|colmar/i },
   { id: 'berge', name: 'Berge', words: /alpen|berge?\b|österreich|tirol|schweiz|allgäu|bayern|dolomit|norwegen|island|kanada|patagonien|ski|wandern|schottland/i },
-  { id: 'stadt', name: 'Stadt', words: /madrid|barcelona|paris|london|wien|prag|budapest|berlin|münchen|köln|kopenhagen|new york|städtetrip|stadt/i },
+  { id: 'stadt', name: 'Stadt', words: /madrid|barcelona|london|wien|prag|budapest|berlin|münchen|köln|kopenhagen|new york|städtetrip|stadt/i },
   { id: 'wolken', name: 'Über den Wolken', words: /flug/i },
+  { id: 'insel', name: 'Trauminsel', words: /malediven|mauritius|seychell|bahamas|aruba|tahiti|fidschi/i },
+  { id: 'bali', name: 'Bali', words: /bali\b|indonesien|lombok|ubud/i },
+  { id: 'italien', name: 'Italien', words: /italien|amalfi|cinque|ligurien|toskana|neapel|gardasee/i },
+  { id: 'paris', name: 'Paris', words: /paris|frankreich/i },
 ];
 /** Passendes Titelbild zum Reiseziel, sonst reihum eins, das bei derselben Reise immer gleich bleibt. */
 export const coverFor = (p: { cover: string; title: string }): string => (COVERS.some((c) => c.id === p.cover) ? p.cover : COVERS.find((c) => c.words.test(p.title))?.id ?? COVERS[[...p.title].reduce((n, c) => n + c.charCodeAt(0), 0) % 3].id);

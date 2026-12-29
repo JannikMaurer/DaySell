@@ -171,7 +171,7 @@ eigenständige App mit eigenem Symbol:
 | `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx`, `src/when.tsx` | Kalender, Stundenplan, Termine, Datum und Uhrzeit wählen |
 | `src/*Screen.tsx`, `src/*Screens.tsx` | die anderen Bereiche |
 | `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
-| `assets/ordner/`, `assets/fonts/` | Ordner mit echten Fellfotos (Fotografen in `assets/ordner/BILDNACHWEIS.md`), Schriften mit Lizenz |
+| `assets/ordner/`, `assets/fonts/` | Ordner mit echten Fellfotos (Herkunft aller Fotos in `assets/ordner/BILDNACHWEIS.md`), Schriften mit Lizenz |
 | `src/storage.ts` | Speichern auf dem Gerät |
 | `src/sync.ts`, `src/syncBox.ts`, `src/syncEngine.ts` | Abgleich: Stände zusammenführen, verschlüsseln, mit GitHub austauschen |
 | `src/useSync.ts`, `src/syncStore*.ts`, `src/syncScreen.tsx` | Abgleich: im Hintergrund laufen lassen, Zugang merken, einrichten |

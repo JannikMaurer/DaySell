@@ -2,6 +2,8 @@
 // Seite: erst aus dem Netz (für Updates), sonst aus dem Speicher.
 // Alles andere trägt eine Prüfsumme im Namen und kommt aus dem Speicher.
 const CACHE = 'ausgaben-v4';
+/** Welche Bilder die aktuelle Version braucht. */
+const LIST = 'bilderliste.json';
 // Ordner, in dem die App liegt: „/“ bei Netlify, „/DaySell/“ bei GitHub Pages.
 const ROOT = new URL('./', self.location).pathname;
 // Bei schlechtem Netz nicht ewig auf die Seite warten.
@@ -15,14 +17,20 @@ async function remember(res) {
   const cache = await caches.open(CACHE);
   const html = await res.clone().text();
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  let fresh = false;
+  const known = await cache.match(LIST);
+  const list = [];
   for (const src of scripts) {
-    if (await cache.match(src)) continue;
-    const js = await fetch(src);
+    const hit = await cache.match(src);
+    if (hit && known) continue;
+    fresh = true;
+    const js = hit ?? (await fetch(src));
     if (!js.ok) throw new Error('Programm nicht geladen: ' + src);
     const code = await js.clone().text();
     const images = [...new Set([...code.matchAll(/"([^"\s]*\/assets\/[^"\s]+\.(?:png|jpg|webp|svg|ttf|woff2))"/g)].map((m) => m[1]))];
-    // Ein fehlendes Bild darf den Offline-Start nicht verhindern.
-    await Promise.all(images.map((i) => cache.add(i).catch(() => {})));
+    list.push(...images);
+    // Ein fehlendes Bild darf den Offline-Start nicht verhindern. Was schon da ist, wird nicht noch einmal geladen.
+    await Promise.all(images.map(async (i) => { if (!(await cache.match(i))) await cache.add(i).catch(() => {}); }));
     await cache.put(src, js);
   }
   await cache.put(ROOT, res);
@@ -30,6 +38,15 @@ async function remember(res) {
   const keep = scripts.map((src) => new URL(src, self.location).href);
   for (const old of await cache.keys()) {
     if (old.url.includes('/_expo/static/js/') && !keep.includes(old.url)) await cache.delete(old);
+  }
+  // Alte Bilder erst beim nächsten Start wegräumen: Bis dahin ist noch die vorige Version offen und braucht sie.
+  if (fresh) await cache.put(LIST, new Response(JSON.stringify(list)));
+  else {
+    const used = await known?.json();
+    if (used?.length) {
+      const urls = new Set(used.map((i) => new URL(i, self.location).href));
+      for (const old of await cache.keys()) if (old.url.includes('/assets/') && !urls.has(old.url)) await cache.delete(old);
+    }
   }
 }
 

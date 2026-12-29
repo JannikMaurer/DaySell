@@ -5,7 +5,7 @@ import { MAX_CENTS, cents, eur, euro, plural } from './logic';
 import { shortDay } from './calendar';
 import { AREAS as LIFE, COVERS, KINDS, countdown, coverFor, isReached, progress, sortPlans, type Kind, type Plan, type PlanDraft, type Vision } from './plans';
 import { Folder } from './areas';
-import { COVER_IMG, PICS, Picture, WHITE } from './pictures';
+import { COVER_IMG, COVER_SMALL, PICS, Picture, WHITE } from './pictures';
 import { useShell } from './shellContext';
 import { SCRIPT, SERIF, gradient, type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, PrimaryButton, Screen, Sheet, TintButton, TopBar, useStyles } from './ui';
@@ -23,8 +23,8 @@ const SOFT = ['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135d
 
 /* ---------------- Alle eines Bereichs ---------------- */
 /** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
-const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.blumen, lernen: PICS.buecher, challenge: COVER_IMG.wolken, liste: PICS.blumen };
-const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.blumen, Gesundheit: COVER_IMG.kueste, Beruf: COVER_IMG.stadt, Finanzen: PICS.geschenk, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.buecher };
+const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.rosen, lernen: PICS.bibliothek, challenge: PICS.lavendel, liste: PICS.kirsche };
+const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.kirsche, Gesundheit: COVER_IMG.meer, Beruf: COVER_IMG.stadt, Finanzen: PICS.sparen, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.bibliothek };
 
 export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode; onBack: () => void; onOpen: (id: string) => void; onNew: () => void }) {
   const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640;
@@ -179,7 +179,7 @@ export function PlanEditScreen(p: {
                   const on = c.id === coverFor({ cover, title });
                   return (
                     <Pressable key={c.id} role="radio" aria-checked={on} accessibilityLabel={c.name} onPress={() => setCover(c.id)} style={({ pressed }) => [{ width: '23%', flexGrow: 1, aspectRatio: 1.35, borderRadius: 16, borderWidth: 3, borderColor: on ? t.accent : 'transparent', padding: 2 }, pressed && { opacity: 0.7 }]}>
-                      <View style={{ flex: 1, borderRadius: 11, overflow: 'hidden' }}><Image source={COVER_IMG[c.id]} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /></View>
+                      <View style={{ flex: 1, borderRadius: 11, overflow: 'hidden' }}><Image source={COVER_SMALL[c.id]} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /></View>
                     </Pressable>
                   );
                 })}
