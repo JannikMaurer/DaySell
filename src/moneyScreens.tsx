@@ -5,8 +5,9 @@ import { MAX_CENTS, MONTHS, cents, dayLabel, eur, euro, perMonth, plural, type R
 import { relDay, shortDay } from './calendar';
 import { EVERY, billsIn, leftOn, schedule, type Bill, type Debt, type MoneyData } from './money';
 import { type as T } from './theme';
-import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
+import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
 import { DateField } from './when';
+import { useShell } from './shellContext';
 
 const monthYear = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 const everyText = (n: number) => (n === 1 ? '' : EVERY.find((e) => e.id === n)?.label.toLowerCase() ?? '');
@@ -18,7 +19,7 @@ export function BillsScreen(p: {
   settings: Settings; money: MoneyData; today: string; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void; onPrev: () => void; onNext: () => void;
   onPaid: (key: string) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void;
 }) {
-  const { muted } = useStyles();
+  const { muted } = useStyles(), { page } = useShell();
   const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`, list = billsIn(p.settings, p.money, key), open = list.filter((b) => !b.paid), sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
   const avg = p.settings.fixed.reduce((a, r) => a + perMonth(r), 0);
   const head = !list.length ? 'Keine Rechnungen in diesem Monat.' : !open.length ? 'Alles bezahlt!' : `Noch ${euro(sum(open))} offen.`;
@@ -26,10 +27,11 @@ export function BillsScreen(p: {
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Rechnungen" />
-        <View style={{ alignItems: 'center', marginTop: 10 }}><MonthNav label={`${MONTHS[p.vm]} ${p.vy}`} minLabel={128} onPrev={p.onPrev} onNext={p.onNext} /></View>
+        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Rechnungen" action={{ label: 'Rechnung', onPress: p.onNew }} />
+        <View style={{ alignItems: page ? 'flex-start' : 'center', marginTop: page ? 0 : 10 }}><MonthNav label={`${MONTHS[p.vm]} ${p.vy}`} minLabel={128} onPrev={p.onPrev} onNext={p.onNext} /></View>
         {p.notice}
         <Headline head={head} sub={sub} />
+        <View style={{ maxWidth: 720 }}>
         {list.length ? (
           <Card>
             {list.map((b, i) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '')} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />)}
@@ -39,6 +41,7 @@ export function BillsScreen(p: {
         <Text style={[T.small, muted, { margin: 12 }]}>
           Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.
         </Text>
+        </View>
       </Screen>
       <BottomAction><PrimaryButton label="Rechnung anlegen" onPress={p.onNew} /></BottomAction>
     </View>
@@ -109,10 +112,10 @@ export function DebtsScreen(p: { debts: Debt[]; today: string; notice?: React.Re
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Schulden" />
+        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Schulden" action={{ label: 'Schulden', onPress: p.onNew }} />
         {p.notice}
         <Headline head={head} sub={sub} />
-        {p.debts.map((d) => {
+        <Grid>{p.debts.map((d) => {
           const l = leftOn(d, p.today), ok = schedule(d).ok;
           return (
             <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={`${d.name}, noch ${euro(l)} offen`} onPress={() => p.onOpen(d.id)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
@@ -126,7 +129,7 @@ export function DebtsScreen(p: { debts: Debt[]; today: string; notice?: React.Re
               </Glass>
             </Pressable>
           );
-        })}
+        })}</Grid>
         <Text style={[T.small, muted, { margin: 12 }]}>Raten zählen im Budget wie Fixkosten und stehen im Kalender.</Text>
       </Screen>
       <BottomAction><PrimaryButton label="Schulden eintragen" onPress={p.onNew} /></BottomAction>

@@ -1,6 +1,6 @@
 // Kalender: Jahr, Monat, Woche, Tag und Liste.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONTHS, envName, euro, longDay, plural, type Entry, type Settings } from './logic';
 import { DAY_SHORT, isDue, type HabitData } from './habits';
@@ -13,8 +13,11 @@ import { LOOKS, dayKind, dayLooks, phases, schoolDays, type Look } from './train
 import { tasksOn, type Task } from './tasks';
 import { billsIn, type Bill, type MoneyData } from './money';
 import { Timeline, nowMinute } from './timeline';
+import type { DayData } from './days';
+import { WeekBook } from './weekBook';
+import { PAGE, useShell } from './shellContext';
 import { SCRIPT, colorOf, type as T, type Theme } from './theme';
-import { CheckRow, Chip, Glass, GlassButton, Icon, IconButton, MonthNav, Screen, Segments, Sheet, Switch, TAB_SPACE, TintButton, useStyles, useSwipe } from './ui';
+import { CheckRow, Chip, Glass, GlassButton, Icon, IconButton, MonthNav, PageHead, Screen, Segments, Sheet, Switch, TAB_SPACE, TintButton, useStyles, useSwipe } from './ui';
 
 export type CalView = 'year' | 'month' | 'week' | 'day' | 'list';
 /** cal: welcher Kalender zu sehen ist. */
@@ -22,6 +25,7 @@ export type Cal = 'all' | 'privat' | 'ausbildung';
 export type CalPos = { view: CalView; date: string; cal: Cal };
 const CALS: { id: Cal; label: string }[] = [{ id: 'all', label: 'Alles' }, { id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }];
 const VIEWS: { id: CalView; label: string }[] = [{ id: 'year', label: 'Jahr' }, { id: 'month', label: 'Monat' }, { id: 'week', label: 'Woche' }, { id: 'day', label: 'Tag' }, { id: 'list', label: 'Liste' }];
+const WEEKS: { id: 'book' | 'time'; label: string }[] = [{ id: 'book', label: 'Buch' }, { id: 'time', label: 'Stunden' }];
 const UNITS: Record<CalView, [string, string]> = {
   year: ['Vorheriges Jahr', 'Nächstes Jahr'],
    month: ['Vorheriger Monat', 'Nächster Monat'], week: ['Vorherige Woche', 'Nächste Woche'], day: ['Vorheriger Tag', 'Nächster Tag'], list: ['Vorheriger Monat', 'Nächster Monat'],
@@ -62,7 +66,7 @@ export const leadOf = (o: Occ, today: string): [string, string] => {
   return [relDay(d, today) || `${+d.slice(8)}. ${shortMonth(+d.slice(5, 7) - 1)}`, far ? d.slice(0, 4) : o.ev.from == null || o.start < d ? 'ganztägig' : clock(o.ev.from)];
 };
 
-type DayActions = {
+export type DayActions = {
   tasks: Task[]; money: MoneyData; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (date: string) => void;
   onPaid: (key: string) => void; onOpenBill: (b: Bill) => void;
 };
@@ -71,12 +75,14 @@ export function CalendarScreen(p: DayActions & {
   scroll: React.MutableRefObject<number | null>;
   onPos: (pos: CalPos) => void; onOpen: (o: Occ) => void; onNew: (date: string, minute?: number) => void; onShow: (s: Show) => void; onFocus: (month: string, text: string) => void; hint?: React.ReactNode;
   onToggleHabit: (id: string, date: string) => void; onEntry: (e: Entry) => void; onSpend: (date: string) => void;
+  notes: DayData; /** Woche als Buch oder als Stundenplan. */ week: 'book' | 'time'; onWeek: (w: 'book' | 'time') => void; onDays: (fn: (d: DayData) => DayData) => void; onQuick: (title: string, date: string) => void;
 }) {
   const { data, today } = p;
   const { t } = useStyles();
+  const { page, room, inner } = useShell();
   const { view, date, cal } = p.pos;
   const insets = useSafeAreaInsets();
-  const width = useWindowDimensions().width, narrow = width < 360;
+  const narrow = room < 360, two = page && inner >= 900;
   const [sheet, setSheet] = useState<'jump' | 'show' | null>(null);
   const y = +date.slice(0, 4), m = +date.slice(5, 7) - 1;
   const go = (d: string) => p.onPos({ view, date: d, cal });
@@ -111,27 +117,44 @@ export function CalendarScreen(p: DayActions & {
   const month = narrow || view === 'week' ? shortMonth(m) : MONTHS[m];
   const label = view === 'year' ? String(y) : view === 'month' ? month + year : view === 'week' ? `${month}, KW ${isoWeek(date)}` : view === 'day' ? shortDay(date) + (narrow ? '' : year) : `Ab ${+date.slice(8)}. ${shortMonth(m)}${narrow ? '' : year}`;
 
-  const head = (
+  const nav = <MonthNav label={label} unit={UNITS[view]} onPrev={() => step(-1)} onNext={() => step(1)} onLabel={() => setSheet('jump')} minLabel={narrow ? 84 : 116} />;
+  const toToday = date !== today ? <TintButton label="Heute" onPress={() => go(today)} /> : null;
+  const views = <Segments label="Ansicht" items={VIEWS} value={view} onChange={(v) => { p.scroll.current = null; p.onPos({ view: v, date, cal }); }} />;
+  const cals = CALS.map((c) => {
+    const on = c.id === cal;
+    return (
+      <Pressable key={c.id} role="radio" aria-checked={on} accessibilityLabel={c.label} onPress={() => p.onPos({ view, date, cal: c.id })} style={({ pressed }) => [{ flex: page ? undefined : 1, height: 44, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+        <View style={{ height: 34, borderRadius: 17, paddingHorizontal: page ? 14 : 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.accent : t.tintEdge, backgroundColor: on ? t.tint : 'transparent' }}>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: on ? t.accent : t.muted }}>{c.label}</Text>
+        </View>
+      </Pressable>
+    );
+  });
+  const head = page ? (
     <View>
-      <View style={[s.between, { minHeight: 44 }]}>
-        <MonthNav label={label} unit={UNITS[view]} onPrev={() => step(-1)} onNext={() => step(1)} onLabel={() => setSheet('jump')} minLabel={narrow ? 84 : 116} />
-        {date !== today ? <TintButton label="Heute" onPress={() => go(today)} /> : null}
+      <PageHead title={view === 'day' ? 'Tagesplan' : view === 'list' ? 'Terminliste' : undefined} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8, marginBottom: 4 }}>
+        {nav}
+        {toToday}
+        <View style={{ width: 330 }}>{views}</View>
+        {view === 'week' ? <View style={{ width: 180 }}><Segments label="Darstellung" items={WEEKS} value={p.week} onChange={p.onWeek} /></View> : null}
+        <View role="radiogroup" aria-label="Kalender" style={{ flexDirection: 'row', gap: 6 }}>{cals}</View>
       </View>
       {p.notice}
-      <View style={{ marginTop: 10 }}>
-        <Segments label="Ansicht" items={VIEWS} value={view} onChange={(v) => { p.scroll.current = null; p.onPos({ view: v, date, cal }); }} />
-      </View>
-      <View role="radiogroup" aria-label="Kalender" style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-        {CALS.map((c) => {
-          const on = c.id === cal;
-          return (
-            <Pressable key={c.id} role="radio" aria-checked={on} accessibilityLabel={c.label} onPress={() => p.onPos({ view, date, cal: c.id })} style={({ pressed }) => [{ flex: 1, height: 44, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-              <View style={{ height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.accent : t.tintEdge, backgroundColor: on ? t.tint : 'transparent' }}>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: on ? t.accent : t.muted }}>{c.label}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
+    </View>
+  ) : (
+    <View>
+      <PageHead title="Kalender" />
+      <View style={[s.between, { minHeight: 44, marginTop: 6 }]}>{nav}{toToday}</View>
+      {p.notice}
+      <View style={{ marginTop: 10 }}>{views}</View>
+      <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+        <View role="radiogroup" aria-label="Kalender" style={{ flex: 1, flexDirection: 'row', gap: 6 }}>{cals}</View>
+        {view === 'week' ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={p.week === 'book' ? 'Als Stundenplan anzeigen' : 'Als Buch anzeigen'} onPress={() => p.onWeek(p.week === 'book' ? 'time' : 'book')} style={({ pressed }) => [{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+            <View style={{ width: 44, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.tintEdge, backgroundColor: t.tint }}><Icon name={p.week === 'book' ? 'timer' : 'book'} size={19} color={t.accent} /></View>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -152,9 +175,22 @@ export function CalendarScreen(p: DayActions & {
     </>
   );
 
+  if (view === 'week' && p.week === 'book') {
+    return (
+      <Screen key="book" bottomSpace={TAB_SPACE} maxWidth={MONTH_WIDTH}>
+        {head}
+        <View {...swipe}>
+          <WeekBook days={days} map={map} looks={looks} data={data} today={today} notes={p.notes} settings={p.settings} school={cal === 'ausbildung'} tasks={p.tasks} money={p.money} onTask={p.onTask} onOpenTask={p.onOpenTask} onNewTask={p.onNewTask} onPaid={p.onPaid} onOpenBill={p.onOpenBill}
+            onDays={p.onDays} onOpen={p.onOpen} onNew={p.onNew} onQuick={p.onQuick} onDay={(d) => p.onPos({ view: 'day', date: d, cal })} />
+        </View>
+        <Legend looks={looks} />
+        {sheets}
+      </Screen>
+    );
+  }
   if (view === 'week' || view === 'day') {
     return (
-      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+      <View style={{ flex: 1, paddingTop: insets.top + (page ? 18 : 8), paddingHorizontal: page ? 28 : 14, maxWidth: page ? PAGE + 56 : 560, width: '100%', alignSelf: 'center' }}>
         {head}
         <View style={{ flex: 1 }} {...swipe}>
           <Timeline
@@ -177,25 +213,43 @@ export function CalendarScreen(p: DayActions & {
     );
   }
 
+  const month0 = date.slice(0, 7), split = two && view === 'month', width = page ? (split ? (inner - 16) * 0.66 : inner) : Math.min(room, MONTH_WIDTH) - 28;
+  // Was in dem Monat noch ansteht, ohne Aufgaben und Rechnungen. Vergangene Monate ganz.
+  const ahead = split ? occs.filter((o) => (!o.ev.kind || o.ev.kind === 'plan') && o.ev.art !== 'schule' && o.start <= `${month0}-31` && lastDay(o) >= (month0 === today.slice(0, 7) ? today : `${month0}-01`)) : [];
+  const book = view === 'month' ? (
+    <>
+      <MonthTabs year={y} month={m} fit={width >= 720} onPick={(i) => { const first = `${y}-${String(i + 1).padStart(2, '0')}-01`; go(first.slice(0, 7) === today.slice(0, 7) ? today : first); }} />
+      <View style={{ borderRadius: 28, borderWidth: 6, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, paddingHorizontal: 3, paddingTop: 6, paddingBottom: 8 }}>
+        <View {...swipe}>
+          <Text accessibilityRole="header" style={{ fontFamily: SCRIPT, fontSize: 38, lineHeight: 54, color: t.ink, paddingHorizontal: 12 }}>{MONTHS[m]}</Text>
+          <MonthGrid weeks={weeks} month={month0} date={date} today={today} occs={occs} map={map} looks={looks} cell={(width - 18) / 7} holidays={data.show.holidays} land={land} onPick={go} />
+        </View>
+        <Focus key={month0} month={month0} value={data.focus[month0] ?? ''} onSave={p.onFocus} />
+      </View>
+    </>
+  ) : null;
   return (
-    <Screen bottomSpace={TAB_SPACE} maxWidth={view === 'month' ? MONTH_WIDTH : undefined}>
+    <Screen key={view} bottomSpace={TAB_SPACE} maxWidth={view === 'month' ? MONTH_WIDTH : undefined}>
       {head}
       {p.hint}
       {view === 'year' ? (
-        <YearGrid year={y} today={today} map={map} looks={looks} holidays={data.show.holidays} land={land} focus={data.focus} onPick={(first) => p.onPos({ view: 'month', date: first.slice(0, 7) === today.slice(0, 7) ? today : first, cal })} />
+        <YearGrid cols={page ? (inner >= 1000 ? 4 : inner >= 640 ? 3 : 2) : 2} year={y} today={today} map={map} looks={looks} holidays={data.show.holidays} land={land} focus={data.focus} onPick={(first) => p.onPos({ view: 'month', date: first.slice(0, 7) === today.slice(0, 7) ? today : first, cal })} />
       ) : view === 'month' ? (
-        <>
-          <MonthTabs year={y} month={m} onPick={(i) => { const first = `${y}-${String(i + 1).padStart(2, '0')}-01`; go(first.slice(0, 7) === today.slice(0, 7) ? today : first); }} />
-          <View style={{ borderRadius: 28, borderWidth: 6, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, paddingHorizontal: 3, paddingTop: 6, paddingBottom: 8 }}>
-            <View {...swipe}>
-              <Text accessibilityRole="header" style={{ fontFamily: SCRIPT, fontSize: 38, lineHeight: 54, color: t.ink, paddingHorizontal: 12 }}>{MONTHS[m]}</Text>
-              <MonthGrid weeks={weeks} month={date.slice(0, 7)} date={date} today={today} occs={occs} map={map} looks={looks} cell={(Math.min(width, MONTH_WIDTH) - 46) / 7} holidays={data.show.holidays} land={land} onPick={go} />
+        split ? (
+          <View style={{ flexDirection: 'row', gap: 16 }}>
+            <View style={{ width }}>{book}</View>
+            <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+              <Agenda {...p} date={date} occs={map[date] ?? []} />
+              <Glass style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+                <Text accessibilityRole="header" style={[T.h2, { color: t.ink }]}>{month0 === today.slice(0, 7) ? 'Kommt diesen Monat' : `Im ${MONTHS[m]}`}</Text>
+                {ahead.slice(0, 8).map((o) => <EventRow key={o.key} o={o} day={o.start < today && lastDay(o) >= today ? today : o.start} today={today} lead={leadOf(o, today)} onPress={() => p.onOpen(o)} />)}
+                {ahead.length > 8 ? <TintButton label={`${ahead.length - 8} weitere in der Liste`} onPress={() => p.onPos({ view: 'list', date, cal })} style={{ marginTop: 8 }} /> : null}
+                {!ahead.length ? <Text style={[T.body, { color: t.muted, marginTop: 4 }]}>Keine Termine.</Text> : null}
+              </Glass>
             </View>
-            <Focus key={date.slice(0, 7)} month={date.slice(0, 7)} value={data.focus[date.slice(0, 7)] ?? ''} onSave={p.onFocus} />
           </View>
-          <Agenda {...p} date={date} occs={map[date] ?? []} />
-        </>
-      ) : <List {...p} events={events} date={date} />}
+        ) : <>{book}<Agenda {...p} date={date} occs={map[date] ?? []} /></>
+      ) : <View style={{ maxWidth: 760 }}><List {...p} events={events} date={date} /></View>}
       <TintButton label="Anzeige anpassen" onPress={() => setSheet('show')} style={{ marginTop: 16, alignSelf: 'center' }} />
       {sheets}
     </Screen>
@@ -204,19 +258,19 @@ export function CalendarScreen(p: DayActions & {
 
 /* ---------------- Monat ---------------- */
 /** Reiter wie bei einem Buch, von Januar bis Dezember. */
-function MonthTabs({ year, month, onPick }: { year: number; month: number; onPick: (m: number) => void }) {
+function MonthTabs({ year, month, fit, onPick }: { year: number; month: number; /** Alle zwölf passen nebeneinander. */ fit?: boolean; onPick: (m: number) => void }) {
   const { t } = useStyles();
   const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const first = useRef(true);
   const W = 54;
   useEffect(() => { ref.current?.scrollTo({ x: Math.max(0, month * W - 130), animated: !first.current }); first.current = false; }, [month]);
   return (
-    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: 20, marginBottom: -7, flexGrow: 0 }}>
-      <View role="tablist" aria-label={`Monate ${year}`} style={{ flexDirection: 'row' }}>
+    <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: 20, marginBottom: -7, flexGrow: 0 }} contentContainerStyle={fit && { flexGrow: 1 }}>
+      <View role="tablist" aria-label={`Monate ${year}`} style={[{ flexDirection: 'row' }, fit && { flex: 1 }]}>
         {MONTHS.map((name, i) => {
           const on = i === month;
           return (
-            <Pressable key={name} role="tab" aria-selected={on} accessibilityLabel={name} onPress={() => onPick(i)} style={({ pressed }) => [{ width: W, height: 50, paddingTop: 4, paddingRight: 3 }, pressed && { opacity: 0.7 }]}>
+            <Pressable key={name} role="tab" aria-selected={on} accessibilityLabel={name} onPress={() => onPick(i)} style={({ pressed }) => [{ width: fit ? undefined : W, flex: fit ? 1 : undefined, height: 50, paddingTop: 4, paddingRight: 3 }, pressed && { opacity: 0.7 }]}>
               <View style={{ flex: 1, borderTopLeftRadius: 14, borderTopRightRadius: 14, alignItems: 'center', justifyContent: 'center', paddingBottom: 5, backgroundColor: on ? t.wine : t.tab }}>
                 <Text style={{ fontSize: 13, fontWeight: '700', color: on ? '#FFFFFF' : t.ink }}>{name.slice(0, 3)}</Text>
               </View>
@@ -353,7 +407,7 @@ const MonthGrid = React.memo(function MonthGrid(p: {
 });
 
 /* ---------------- Jahr ---------------- */
-function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; looks: Record<string, Look>; holidays: boolean; land: string | null; focus: Record<string, string>; onPick: (first: string) => void }) {
+function YearGrid(p: { cols: number; year: number; today: string; map: Record<string, Occ[]>; looks: Record<string, Look>; holidays: boolean; land: string | null; focus: Record<string, string>; onPick: (first: string) => void }) {
   const { t, ink, muted } = useStyles();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -5, marginTop: 4 }}>
@@ -361,7 +415,7 @@ function YearGrid(p: { year: number; today: string; map: Record<string, Occ[]>; 
         const key = `${p.year}-${String(m + 1).padStart(2, '0')}`, weeks = monthWeeks(p.year, m), days = weeks.flat().filter((d) => d.startsWith(key));
         const seen = new Set(days.flatMap((d) => (p.map[d] ?? []).filter((o) => !o.ev.kind && o.ev.art !== 'schule').map((o) => o.key))).size, inSchool = days.filter((d) => p.looks[d] === 'schule').length;
         return (
-          <View key={key} style={{ width: '50%', padding: 5 }}>
+          <View key={key} style={{ width: `${100 / p.cols}%`, padding: 5 }}>
             <Pressable accessibilityRole="button" accessibilityLabel={[`${name} ${p.year}`, seen ? plural(seen, 'Termin', 'Termine') : '', inSchool ? plural(inSchool, 'Berufsschultag', 'Berufsschultage') : '', p.focus[key]].filter(Boolean).join(', ')} onPress={() => p.onPick(`${key}-01`)} style={({ pressed }) => pressed && { opacity: 0.6 }}>
               <Glass radius={20} style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 8, minHeight: 176 }}>
                 <Text style={[T.h2, ink, { fontSize: 17, marginHorizontal: 4 }]}>{name}</Text>

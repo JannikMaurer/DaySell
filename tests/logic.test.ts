@@ -180,7 +180,7 @@ test('Sicherung: hin und zurück, alte Version, falsche Dateien', () => {
   assert.equal(describeBackup(v1), '1 Ausgabe');
   assert.throws(() => parseBackup('kaputt'), /keine Sicherung/);
   assert.throws(() => parseBackup('{"app":"x"}'), /keine Sicherung/);
-  assert.throws(() => parseBackup(JSON.stringify({ ...b, version: 5 })), /neueren/);
+  assert.throws(() => parseBackup(JSON.stringify({ ...b, version: 6 })), /neueren/);
   assert.throws(() => parseBackup(JSON.stringify({ ...b, settings: {} })), /beschädigt/);
 });
 

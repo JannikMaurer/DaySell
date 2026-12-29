@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, View, useWindowDimensions } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
 import { emptyHabits, mergeHabits, newHabit, putHabit, removeHabit, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
@@ -13,17 +13,24 @@ import {
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
 import { dues, markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, newTask, openNow, toggleTask, type Task, type TaskDraft } from './src/tasks';
-import { KINDS, countdown, isReached, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
+import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
 import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
+import { LISTS, newItem, split as splitItem, tick, type Item, type ListId } from './src/collection';
+import { emptyDays, mergeDays, type DayData } from './src/days';
+import { emptyPrefs, type Prefs } from './src/prefs';
+import { groupOf, type SectionId } from './src/sections';
+import type { Target } from './src/search';
 import { dropPhoto, loadPhotos, pickPhoto, savePhoto } from './src/photos';
 import { keepAwake, playChime, prepareChime } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
 import { backupFileName, describeBackup, makeBackup, mergeMonths, parseBackup } from './src/backupData';
 import * as store from './src/storage';
 import { confirm, exportFile, pickFile } from './src/backup';
-import { useTheme } from './src/theme';
+import { LookContext, useTheme } from './src/theme';
+import { ShellContext, formOf } from './src/shellContext';
+import { Drawer, MENU_WIDTH, Menu, RAIL_WIDTH, Rail } from './src/menu';
 import { Backdrop, GlassButton, Notice, PrimaryButton, Sheet, TabBar, type Tab } from './src/ui';
 import { EntryScreen, ListScreen, Overview, SavedScreen, SetupScreen, Welcome } from './src/screens';
 import { HabitEditScreen, HabitScreen, HabitsScreen } from './src/habitScreens';
@@ -31,7 +38,11 @@ import { GoalEditScreen, GoalScreen, GoalsScreen, PayScreen } from './src/goalSc
 import { ReviewScreen } from './src/reviewScreen';
 import { CalendarScreen, type CalPos } from './src/calendarScreen';
 import { EventEditScreen, EventScreen } from './src/eventScreens';
-import { HomeScreen } from './src/homeScreen';
+import { HomeScreen, type Add } from './src/homeScreen';
+import { TodayScreen } from './src/todayScreen';
+import { TripScreen, TripsScreen } from './src/tripScreens';
+import { ItemEditScreen, ItemsScreen } from './src/itemScreens';
+import { SearchSheet } from './src/searchSheet';
 import { TaskEditScreen, TasksScreen } from './src/taskScreens';
 import { PlanEditScreen, PlanScreen, PlansScreen, VisionScreen } from './src/planScreens';
 import { BillEditScreen, BillsScreen, DebtEditScreen, DebtScreen, DebtsScreen } from './src/moneyScreens';
@@ -49,6 +60,7 @@ import { nowMinute, scrollFor } from './src/timeline';
 /** Offene Bildschirme liegen übereinander, „Zurück“ nimmt den obersten weg. Ganz unten liegt immer ein Bereich der Leiste. */
 type Route =
   | { n: Tab }
+  | { n: 'today' } | { n: 'items'; list: ListId } | { n: 'item'; list: ListId; id?: string }
   | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'vision' }
   | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
@@ -64,16 +76,36 @@ type Route =
 
 const FULL = 'Speichern hat nicht geklappt. Ist der Speicher voll?';
 
+/** Zu welcher Seite im Menü ein Bildschirm gehört. Unterseiten und Formulare gehören zu keiner. */
+function sectionOf(r: Route, view: CalPos['view']): SectionId | null {
+  switch (r.n) {
+    case 'calendar': return view === 'year' || view === 'week' ? view : 'month';
+    case 'plans': return r.kind;
+    case 'items': return r.list;
+    case 'home': case 'today': case 'tasks': case 'timer': case 'overview': case 'setup': case 'list': case 'bills': case 'goals': case 'debts': case 'review': case 'vision': case 'habits': case 'training': case 'settings': return r.n;
+    default: return null;
+  }
+}
+
 export default function App() {
+  const [prefs, setPrefs] = useState<Prefs>(emptyPrefs);
+  const look = prefs.look === 'auto' ? null : prefs.look;
+  // Der Rand hinter der App und die Leiste des Browsers sollen dieselbe Farbe haben.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    document.body.style.background = look ? (look === 'dark' ? '#1D0915' : '#F8E4EE') : '';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', (look ?? (/dark/.test(m.getAttribute('media') ?? '') ? 'dark' : 'light')) === 'dark' ? '#1D0915' : '#F8E4EE'));
+  }, [look]);
   return (
     <SafeAreaProvider>
-      <Main />
+      <LookContext.Provider value={look}><Main prefs={prefs} setPrefs={setPrefs} /></LookContext.Provider>
     </SafeAreaProvider>
   );
 }
 
-function Main() {
+function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<React.SetStateAction<Prefs>> }) {
   const t = useTheme();
+  const win = useWindowDimensions(), insets = useSafeAreaInsets(), form = formOf(win.width, win.height);
   const now = new Date();
   const today = todayIso();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -86,20 +118,23 @@ function Main() {
   const [vision, setVision] = useState<Vision[]>([]);
   const [money, setMoney] = useState<MoneyData>(emptyMoney);
   const [timer, setTimer] = useState<TimerData>(emptyTimer);
+  const [items, setItems] = useState<Item[]>([]);
+  const [days, setDays] = useState<DayData>(emptyDays);
+  const [day, setDay] = useState(today); // aufgeschlagener Tag unter „Heute“
   const [name, setName] = useState<string | null>(null);
   // Fotos bleiben im Arbeitsspeicher: Safari erlaubt das Teilen der Sicherung nur sofort nach dem Tippen.
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [pos, setPos] = useState<CalPos>({ view: 'month', date: today, cal: 'all' });
   const [fonts, fontError] = useFonts({ Titel: require('./assets/fonts/Serif.ttf'), Pinyon: require('./assets/fonts/Pinyon.ttf') });
   const [late, setLate] = useState(false); // Schriften brauchen zu lange, dann ohne sie anfangen
-  const [sheet, setSheet] = useState<'new' | 'remind' | 'vacation' | null>(null);
+  const [sheet, setSheet] = useState<'new' | 'remind' | 'vacation' | 'menu' | 'search' | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [plan, setPlan] = useState<PlanFile | null>(null); // eingelesen, wartet auf „Eintragen“
   const calScroll = useRef<number | null>(null);
   /** Text im Assistenten, solange ein Eintrag daraus im großen Formular offen ist. */
   const say = useRef('');
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, photos });
+  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, photos });
   const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
@@ -118,17 +153,17 @@ function Main() {
   // Start: alles vom Gerät laden, dann erst anzeigen.
   useEffect(() => {
     (async () => {
-      const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph] = await Promise.all([
+      const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph, it, dy, pr] = await Promise.all([
         store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
-        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(),
+        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(),
       ]);
-      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, photos: ph };
-      setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph);
+      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, photos: ph };
+      setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setPrefs(pr);
       setLastBackup(b);
       if (!s && !na) setFirstRun(true);
       setSettings(s ?? emptySettings());
       // Fotos, die zu nichts mehr gehören, belegen nur Platz.
-      for (const id of unusedPhotos(Object.keys(ph), pl, vi)) dropPhoto(id);
+      for (const id of unusedPhotos(Object.keys(ph), pl, vi, it)) dropPhoto(id);
     })();
   }, []);
 
@@ -163,6 +198,9 @@ function Main() {
   const writeVision = (fn: (l: Vision[]) => Vision[]) => { live.current.vision = fn(live.current.vision); setVision(live.current.vision); return store.saveVision(live.current.vision).then(report); };
   const writeMoney = (fn: (m: MoneyData) => MoneyData) => { live.current.money = fn(live.current.money); setMoney(live.current.money); return store.saveMoney(live.current.money).then(report); };
   const writeTimer = (fn: (d: TimerData) => TimerData) => { live.current.timer = fn(live.current.timer); setTimer(live.current.timer); return store.saveTimer(live.current.timer).then(report); };
+  const writeItems = (fn: (l: Item[]) => Item[]) => { live.current.items = fn(live.current.items); setItems(live.current.items); return store.saveItems(live.current.items).then(report); };
+  const writeDays = (fn: (d: DayData) => DayData) => { live.current.days = fn(live.current.days); setDays(live.current.days); return store.saveDays(live.current.days).then(report); };
+  const setPref = (x: Partial<Prefs>) => setPrefs((o) => { const n = { ...o, ...x }; store.savePrefs(n); return n; });
   const writeName = (n: string) => { setName(n); return store.saveName(n).then(report); };
   const keepPhotos = (add: Record<string, string>) => {
     live.current.photos = { ...live.current.photos, ...add };
@@ -213,6 +251,7 @@ function Main() {
       if (before.getMonth() !== d.getMonth() || before.getFullYear() !== d.getFullYear()) { setVy(d.getFullYear()); setVm(d.getMonth()); }
       // Stand der Kalender auf heute, dann auf das neue Heute.
       setPos((x) => (x.date === iso(before) ? { ...x, date: iso(d) } : x));
+      setDay((x) => (x === iso(before) ? iso(d) : x));
       // Nach mehr als 5 Minuten im Hintergrund wieder begrüßen: Das iPhone startet die App
       // dann oft nicht neu, sondern holt sie nur nach vorn.
       if (Date.now() - hiddenAt.current > 5 * 60_000) setWelcome(true);
@@ -228,6 +267,27 @@ function Main() {
   const pop = (n = 1) => nav((s) => s.slice(0, Math.max(1, s.length - n)));
   const openTab = (n: Tab) => nav(() => [{ n }]);
   const top = stack[stack.length - 1];
+  const section = sectionOf(top, pos.view), active = [...stack].reverse().reduce<SectionId | null>((a, x) => a ?? sectionOf(x, pos.view), null);
+  /** Eine Seite aus dem Menü öffnen. */
+  const go = (id: SectionId) => {
+    setSheet(null);
+    if (id === 'home' || id === 'tasks' || id === 'overview') return openTab(id);
+    if (id === 'week' || id === 'month' || id === 'year') { calScroll.current = null; setPos((x) => ({ ...x, view: id })); return openTab('calendar'); }
+    if (id === 'bills') showMonth(new Date().getFullYear(), new Date().getMonth());
+    if (id === 'today') setDay(todayIso());
+    if (id === 'list') setQuery('');
+    const next: Route = id === 'ziel' || id === 'projekt' || id === 'lernen' || id === 'challenge' || id === 'liste' || id === 'reise' ? { n: 'plans', kind: id } : id === 'bucket' || id === 'wunsch' || id === 'buch' ? { n: 'items', list: id } : { n: id };
+    nav(() => [{ n: 'home' }, next]);
+  };
+  // Die Abteilung, in der man gerade ist, ist im Menü aufgeklappt.
+  useEffect(() => { const g = active && groupOf(active); if (g && prefs.closed.includes(g)) setPref({ closed: prefs.closed.filter((x) => x !== g) }); }, [active]);
+  // Strg K oder ⌘ K öffnet die Suche.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const on = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setSheet((x) => (x === 'search' ? null : 'search')); } };
+    window.addEventListener('keydown', on, true);
+    return () => window.removeEventListener('keydown', on, true);
+  }, []);
 
   // Zurück-Taste auf Android.
   useEffect(() => {
@@ -246,7 +306,7 @@ function Main() {
   // Ohne Warten aufrufen: Safari öffnet das Teilen-Menü nur direkt nach dem Tippen.
   const doExport = () => {
     if (!settings) return;
-    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision).length)) }));
+    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision, items).length)) }));
     exportFile(json, backupFileName())
       .then((ok) => {
         if (!ok) return;
@@ -289,6 +349,8 @@ function Main() {
         await writeVision((l) => mergeById(l, b.vision)),
         await writeMoney((m) => ({ paid: [...new Set([...m.paid, ...b.money.paid])].sort(), debts: mergeById(m.debts, b.money.debts) })),
         await writeTimer((d) => ({ ...d, goal: b.version > 3 ? b.timer.goal : d.goal, things: [...new Set([...d.things, ...b.timer.things])], log: mergeById(d.log, b.timer.log) })),
+        await writeItems((l) => mergeById(l, b.items)),
+        await writeDays((d) => mergeDays(d, b.days)),
         await keepPhotos(b.photos),
         !b.name || name ? true : await writeName(b.name),
       ];
@@ -349,9 +411,20 @@ function Main() {
   const openArea = (id: AreaId) => {
     if (id === 'calendar' || id === 'tasks' || id === 'overview') return openTab(id);
     if (id === 'bills') return openBills(today);
+    if (id === 'bucket' || id === 'wunsch' || id === 'buch') return push({ n: 'items', list: id });
     if (id === 'training' || id === 'goals' || id === 'habits' || id === 'timer' || id === 'vision') return push({ n: id });
     push({ n: 'plans', kind: id });
   };
+
+  const openTarget = (x: Target) => {
+    setSheet(null);
+    if (x.to === 'section') return go(x.id);
+    if (x.to === 'occ') return openEvent(x.o);
+    if (x.to === 'entry') return push({ n: 'entry', edit: x.e });
+    if (x.to === 'item') { const i = items.find((y) => y.id === x.id); return i && push({ n: 'item', list: i.list, id: i.id }); }
+    push(x.to === 'bill' ? { n: 'billEdit', id: x.id } : { n: x.to, id: x.id });
+  };
+  const addNew = (what: Add) => push(what === 'termin' ? { n: 'eventEdit', date: today } : what === 'aufgabe' ? { n: 'task', date: today } : what === 'ausgabe' ? { n: 'entry' } : what === 'ziel' ? { n: 'planEdit', kind: 'ziel' } : { n: 'item', list: what });
 
   if (!settings || !(fonts || fontError || late)) {
     return (
@@ -394,6 +467,9 @@ function Main() {
       lernen: some(active('lernen'), 'Thema', 'Themen'),
       challenge: run ? `Tag ${run.ticks.length} von ${run.days}` : undefined,
       liste: some(of('liste').length, 'Liste', 'Listen'),
+      bucket: items.some((i) => i.list === 'bucket') ? `${items.filter((i) => i.list === 'bucket' && i.state === 2).length} von ${items.filter((i) => i.list === 'bucket').length}` : undefined,
+      wunsch: some(items.filter((i) => i.list === 'wunsch' && i.state !== 2).length, 'Wunsch', 'Wünsche'),
+      buch: some(items.filter((i) => i.list === 'buch' && i.state === 2).length, 'gelesen', 'gelesen'),
     };
   };
   const reserve = (what: string, min: number, at: number) => {
@@ -474,8 +550,79 @@ function Main() {
             onArea={openArea}
             onStart={(min) => { startTimer('', min); push({ n: 'timer' }); }}
             onReserve={() => advice.at != null && reserve('', advice.min, advice.at)}
+            onGo={go}
+            onAdd={addNew}
+            photos={photos}
+            trip={sortPlans(plans, 'reise', today).find((x) => x.start && (x.end ?? x.start) >= today)}
+            onTrip={(id) => push({ n: 'plan', id })}
+            reading={items.filter((i) => i.list === 'buch' && i.state === 1)}
+            onItem={(id) => push({ n: 'item', list: 'buch', id })}
           />
         );
+      case 'today':
+        return (
+          <TodayScreen
+            date={day}
+            onDate={setDay}
+            data={calendar}
+            derived={derived}
+            days={days}
+            habits={habits}
+            settings={settings}
+            money={money}
+            tasks={tasks}
+            today={today}
+            budget={thisMonth}
+            notice={noticeEl}
+            hint={hint}
+            onDays={writeDays}
+            onOpen={openEvent}
+            onNew={(date, min) => push({ n: 'eventEdit', date, minute: min })}
+            onTask={(id, d) => writeTasks((l) => toggleTask(l, id, d))}
+            onOpenTask={(id) => push({ n: 'task', id })}
+            onNewTask={(date) => push({ n: 'task', date })}
+            onQuick={(title, date) => writeTasks((l) => [...l, newTask({ title, date })])}
+            onCatchUp={() => writeTasks((l) => catchUp(l, today))}
+            onPaid={(key) => writeMoney((m) => togglePaid(m, key))}
+            onOpenBill={(b) => push(b.kind === 'debt' ? { n: 'debt', id: b.id } : { n: 'billEdit', id: b.id })}
+            onHabit={(id, date) => writeHabits((d) => toggleDay(d, id, date))}
+            onSpend={(date) => push({ n: 'entry', draft: { date } })}
+            onBack={() => pop()}
+          />
+        );
+      case 'items':
+        return (
+          <ItemsScreen
+            list={top.list}
+            items={items}
+            lists={plans}
+            photos={photos}
+            today={today}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onOpen={(id) => push({ n: 'item', list: top.list, id })}
+            onNew={() => push({ n: 'item', list: top.list })}
+            onQuick={(text) => writeItems((l) => [...l, newItem({ list: top.list, ...splitItem(top.list, text) })])}
+            onTick={(id) => writeItems((l) => tick(l, id, today))}
+            onImport={(rows) => writeItems((l) => [...l, ...rows.map(({ done: d, ...x }) => newItem({ list: top.list, ...x, state: d ? 2 : 0 }))])}
+          />
+        );
+      case 'item': {
+        const old = items.find((x) => x.id === top.id);
+        if (top.id && !old) return null;
+        return (
+          <ItemEditScreen
+            list={top.list}
+            item={old}
+            photos={photos}
+            today={today}
+            onPhoto={addPhoto}
+            onCancel={() => pop()}
+            onSave={(d) => { writeItems((l) => (old ? l.map((x) => (x.id === old.id ? { ...x, ...d } : x)) : [...l, newItem(d)])); pop(); }}
+            onDelete={old ? () => remove(`${LISTS[old.list].one} löschen?`, `„${old.title}“ wird gelöscht.`, () => writeItems((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
+          />
+        );
+      }
       case 'settings':
         return (
           <SettingsScreen
@@ -488,6 +635,8 @@ function Main() {
             onLand={(land) => writeCalendar((c) => ({ ...c, land }))}
             onBudget={() => push({ n: 'setup' })}
             onRemind={() => setSheet('remind')}
+            look={prefs.look}
+            onLook={(look) => setPref({ look })}
           />
         );
       case 'training':
@@ -534,6 +683,7 @@ function Main() {
             onQuick={(title, group) => writeTasks((l) => [...l, newTask({ title, date: today, ...(group ? { group } : {}) })])}
             onCatchUp={() => writeTasks((l) => catchUp(l, today))}
             onClearDone={() => writeTasks(clearDone)}
+            onNew={() => push({ n: 'task', date: today })}
           />
         );
       case 'task': {
@@ -558,11 +708,32 @@ function Main() {
         );
       }
       case 'plans':
+        if (top.kind === 'reise') return <TripsScreen plans={plans} photos={photos} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'plan', id })} onNew={() => push({ n: 'planEdit', kind: 'reise' })} />;
         return <PlansScreen kind={top.kind} plans={plans} photos={photos} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'plan', id })} onNew={() => push({ n: 'planEdit', kind: top.kind })} />;
       case 'plan': {
         const x = plans.find((y) => y.id === top.id);
         if (!x) return null;
         const change = (fn: (y: Plan) => Plan) => writePlans((l) => l.map((y) => (y.id === x.id ? fn(y) : y)));
+        if (x.kind === 'reise') {
+          return (
+            <TripScreen
+              plan={x}
+              photos={photos}
+              today={today}
+              notice={noticeEl}
+              onBack={() => pop()}
+              onEdit={() => push({ n: 'planEdit', kind: 'reise', id: x.id })}
+              onStep={(id) => change((y) => toggleStep(y, id))}
+              onAdd={(text) => change((y) => ({ ...y, steps: [...y.steps, newStep(text)] }))}
+              onRemove={(id) => change((y) => ({ ...y, steps: y.steps.filter((z) => z.id !== id) }))}
+              onCost={(text, amount, cat) => change((y) => ({ ...y, costs: [...y.costs, newCost(text, amount, cat)] }))}
+              onDropCost={(id) => change((y) => ({ ...y, costs: y.costs.filter((z) => z.id !== id) }))}
+              onPhoto={async () => { const id = await addPhoto(); if (id) change((y) => ({ ...y, pics: [...y.pics, id] })); }}
+              onDropPhoto={(id) => change((y) => ({ ...y, pics: y.pics.filter((z) => z !== id) }))}
+              onCover={(img) => change((y) => ({ ...y, img }))}
+            />
+          );
+        }
         return (
           <PlanScreen
             plan={x}
@@ -686,6 +857,9 @@ function Main() {
             query={query}
             onQuery={setQuery}
             onBack={() => pop()}
+            onPrev={() => stepMonth(-1)}
+            onNext={() => stepMonth(1)}
+            canNext={canNext}
             onEdit={(e) => push({ n: 'entry', edit: e })}
             onDelete={(e) => {
               const k = e.date.slice(0, 7);
@@ -753,6 +927,11 @@ function Main() {
             onToggleHabit={(id, date) => writeHabits((d) => toggleDay(d, id, date))}
             onEntry={(e) => push({ n: 'entry', edit: e })}
             onSpend={(date) => push({ n: 'entry', draft: { date } })}
+            notes={days}
+            week={prefs.week ?? (form === 'phone' ? 'time' : 'book')}
+            onWeek={(week) => { calScroll.current = null; setPref({ week }); }}
+            onDays={writeDays}
+            onQuick={(title, date) => writeTasks((l) => [...l, newTask({ title, date })])}
           />
         );
       case 'event': {
@@ -927,6 +1106,7 @@ function Main() {
         return (
           <Overview
             settings={settings}
+            rates={rates}
             list={list}
             vy={vy}
             vm={vm}
@@ -955,26 +1135,44 @@ function Main() {
     }
   };
 
+  const wideMenu = form === 'desk' && prefs.menu;
+  const shell = {
+    form, section, bell: unhanded.length, room: win.width - (form === 'phone' ? 0 : wideMenu ? MENU_WIDTH : RAIL_WIDTH + insets.left),
+    onMenu: () => setSheet('menu'), onSearch: () => setSheet('search'), onToday: () => go('today'), onBell: () => setSheet('remind'), onLook: () => setPref({ look: t.dark ? 'light' : 'dark' }),
+    onNew: () => (section === 'week' || section === 'month' || section === 'year' ? push({ n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' }) : section === 'today' ? push({ n: 'eventEdit', date: day }) : section === 'overview' || section === 'list' || section === 'review' ? push({ n: 'entry' }) : setSheet('new')),
+  };
+  const menu = { name: name ?? '', section: active, closed: prefs.closed, badges: { tasks: openTasks.length }, onGo: go, onSearch: () => setSheet('search') };
   return (
+    <ShellContext.Provider value={shell}>
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Backdrop />
-      {/* Eigener Schlüssel je Bildschirm, damit jeder oben anfängt. */}
-      <View key={stack.length + top.n + ('kind' in top ? top.kind : '')} style={{ flex: 1 }}>{screen()}</View>
-      {stack.length === 1 ? (
-        <TabBar
-          tab={top.n as Tab}
-          openTasks={openTasks.length}
-          onTab={openTab}
-          onNew={() => (top.n === 'home' ? setSheet('new') : push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' } : top.n === 'tasks' ? { n: 'task', date: today } : { n: 'entry' }))}
-        />
-      ) : null}
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        {wideMenu ? <Menu {...menu} onClosed={(closed) => setPref({ closed })} onHide={() => setPref({ menu: false })} /> : form !== 'phone' ? <Rail {...menu} onMenu={() => (form === 'desk' ? setPref({ menu: true }) : setSheet('menu'))} /> : null}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {/* Eigener Schlüssel je Bildschirm, damit jeder oben anfängt. */}
+          <View key={stack.length + top.n + ('kind' in top ? top.kind : 'list' in top ? top.list : '')} style={{ flex: 1 }}>{screen()}</View>
+          {stack.length === 1 && form === 'phone' ? (
+            <TabBar
+              tab={top.n as Tab}
+              openTasks={openTasks.length}
+              onTab={openTab}
+              onNew={() => (top.n === 'home' ? setSheet('new') : push(top.n === 'calendar' ? { n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' } : top.n === 'tasks' ? { n: 'task', date: today } : { n: 'entry' }))}
+            />
+          ) : null}
+        </View>
+      </View>
+      {sheet === 'menu' ? <Drawer onClose={() => setSheet(null)}><Menu over {...menu} onClosed={(closed) => setPref({ closed })} onHide={() => setSheet(null)} /></Drawer> : null}
+      {sheet === 'search' ? <SearchSheet pool={{ events: calendar.events, tasks, plans, vision, items, habits, goals, settings, money, entries, today }} onOpen={openTarget} onClose={() => setSheet(null)} /> : null}
       {sheet === 'new' ? (
         <Sheet title="Was kommt dazu?" onClose={() => setSheet(null)}>
           {([['Termin', { n: 'eventEdit', date: today }], ['Aufgabe', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
             <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
           ))}
           {stages.length ? <GlassButton label="Urlaub" small={false} onPress={() => setSheet('vacation')} /> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {([['Reise', { n: 'planEdit', kind: 'reise' }], ['Wunsch', { n: 'item', list: 'wunsch' }], ['Buch', { n: 'item', list: 'buch' }]] as [string, Route][]).map(([label, r]) => <GlassButton key={label} label={label} onPress={() => { setSheet(null); push(r); }} style={{ flex: 1 }} />)}
+          </View>
         </Sheet>
       ) : null}
       {sheet === 'remind' ? (
@@ -1009,5 +1207,6 @@ function Main() {
         />
       ) : null}
     </View>
+    </ShellContext.Provider>
   );
 }

@@ -21,3 +21,26 @@ gelegt und zum Teil rosa eingefärbt.
 | `lernen.webp` | Dalmatiner | [Cherry @ Sydney, Australia](https://www.flickr.com/photos/timparkinson/104222040) | [Tim Parkinson](https://www.flickr.com/people/timparkinson/) |
 | `challenges.webp` | Tiger | [The Tiger at Baluarte](https://www.flickr.com/photos/untilblack/1375587923) | [asteegabo](https://www.flickr.com/people/untilblack/) |
 | `listen.webp` | Schneeleopard | [Snow Leopard](https://www.flickr.com/photos/31064702@N05/21392583365) | [Dawn Huczek](https://www.flickr.com/people/31064702@N05/) |
+| `bucketlist.webp` | Tiger, rosa eingefärbt | [The Tiger at Baluarte](https://www.flickr.com/photos/untilblack/1375587923) | [asteegabo](https://www.flickr.com/people/untilblack/) |
+| `wunschliste.webp` | Giraffe, rosa eingefärbt | [Giraffe Tail](https://www.flickr.com/photos/vickiwells/6915261279) | [Victoria Wells](https://www.flickr.com/people/vickiwells/) |
+| `buchliste.webp` | Kuh, rosa eingefärbt | [M1501020](https://www.flickr.com/photos/agriflanders/16333525455) | [agriflanders](https://www.flickr.com/people/agriflanders/) |
+
+## Fotos in `assets/bilder/`
+
+Die Bilder bei Reisen, Zielen, Listen und auf der Startseite kommen aus derselben Quelle und stehen ebenfalls unter
+[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). Sie wurden zugeschnitten, verkleinert und in den Farben angepasst.
+
+| Datei | Motiv | Foto | Von |
+|---|---|---|---|
+| `palme.webp` | Palmen | [On my own at atoll beach 1, Maldives.](https://www.flickr.com/photos/rahul3/2289078284) | [R Barraez D´Lucca](https://www.flickr.com/people/rahul3/) |
+| `meer.webp` | Meer | [P1060739](https://www.flickr.com/photos/bjoern/3968506970) | [bjoern](https://www.flickr.com/people/bjoern/) |
+| `kueste.webp` | Küste | [Sun and Sand](https://www.flickr.com/photos/audiinsperation/1517947905) | [audi_insperation](https://www.flickr.com/people/audiinsperation/) |
+| `japan.webp` | Japan | [大鳥居と夕日。ほんと美しい！](https://www.flickr.com/photos/26958633@N02/10204794734) | [Junpei Abe](https://www.flickr.com/people/26958633@N02/) |
+| `altstadt.webp` | Altstadt | [Venice](https://www.flickr.com/photos/photographerglen/4874401192) | [Glen Scarborough](https://www.flickr.com/people/photographerglen/) |
+| `berge.webp` | Berge | [Torre del Paine-Patagonia](https://www.flickr.com/photos/regienycarlos/5002321336) | [regienbb](https://www.flickr.com/people/regienycarlos/) |
+| `stadt.webp` | Stadt | [MADRID](https://www.flickr.com/photos/130517132@N06/16499080702) | [Ángela Ojeda Heyper](https://www.flickr.com/people/130517132@N06/) |
+| `wolken.webp` | Über den Wolken | [Sunrise over Chicago at 30k](https://www.flickr.com/photos/seligmanwaite/5411326579) | [seligmanwaite](https://www.flickr.com/people/seligmanwaite/) |
+| `blumen.webp` | Rosen | [rose](https://www.flickr.com/photos/markusspiske/15116024045) | [Markus Spiske](https://www.flickr.com/people/markusspiske/) |
+| `ballon.webp` | Ballons | [Hot Air Ballons in the distance](https://www.flickr.com/photos/rcstanley/32378387) | [rcstanley](https://www.flickr.com/people/rcstanley/) |
+| `buecher.webp` | Bücher | [書](https://www.flickr.com/photos/sizumaru/4893909573) | [Yellow](https://www.flickr.com/people/sizumaru/) |
+| `geschenk.webp` | Geschenke | [Birthday gifts](https://www.flickr.com/photos/63259711@N04/5754481003) | [Droid Gingerbread](https://www.flickr.com/people/63259711@N04/) |

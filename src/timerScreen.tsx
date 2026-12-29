@@ -1,11 +1,13 @@
 // „Zeit für mich“: Assistent, Timer und Wochenziel.
 import React, { useEffect, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { Text, View } from 'react-native';
 import { dayLabel, minutes } from './logic';
 import { clock } from './calendar';
 import { LENGTHS, THINGS, mmss, secondsLeft, weekMinutes, type Advice, type TimerData } from './timer';
 import { type as T } from './theme';
-import { Bar, Card, Chip, Choice, DeleteButton, Field, GlassButton, Headline, PrimaryButton, Ring, Screen, TintButton, TopBar, useStyles } from './ui';
+import { Bar, Card, Chip, Choice, DeleteButton, Field, GlassButton, Headline, Split, PrimaryButton, Ring, Screen, TintButton, TopBar, useStyles } from './ui';
+
+import { useShell } from './shellContext';
 
 /** Zeichnet jede halbe Sekunde neu, solange der Timer läuft. */
 export function useTicking(on: boolean) {
@@ -20,7 +22,7 @@ export function TimerScreen(p: {
 }) {
   const { ink, muted } = useStyles();
   const { data } = p, run = data.run;
-  const size = Math.min(270, useWindowDimensions().width - 90);
+  const { inner, page } = useShell(), size = Math.min(page ? 360 : 270, inner - 62);
   const [what, setWhat] = useState(data.things[0] ?? '');
   const [min, setMin] = useState(LENGTHS.includes(p.advice.min) ? p.advice.min : 25);
   const [own, setOwn] = useState('');
@@ -41,7 +43,7 @@ export function TimerScreen(p: {
               <Text style={[T.body, muted]}>{run.end == null ? 'Pause' : `bis ${clock(new Date(run.end).getHours() * 60 + new Date(run.end).getMinutes())} Uhr`}</Text>
             </Ring>
           </View>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 28, width: '100%' }}>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 28, width: '100%', maxWidth: 460 }}>
             <PrimaryButton label={run.end == null ? 'Weiter' : 'Pause'} onPress={run.end == null ? p.onResume : p.onPause} style={{ flex: 1 }} />
             <GlassButton label="Beenden" small={false} onPress={p.onEnd} style={{ flex: 1 }} />
           </View>
@@ -56,6 +58,7 @@ export function TimerScreen(p: {
       {p.notice}
       <Headline head="Nimm dir einen Moment." sub={p.advice.text} />
       {p.advice.at != null ? <TintButton label={`Um ${clock(p.advice.at)} Uhr freihalten`} onPress={() => p.onReserve(what, p.advice.min, p.advice.at!)} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null}
+      <Split left={
       <Card>
         <Choice first label="Worauf hast du Lust?" items={data.things.map((x) => ({ id: x, label: x }))} value={what} onChange={setWhat} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 10 }}>
@@ -69,6 +72,7 @@ export function TimerScreen(p: {
         </View>
         <PrimaryButton label={`${min} Minuten starten`} onPress={() => p.onStart(what, min)} style={{ marginTop: 18 }} />
       </Card>
+      } right={
       <Card title="Diese Woche">
         <Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{minutes(week)} von {minutes(data.goal)}</Text>
         <Bar pct={(week / data.goal) * 100} />
@@ -83,6 +87,7 @@ export function TimerScreen(p: {
           </View>
         ))}
       </Card>
+      } />
     </Screen>
   );
 }

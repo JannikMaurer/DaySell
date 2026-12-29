@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
 // Beerenpink auf zartem Rosé, Glasflächen. Überziehen in Orangerot, damit es sich vom Pink abhebt.
@@ -75,8 +76,11 @@ const dark: typeof light = {
 };
 
 export type Theme = typeof light;
+/** Von Hand gewähltes Aussehen. null: wie das Gerät. */
+export const LookContext = createContext<'light' | 'dark' | null>(null);
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const system = useColorScheme(), own = useContext(LookContext);
+  return (own ?? system) === 'dark' ? dark : light;
 }
 
 /** Verlauf als Hintergrund. Browser und App nennen die Eigenschaft verschieden. */

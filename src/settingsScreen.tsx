@@ -3,13 +3,15 @@ import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
 import { HOME_LAND, LANDS, NATIONWIDE } from './calendar';
-import { CC_BY, FURS } from './credits';
+import { CC_BY, FURS, PHOTOS } from './credits';
+import type { LookMode } from './prefs';
 import { type as T } from './theme';
-import { Card, Chip, Field, GlassButton, Screen, TintButton, TopBar, useStyles } from './ui';
+import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, TopBar, useStyles } from './ui';
 
+const LOOKS: { id: LookMode; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Hell' }, { id: 'dark', label: 'Dunkel' }];
 export type BackupProps = { last: string | null; msg: { text: string; error?: boolean } | null; onExport: () => void; onImport: () => void };
 
-export function SettingsScreen(p: { name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void }) {
+export function SettingsScreen(p: { name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; look: LookMode; onLook: (l: LookMode) => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
   const [furs, setFurs] = useState(false);
@@ -18,8 +20,12 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
     <Screen>
       <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Einstellungen" />
       {p.notice}
+      <Grid min={340} max={2}>
       <Card>
         <Field first label="Wie darf ich dich nennen?" name="Dein Name" value={name} onChange={(v) => { setName(v); p.onName(v.trim()); }} placeholder="Dein Name" maxLength={24} />
+      </Card>
+      <Card title="Aussehen">
+        <View style={{ marginTop: 8 }}><Segments label="Aussehen" items={LOOKS} value={p.look} onChange={p.onLook} /></View>
       </Card>
       <Card title="Benachrichtigungen">
         <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Dein iPhone-Kalender erinnert dich an Termine, Aufgaben und Rechnungen, auch wenn die App zu ist.</Text>
@@ -35,6 +41,9 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
       <Card title="Budget">
         <TintButton label="Budget einrichten" onPress={p.onBudget} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
       </Card>
+      <Card title="Laptop, iPad und Handy">
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die App passt sich jedem Gerät an. Jedes Gerät hat aber seine eigenen Daten: Speichere hier eine Sicherung und lies die Datei auf dem anderen Gerät ein, dann ist dort alles da.</Text>
+      </Card>
       <Card title="Sicherung">
         <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Alles liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.</Text>
         <Text style={[T.small, ink, { marginTop: 8, fontWeight: '600', fontSize: 14 }]}>Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}</Text>
@@ -45,10 +54,11 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
         {p.backup.msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>{p.backup.msg.text}</Text> : null}
       </Card>
       <Card title="Bilder">
-        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Auf den Ordnern sind echte Fellfotos von Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Auf den Ordnern sind echte Fellfotos von Flickr, zugeschnitten und zum Teil rosa eingefärbt. Auch die Bilder bei Reisen, Listen und auf der Startseite sind von dort, zugeschnitten und in den Farben angepasst.</Text>
         <TintButton label={furs ? 'Fotografen ausblenden' : 'Fotografen ansehen'} onPress={() => setFurs(!furs)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für alle Fotos: CC BY 2.0', CC_BY)}</View> : null}
+        {furs ? <View style={{ marginTop: 8 }}>{[...FURS, ...PHOTOS].map((f) => link(`${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für alle Fotos: CC BY 2.0', CC_BY)}</View> : null}
       </Card>
+      </Grid>
     </Screen>
   );
 }

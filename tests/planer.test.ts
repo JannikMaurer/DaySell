@@ -8,6 +8,8 @@ import { billsIn, cleanMoney, dueSoon, emptyMoney, isDueIn, leftOn, ratesPerMont
 import { advise, cleanTimer, emptyTimer, endRun, isOverdue, mmss, pauseRun, resumeRun, secondsLeft, startRun, weekMinutes } from '../src/timer';
 import { derive } from '../src/derived';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
+import { newItem } from '../src/collection';
+import { emptyDays, setWeek } from '../src/days';
 import { REST } from './rest';
 
 const T = '2026-12-28'; // Montag
@@ -46,7 +48,7 @@ test('Aufgaben: abhaken, nachholen, aufräumen', () => {
 });
 
 /* ---------- Pläne ---------- */
-const plan = (kind: Kind, o: Partial<PlanDraft> = {}) => newPlan({ kind, title: 'P', note: '', start: null, end: null, money: 0, area: 'Persönlich', steps: [], days: 0, img: null, ...o });
+const plan = (kind: Kind, o: Partial<PlanDraft> = {}) => newPlan({ kind, title: 'P', note: '', start: null, end: null, money: 0, area: 'Persönlich', steps: [], days: 0, img: null, cover: '', ...o });
 test('Pläne: Fortschritt über Schritte, Challenge-Tage oder den Haken', () => {
   let p = plan('ziel', { steps: [{ id: '1', text: 'a', done: false }, { id: '2', text: 'b', done: false }, { id: '3', text: 'c', done: false }] });
   p = toggleStep(p, '2');
@@ -67,7 +69,7 @@ test('Pläne: Reihenfolge, Countdown und Prüfung', () => {
   assert.equal(cleanPlans([{ ...rom, end: '2027-04-01' }])[0].end, null);
   assert.deepEqual(cleanPlans([{ ...plan('challenge', { days: 5 }), ticks: [9, 2, 2, 'x'] }])[0].ticks, [2]);
   assert.equal(cleanVision([{ id: 'a', text: '', img: null }, { id: 'b', text: 'Meer' }]).length, 1);
-  assert.deepEqual(unusedPhotos(['a', 'b', 'c'], [{ ...rom, img: 'a' }], [{ id: 'v', text: '', img: 'c', t: '' }]), ['b']);
+  assert.deepEqual(unusedPhotos(['a', 'b', 'c', 'd', 'e'], [{ ...rom, img: 'a', pics: ['d'] }], [{ id: 'v', text: '', img: 'c', t: '' }], [{ img: 'e' }]), ['b']);
   assert.ok(isPhoto('data:image/jpeg;base64,AAAA') && !isPhoto('data:text/html;base64,AAAA') && !isPhoto('javascript:1'));
 });
 
@@ -181,11 +183,11 @@ test('Begrüßung mit Namen', () => {
 
 test('Sicherung enthält alles Neue, Version 3 lässt sich weiter einlesen', () => {
   const img = 'data:image/jpeg;base64,AAAA';
-  const d = { settings, months: {}, habits: { habits: [], log: {} }, goals: [], calendar: { ...emptyCalendar(), land: 'NW' }, ...REST, tasks: [task('a')], plans: [plan('reise', { img: 'f' })], vision: [{ id: 'v', text: 'Meer', img: 'f', t: '' }], money: { paid: [], debts: [debt()] }, name: 'Lena', photos: { f: img } };
+  const d = { settings, months: {}, habits: { habits: [], log: {} }, goals: [], calendar: { ...emptyCalendar(), land: 'NW' }, ...REST, tasks: [task('a')], plans: [plan('reise', { img: 'f' })], vision: [{ id: 'v', text: 'Meer', img: 'f', t: '' }], money: { paid: [], debts: [debt()] }, name: 'Lena', photos: { f: img }, items: [newItem({ list: 'buch', title: 'Momo' })], days: setWeek(emptyDays(), T, [{ text: 'Ruhe', done: true }, { text: '', done: false }, { text: '', done: false }]) };
   const b = parseBackup(JSON.stringify(makeBackup(d)));
   assert.deepEqual({ ...b, app: 0, version: 0, exported: 0 }, { ...d, app: 0, version: 0, exported: 0 });
-  assert.equal(describeBackup(b), '0 Ausgaben, 1 Aufgabe, 1 Plan, 1 Bild im Vision Board und 1 Schuld');
+  assert.equal(describeBackup(b), '0 Ausgaben, 1 Aufgabe, 1 Plan, 1 Bild im Vision Board, 1 Buch und 1 Schuld');
   const old = parseBackup(JSON.stringify({ app: 'ausgaben', version: 3, exported: '', settings, months: {}, habits: null, goals: [], calendar: emptyCalendar() }));
-  assert.deepEqual([old.tasks, old.plans, old.money, old.name, old.photos], [[], [], emptyMoney(), '', {}]);
+  assert.deepEqual([old.tasks, old.plans, old.money, old.name, old.photos, old.items, old.days], [[], [], emptyMoney(), '', {}, [], emptyDays()]);
   assert.deepEqual(parseBackup(JSON.stringify({ ...makeBackup(d), photos: { f: 'data:text/html;base64,AAAA' } })).photos, {});
 });

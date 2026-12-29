@@ -4,8 +4,10 @@ import { MAX_CENTS, cents as toCents, dayLabel, eur, euro, pushDigits, totals, t
 import { GOAL_ICONS, canRemoveMove, goalTotals, left, monthsToGo, percent, saved, sortedMoves, type Goal } from './goals';
 import { type as T } from './theme';
 import {
-  Amount, Bar, BottomAction, DangerButton, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Headline, Keypad, PrimaryButton, Screen, TintButton, TopBar, useStyles,
+  Amount, Bar, BottomAction, DangerButton, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Grid, Headline, Keypad, PrimaryButton, Screen, TintButton, TopBar, useStyles,
 } from './ui';
+
+import { useShell } from './shellContext';
 
 export type GoalDraft = Pick<Goal, 'name' | 'icon' | 'target'>;
 
@@ -14,7 +16,7 @@ export function GoalsScreen(p: {
   goals: Goal[]; settings: Settings; rates: number; notice?: React.ReactNode; onBack: () => void;
   onOpen: (id: string) => void; onNew: () => void; onPay: (id: string) => void;
 }) {
-  const { ink, muted } = useStyles();
+  const { ink, muted } = useStyles(), { page } = useShell();
   const tt = goalTotals(p.goals);
   const free = totals(p.settings, p.rates).free;
   const months = monthsToGo(tt.left, free);
@@ -33,10 +35,10 @@ export function GoalsScreen(p: {
   }
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Sparziele" />
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Sparziele" action={{ label: 'Sparziel', onPress: p.onNew }} />
       {p.notice}
       <Headline head={head} sub={sub} />
-      {p.goals.map((g) => {
+      <Grid>{p.goals.map((g) => {
         const rest = left(g);
         return (
           <Glass key={g.id} style={{ marginTop: 12, padding: 14 }}>
@@ -57,8 +59,8 @@ export function GoalsScreen(p: {
             </View>
           </Glass>
         );
-      })}
-      <TintButton label="Sparziel anlegen" icon="+" onPress={p.onNew} style={{ marginTop: 14 }} />
+      })}</Grid>
+      {page ? null : <TintButton label="Sparziel anlegen" icon="+" onPress={p.onNew} style={{ marginTop: 14 }} />}
       <Text style={[T.small, muted, { margin: 12 }]}>Einzahlungen zählen nicht als Ausgabe und ändern dein Tagesbudget nicht.</Text>
     </Screen>
   );

@@ -7,6 +7,9 @@ import { cleanTasks, type Task } from './tasks';
 import { cleanPlans, cleanVision, type Plan, type Vision } from './plans';
 import { cleanMoney, type MoneyData } from './money';
 import { cleanTimer, type TimerData } from './timer';
+import { cleanItems, type Item } from './collection';
+import { cleanDays, type DayData } from './days';
+import { cleanPrefs, type Prefs } from './prefs';
 
 // Alles bleibt auf dem Gerät. Pro Monat ein Eintrag, damit nichts zu groß wird.
 const PREFIX = 'ausgaben:';
@@ -105,6 +108,13 @@ export const loadMoney = async (): Promise<MoneyData> => cleanMoney(await loadJs
 export const saveMoney = (v: MoneyData) => saveJson('money', v);
 export const loadTimer = async (): Promise<TimerData> => cleanTimer(await loadJson('timer'));
 export const saveTimer = (v: TimerData) => saveJson('timer', v);
+export const loadItems = async (): Promise<Item[]> => cleanItems(await loadJson('items'));
+export const saveItems = (v: Item[]) => saveJson('items', v);
+export const loadDays = async (): Promise<DayData> => cleanDays(await loadJson('days'));
+export const saveDays = (v: DayData) => saveJson('days', v);
+/** Aussehen und Menü. Gehört zum Gerät, nicht in die Sicherung. */
+export const loadPrefs = async (): Promise<Prefs> => cleanPrefs(await loadJson('prefs'));
+export const savePrefs = (v: Prefs) => saveJson('prefs', v);
 /** null: noch nie gefragt, '': ohne Namen. */
 export const loadName = async (): Promise<string | null> => { const v = await loadJson('name'); return typeof v === 'string' ? v.slice(0, 40) : null; };
 export const saveName = (v: string) => saveJson('name', v);

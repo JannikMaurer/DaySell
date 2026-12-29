@@ -1,15 +1,17 @@
 // Ziele, Reisen, Projekte, Lernen, Challenges, Listen und das Vision Board.
 import React, { useEffect, useState } from 'react';
-import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
-import { MAX_CENTS, cents, eur, euro } from './logic';
+import { Image, Pressable, Text, View, type ImageSourcePropType } from 'react-native';
+import { MAX_CENTS, cents, eur, euro, plural } from './logic';
 import { shortDay } from './calendar';
-import { AREAS as LIFE, KINDS, countdown, isReached, progress, sortPlans, type Kind, type Plan, type PlanDraft, type Vision } from './plans';
+import { AREAS as LIFE, COVERS, KINDS, countdown, coverFor, isReached, progress, sortPlans, type Kind, type Plan, type PlanDraft, type Vision } from './plans';
 import { Folder } from './areas';
-import { SCRIPT, gradient, type as T } from './theme';
-import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Headline, PrimaryButton, Screen, Sheet, TintButton, TopBar, useStyles } from './ui';
+import { COVER_IMG, PICS, Picture, WHITE } from './pictures';
+import { useShell } from './shellContext';
+import { SCRIPT, SERIF, gradient, type as T } from './theme';
+import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, PrimaryButton, Screen, Sheet, TintButton, TopBar, useStyles } from './ui';
 import { DateField, dayText } from './when';
 
-const span = (p: Plan, today: string) => (p.start ? dayText(p.start, today) + (p.end && p.end !== p.start ? ` bis ${dayText(p.end, today)}` : '') : p.end ? (p.kind === 'reise' ? dayText(p.end, today) : `bis ${dayText(p.end, today)}`) : '');
+export const span = (p: Plan, today: string) => (p.start ? dayText(p.start, today) + (p.end && p.end !== p.start ? ` bis ${dayText(p.end, today)}` : '') : p.end ? (p.kind === 'reise' ? dayText(p.end, today) : `bis ${dayText(p.end, today)}`) : '');
 const status = (p: Plan) => {
   const s = progress(p);
   if (p.kind === 'challenge') return `${s.done} von ${s.all} Tagen`;
@@ -20,27 +22,32 @@ const status = (p: Plan) => {
 const SOFT = ['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135deg, #E5C2F1, #F7B9D0)', 'linear-gradient(135deg, #FBD6BF, #F3A7C4)'];
 
 /* ---------------- Alle eines Bereichs ---------------- */
+/** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
+const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.blumen, lernen: PICS.buecher, challenge: COVER_IMG.wolken, liste: PICS.blumen };
+const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.blumen, Gesundheit: COVER_IMG.kueste, Beruf: COVER_IMG.stadt, Finanzen: PICS.geschenk, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.buecher };
+
 export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode; onBack: () => void; onOpen: (id: string) => void; onNew: () => void }) {
-  const { ink, muted } = useStyles();
-  const k = KINDS[p.kind], list = sortPlans(p.plans, p.kind, p.today);
+  const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640;
+  const k = KINDS[p.kind], list = sortPlans(p.plans, p.kind, p.today), open = list.filter((x) => !isReached(x)), steps = open.flatMap((x) => x.steps), left = steps.filter((x) => !x.done).length;
+  const many: Record<Kind, [string, string]> = { ziel: ['Ziel', 'Ziele'], reise: ['Reise', 'Reisen'], projekt: ['Projekt', 'Projekte'], lernen: ['Thema', 'Themen'], challenge: ['Challenge', 'Challenges'], liste: ['Liste', 'Listen'] };
+  const head = !list.length ? k.empty : p.kind === 'liste' ? `${plural(list.length, ...many.liste)}.` : open.length ? `${plural(open.length, ...many[p.kind])} in Arbeit.` : 'Alles geschafft!';
+  const sub = !list.length ? k.hint : [left ? `${plural(left, p.kind === 'liste' ? 'Eintrag' : 'Schritt', p.kind === 'liste' ? 'Einträge' : 'Schritte')} offen` : '', open.length && open.length < list.length ? `${list.length - open.length} schon geschafft` : ''].filter(Boolean).join(', ');
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={k.title} />
+        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={k.title} action={{ label: k.add, onPress: p.onNew }} />
         {p.notice}
-        {!list.length ? (
-          <View style={{ alignItems: 'center', paddingTop: 26 }}>
-            <Folder id={p.kind} width={170} />
-            <Text accessibilityRole="header" style={[T.h1, ink, { textAlign: 'center', marginTop: 14 }]}>{k.empty}</Text>
-            <Text style={[T.body, muted, { textAlign: 'center', marginTop: 8, maxWidth: 320 }]}>{k.hint}</Text>
-          </View>
-        ) : null}
-        {list.map((x) => {
+        <Picture source={HERO[p.kind]} height={big ? 230 : list.length ? 170 : 220} style={{ marginTop: 10, borderRadius: 32 }}>
+          <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: big ? 36 : 27, lineHeight: big ? 45 : 34 }]}>{head}</Text>
+          {sub ? <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginTop: 2, maxWidth: 520 }]}>{sub}</Text> : null}
+        </Picture>
+        {!list.length ? <View style={{ alignItems: 'center', paddingTop: 26 }}><Folder id={p.kind} width={150} /></View> : null}
+        <Grid max={3} min={290}>{list.map((x) => {
           const s = progress(x), img = x.img ? p.photos[x.img] : undefined, info = [countdown(x, p.today), x.kind === 'ziel' ? x.area : '', status(x)].filter(Boolean).join(', ');
           return (
             <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={[x.title, info, s.pct ? `${s.pct} %` : ''].filter(Boolean).join(', ')} onPress={() => p.onOpen(x.id)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
               <Glass style={{ marginTop: 12 }}>
-                {img ? <Image source={{ uri: img }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: 150 }} /> : null}
+                {img || x.kind === 'ziel' ? <View style={{ width: '100%', height: img || big ? 170 : 110 }}><Image source={img ? { uri: img } : LIFE_IMG[x.area]} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /></View> : null}
                 <View style={{ padding: 16 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
                     <Text style={[T.h2, ink, { flex: 1 }]}>{x.title}</Text>
@@ -52,7 +59,7 @@ export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<strin
               </Glass>
             </Pressable>
           );
-        })}
+        })}</Grid>
       </Screen>
       <BottomAction><PrimaryButton label={k.add} onPress={p.onNew} /></BottomAction>
     </View>
@@ -124,7 +131,7 @@ const LENGTHS = [7, 14, 21, 30, 66, 100];
 export function PlanEditScreen(p: {
   kind: Kind; plan?: Plan; photos: Record<string, string>; today: string; onPhoto: () => Promise<string | null>; onCancel: () => void; onSave: (d: PlanDraft) => void; onDelete?: () => void;
 }) {
-  const { ink, red } = useStyles();
+  const { t, ink, red } = useStyles();
   const old = p.plan, k = KINDS[p.kind], trip = p.kind === 'reise';
   const [title, setTitle] = useState(old?.title ?? '');
   const [area, setArea] = useState(old?.area ?? LIFE[0]);
@@ -134,13 +141,14 @@ export function PlanEditScreen(p: {
   const [days, setDays] = useState(String(old?.days || 30));
   const [note, setNote] = useState(old?.note ?? '');
   const [img, setImg] = useState<string | null>(old?.img ?? null);
+  const [cover, setCover] = useState(old?.cover ?? '');
   const [err, setErr] = useState('');
   const amount = cents(money), n = parseInt(days, 10) || 0;
   const badMoney = amount < 0 || amount > MAX_CENTS, badDays = p.kind === 'challenge' && (n < 1 || n > 366);
   const ok = !!title.trim() && !badMoney && !badDays;
   // Ohne Warten aufrufen: Der Browser öffnet die Fotoauswahl nur direkt beim Tippen.
   const pick = () => { setErr(''); p.onPhoto().then((id) => { if (id) setImg(id); }).catch((e) => setErr(e instanceof Error ? e.message : 'Das Foto ließ sich nicht laden.')); };
-  const save = () => ok && p.onSave({ kind: p.kind, title, area, start: trip ? start : null, end, money: trip ? amount : 0, note, img, days: p.kind === 'challenge' ? n : 0, steps: old?.steps ?? [] });
+  const save = () => ok && p.onSave({ kind: p.kind, title, area, start: trip ? start : null, end, money: trip ? amount : 0, note, img, cover: trip ? cover : '', days: p.kind === 'challenge' ? n : 0, steps: old?.steps ?? [] });
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
@@ -163,10 +171,22 @@ export function PlanEditScreen(p: {
           </Card>
         ) : null}
         {p.kind !== 'liste' ? (
-          <Card title="Foto">
+          <Card title={trip ? 'Titelbild' : 'Foto'}>
             {img && p.photos[img] ? <Image source={{ uri: p.photos[img] }} resizeMode="cover" accessibilityLabel="Ausgewähltes Foto" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18, marginTop: 8 }} /> : null}
+            {trip && !(img && p.photos[img]) ? (
+              <View role="radiogroup" aria-label="Titelbild" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                {COVERS.map((c) => {
+                  const on = c.id === coverFor({ cover, title });
+                  return (
+                    <Pressable key={c.id} role="radio" aria-checked={on} accessibilityLabel={c.name} onPress={() => setCover(c.id)} style={({ pressed }) => [{ width: '23%', flexGrow: 1, aspectRatio: 1.35, borderRadius: 16, borderWidth: 3, borderColor: on ? t.accent : 'transparent', padding: 2 }, pressed && { opacity: 0.7 }]}>
+                      <View style={{ flex: 1, borderRadius: 11, overflow: 'hidden' }}><Image source={COVER_IMG[c.id]} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /></View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-              <TintButton label={img ? 'Anderes Foto' : 'Foto aussuchen'} onPress={pick} />
+              <TintButton label={img ? 'Anderes Foto' : trip ? 'Eigenes Foto' : 'Foto aussuchen'} onPress={pick} />
               {img ? <TintButton label="Foto entfernen" onPress={() => setImg(null)} /> : null}
             </View>
             {err ? <Text accessibilityRole="alert" style={[T.small, red, { marginTop: 8, fontWeight: '600' }]}>{err}</Text> : null}
@@ -190,7 +210,7 @@ export function VisionScreen(p: {
   const [edit, setEdit] = useState<{ id?: string; text: string; img: string | null } | null>(null);
   const [err, setErr] = useState('');
   const [ratio, setRatio] = useState<Record<string, number>>({});
-  const width = (Math.min(useWindowDimensions().width, 560) - 28 - 10) / 2;
+  const { inner, page } = useShell(), n = inner >= 1000 ? 5 : inner >= 860 ? 4 : inner >= 600 ? 3 : 2, width = (inner - 10 * (n - 1)) / n;
   useEffect(() => {
     for (const v of p.items) {
       const uri = v.img && p.photos[v.img];
@@ -198,16 +218,16 @@ export function VisionScreen(p: {
     }
   }, [p.items, p.photos]);
   const pick = () => { setErr(''); p.onPhoto().then((id) => { if (id) setEdit((e) => ({ id: e?.id, text: e?.text ?? '', img: id })); }).catch((e) => setErr(e instanceof Error ? e.message : 'Das Foto ließ sich nicht laden.')); };
-  // Zwei Spalten wie bei Pinterest: Das nächste Bild kommt immer dorthin, wo noch mehr Platz ist.
-  const cols: Vision[][] = [[], []], high = [0, 0];
+  // Spalten wie bei Pinterest: Das nächste Bild kommt immer dorthin, wo noch am meisten Platz ist.
+  const cols: Vision[][] = Array.from({ length: n }, () => []), high = cols.map(() => 0);
   for (const v of p.items) {
-    const c = high[0] <= high[1] ? 0 : 1;
+    const c = high.indexOf(Math.min(...high));
     cols[c].push(v);
     high[c] += v.img ? width / (ratio[v.img] ?? 1) + (v.text ? 50 : 10) : 150;
   }
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Vision Board" />
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Vision Board" action={{ label: 'Bild', onPress: pick }} />
       {p.notice}
       {!p.items.length ? (
         <View style={{ alignItems: 'center', paddingTop: 26 }}>
@@ -216,8 +236,8 @@ export function VisionScreen(p: {
           <Text style={[T.body, muted, { textAlign: 'center', marginTop: 8, maxWidth: 320 }]}>Sammle hier Bilder und Sprüche. Deine Fotos bleiben auf diesem Gerät.</Text>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        <PrimaryButton small label="Bild dazu" onPress={pick} style={{ flex: 1 }} />
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14, maxWidth: page ? 170 : undefined }}>
+        {page ? null : <PrimaryButton small label="Bild dazu" onPress={pick} style={{ flex: 1 }} />}
         <GlassButton label="Spruch dazu" onPress={() => { setErr(''); setEdit({ text: '', img: null }); }} style={{ flex: 1 }} />
       </View>
       {err ? <Text accessibilityRole="alert" style={[T.small, red, { margin: 8, fontWeight: '600' }]}>{err}</Text> : null}

@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MONTHS, envName, euro, type Settings } from './logic';
 import { lastMonths, review, type Months } from './stats';
 import { type as T } from './theme';
-import { Bar, Glass, Headline, MonthNav, Screen, GlassButton, useStyles } from './ui';
+import { Bar, Glass, GlassButton, Grid, Headline, MonthNav, PageHead, Screen, useStyles } from './ui';
+import { useShell } from './shellContext';
 
 const CHART = 120;
 
@@ -11,7 +12,7 @@ export function ReviewScreen(p: {
   settings: Settings; months: Months; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void;
   onPrev: () => void; onNext: () => void; canNext: boolean; onMonth: (y: number, m: number) => void;
 }) {
-  const { t, ink, muted } = useStyles();
+  const { t, ink, muted } = useStyles(), { page } = useShell();
   const now = new Date();
   const r = review(p.settings, p.months, p.vy, p.vm, now);
   // Das Diagramm endet immer beim laufenden Monat, außer man blättert weiter zurück.
@@ -26,7 +27,7 @@ export function ReviewScreen(p: {
   let sub = '';
   if (r.prev != null) {
     const diff = r.spent - r.prev;
-    sub = diff === 0 ? `Genauso viel wie ${prevName}.` : `Das sind ${euro(Math.abs(diff))} ${diff < 0 ? 'weniger' : 'mehr'} als ${prevName}.`;
+    sub = `${diff === 0 ? 'Genauso viel wie' : `Das sind ${euro(Math.abs(diff))} ${diff < 0 ? 'weniger' : 'mehr'} als`} ${prevName}${r.prevDay ? '' : '.'}`;
   }
 
   const facts: [string, string][] = r.spent ? [['Durchschnitt pro Tag', euro(r.perDay)]] : [];
@@ -36,14 +37,16 @@ export function ReviewScreen(p: {
 
   return (
     <Screen>
+      {page ? <PageHead /> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <GlassButton label="Zurück" onPress={p.onBack} />
+        {page ? null : <GlassButton label="Zurück" onPress={p.onBack} />}
         <MonthNav label={MONTHS[p.vm] + year} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />
       </View>
       {p.notice}
       <Headline head={head} sub={sub} />
 
-      <Glass style={{ marginTop: 16, padding: 16, paddingBottom: 10 }}>
+      <Grid min={340} max={2}>
+      <Glass style={{ marginTop: page ? 12 : 16, padding: 16, paddingBottom: 10 }}>
         <Text style={[T.h2, ink]}>Ausgaben pro Monat</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
           {bars.map((b) => {
@@ -110,6 +113,7 @@ export function ReviewScreen(p: {
           ))}
         </Glass>
       ) : null}
+      </Grid>
     </Screen>
   );
 }

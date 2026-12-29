@@ -1,10 +1,12 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { euro } from './logic';
 import { gradient, useTheme, type as T } from './theme';
+import { PAGE, useShell } from './shellContext';
+import { sectionById } from './sections';
 
 // Weichzeichner auf dem iPhone und im Browser (Safari kann das), Android ohne.
 const BLUR = Platform.OS === 'ios' || Platform.OS === 'web';
@@ -119,6 +121,30 @@ const ICONS = {
   back: 'M15 18l-6-6 6-6',
   next: 'M9 18l6-6-6-6',
   close: 'M6 6l12 12M18 6L6 18',
+  menu: 'M4 7h16M4 12h16M4 17h11',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.500 20.500l-4.500-4.500',
+  bell: 'M18 9a6 6 0 0 0-12 0c0 6.500-2.500 8-2.500 8h17S18 15.500 18 9M10 20.500a2.200 2.200 0 0 0 4 0',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
+  moon: 'M20.500 14.500A8.500 8.500 0 1 1 9.500 3.500a7 7 0 0 0 11 11z',
+  week: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM12 4v16M6 8.500h3M6 12h3M15 8.500h3M15 12h3M15 15.500h3',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  sliders: 'M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4',
+  receipt: 'M6 3h12v18l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500L6 21zM9 8h6M9 12h6',
+  coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15 9a4 4 0 1 0 0 6M8 11h5M8 13.500h5',
+  trend: 'M3 7l6 6 4-4 8 8M21 11v6h-6',
+  chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
+  image: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.500 7.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zM21 15l-5-5L5 20',
+  cap: 'M12 4L1.500 9.500 12 15l10.500-5.500zM6 12v5c0 1.500 3 3 6 3s6-1.500 6-3v-5M22.500 9.500V15',
+  pen: 'M4 20l1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19zM14.500 6.500l3 3',
+  gift: 'M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.500h18V11H3zM12 7.500V21M12 7.500c-5 0-5-4.500-2.500-4.500S12 7.500 12 7.500zM12 7.500c5 0 5-4.500 2.500-4.500S12 7.500 12 7.500z',
+  book: 'M12 6.500C10 5 7 4.500 3 4.500V18.500c4 0 7 .5 9 2 2-1.500 5-2 9-2V4.500c-4 0-7 .5-9 2zM12 6.500v14',
+  list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01',
+  plane: 'M21 3L10 14M21 3l-6.500 18-4.500-7L3 9.500z',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 2.500h9a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
+  flame: 'M12 2.500c1 4 6 6 6 11.500a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5 .3 1.800 1.200 2.800 2 3 .8-3-.5-6 1.500-9.500z',
+  link: 'M10 14a4.500 4.500 0 0 0 6.400 0l3-3A4.500 4.500 0 0 0 13 4.600l-1 1M14 10a4.500 4.500 0 0 0-6.400 0l-3 3A4.500 4.500 0 0 0 11 19.400l1-1',
+  hide: 'M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9.500 4v16M16 9.500L13.500 12l2.500 2.500',
+  down: 'M6 9l6 6 6-6',
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -195,22 +221,78 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
   );
 }
 
-/** Kopfzeile: links, Titel mittig, rechts. */
-export function TopBar({ left, title, right }: { left?: React.ReactNode; title?: string; right?: React.ReactNode }) {
-  const t = useTheme();
+/** Kopfzeile: links, Titel mittig, rechts. Seiten aus dem Menü bekommen am iPad und Laptop den großen Kopf mit action als Taste. */
+export function TopBar({ left, title, right, action }: { left?: React.ReactNode; title?: string; right?: React.ReactNode; action?: { label: string; onPress: () => void } }) {
+  const t = useTheme(), shell = useShell();
+  if (shell.page) return <PageHead action={action} />;
+  const menu = !right && !!shell.section;
+  right ??= menu ? <IconButton accessibilityLabel="Menü" onPress={shell.onMenu}><Icon name="menu" color={t.ink} /></IconButton> : undefined;
   return (
     <View style={styles.top}>
       <View style={styles.side}>{left}</View>
       {title ? (
-        <Text numberOfLines={2} style={[T.h2, { color: t.ink, flex: 1, textAlign: 'center' }]}>
+        <Text numberOfLines={2} style={[T.h2, { color: t.ink, flex: 1, minWidth: 0, textAlign: 'center' }]}>
           {title}
         </Text>
       ) : (
         <View style={{ flex: 1 }} />
       )}
-      <View style={[styles.side, { alignItems: 'flex-end' }, !right && { minWidth: 40 }]}>{right}</View>
+      <View style={[styles.side, { alignItems: 'flex-end' }, !right && { minWidth: 40 }, menu && shell.room < 360 && { minWidth: 44 }]}>{right}</View>
     </View>
   );
+}
+
+/** Kopf einer Seite aus dem Menü. Am iPad und Laptop groß mit Suche, Glocke und Hell/Dunkel, am Handy eine Zeile. */
+export function PageHead({ title, action }: { /** Statt des Namens aus dem Menü. */ title?: string; /** Statt „Neu“. */ action?: { label: string; onPress: () => void } }) {
+  const { t, ink, muted } = useStyles(), shell = useShell();
+  if (!shell.section) return null;
+  const s = sectionById(shell.section);
+  const tool = (label: string, icon: IconName, onPress: () => void, badge = 0) => (
+    <View>
+      <IconButton accessibilityLabel={badge ? `${label}, ${badge} neu` : label} onPress={onPress}><Icon name={icon} color={t.ink} size={21} /></IconButton>
+      {badge ? <View pointerEvents="none" style={[styles.badge, { left: undefined, marginLeft: 0, right: -3, top: -3, backgroundColor: t.btn }]}><Text style={{ color: t.btnText, fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text></View> : null}
+    </View>
+  );
+  if (!shell.page) {
+    return (
+      <View style={styles.top}>
+        {tool('Menü', 'menu', shell.onMenu)}
+        <Text accessibilityRole="header" numberOfLines={1} style={[T.h2, ink, { flex: 1, textAlign: 'center' }]}>{title ?? s.title}</Text>
+        {tool('Suche', 'search', shell.onSearch)}
+      </View>
+    );
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8, minHeight: 64 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text accessibilityRole="header" numberOfLines={1} style={[T.h1, ink, { fontSize: 32, lineHeight: 39 }]}>{title ?? s.title}</Text>
+        <Text numberOfLines={1} style={[T.body, muted]}>{s.sub}</Text>
+      </View>
+      <PrimaryButton small icon="+" label={action?.label ?? 'Neu'} onPress={action?.onPress ?? shell.onNew} />
+      {shell.form === 'rail' || ['home', 'today', 'week', 'month', 'year'].includes(shell.section) ? null : <GlassButton label="Heute" onPress={shell.onToday} />}
+      {tool('Suche', 'search', shell.onSearch)}
+      {tool('Erinnerungen', 'bell', shell.onBell, shell.bell)}
+      {tool(t.dark ? 'Hell anzeigen' : 'Dunkel anzeigen', t.dark ? 'sun' : 'moon', shell.onLook)}
+    </View>
+  );
+}
+
+/** Karten nebeneinander, soweit Platz ist. Jede Karte rückt in die nächste Spalte, so bleiben keine Löcher. */
+export function Grid({ min = 300, max = 3, gap = 14, width, children }: { min?: number; max?: number; gap?: number; /** Verfügbare Breite, sonst die der Seite. */ width?: number; children: React.ReactNode }) {
+  const { inner } = useShell(), list = React.Children.toArray(children);
+  const n = Math.max(1, Math.min(max, Math.floor(((width ?? inner) + gap) / (min + gap))));
+  if (n === 1) return <>{list}</>;
+  return (
+    <View style={{ flexDirection: 'row', gap }}>
+      {Array.from({ length: n }, (_, c) => <View key={c} style={{ flex: 1, minWidth: 0 }}>{list.filter((_, i) => i % n === c)}</View>)}
+    </View>
+  );
+}
+/** Zwei feste Spalten ab der Breite from, darunter untereinander. */
+export function Split({ from = 640, ratio = 1, left, right, gap = 16, width }: { from?: number; /** Breite links im Verhältnis zu rechts. */ ratio?: number; left: React.ReactNode; right: React.ReactNode; gap?: number; width?: number }) {
+  const { inner } = useShell();
+  if ((width ?? inner) < from) return <>{left}{right}</>;
+  return <View style={{ flexDirection: 'row', gap }}><View style={{ flex: ratio, minWidth: 0 }}>{left}</View><View style={{ flex: 1, minWidth: 0 }}>{right}</View></View>;
 }
 
 export function Bar({ pct, over }: { pct: number; over?: boolean }) {
@@ -230,12 +312,12 @@ export const useStyles = () => {
 /** Höhe der Leiste unten samt Abstand. Bildschirme mit Leiste lassen so viel Platz frei. */
 export const TAB_SPACE = 100;
 
-export function Screen({ children, bottomSpace = 24, maxWidth = 560 }: { children: React.ReactNode; bottomSpace?: number; maxWidth?: number }) {
-  const insets = useSafeAreaInsets();
+export function Screen({ children, bottomSpace = 24, maxWidth = 560, full }: { children: React.ReactNode; bottomSpace?: number; maxWidth?: number; /** Unterseite, die am iPad und Laptop die ganze Breite nutzt. */ full?: boolean }) {
+  const insets = useSafeAreaInsets(), { page: isPage, wide } = useShell(), page = isPage || (wide && !!full);
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + bottomSpace, paddingHorizontal: 14, maxWidth, width: '100%', alignSelf: 'center' }}
+      contentContainerStyle={{ paddingTop: insets.top + (wide ? 18 : 8), paddingBottom: insets.bottom + (page ? 32 : bottomSpace), paddingHorizontal: page ? 28 : 14, maxWidth: page ? PAGE + 56 : maxWidth, width: '100%', alignSelf: 'center' }}
     >
       {children}
     </ScrollView>
@@ -244,7 +326,8 @@ export function Screen({ children, bottomSpace = 24, maxWidth = 560 }: { childre
 
 /** Hauptaktion, die unten stehen bleibt, während der Rest scrollt. */
 export function BottomAction({ children }: { children: React.ReactNode }) {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), { page } = useShell();
+  if (page) return null; // steht dort oben im Kopf
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(insets.bottom, 14), alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: 532 }}>{children}</View>
@@ -330,12 +413,24 @@ export function Switch({ label, hint, on, onChange }: { label: string; hint?: st
 }
 
 /** Auswahl, die von unten über den Bildschirm kommt. Tippen daneben schließt sie. */
+/** Offene Blätter, das oberste zuletzt. */
+const sheets: { close: () => void }[] = [];
 export function Sheet({ title, text, onClose, children }: { title: string; text?: string; onClose: () => void; children: React.ReactNode }) {
   const { t, ink, muted } = useStyles();
-  const insets = useSafeAreaInsets();
+  const insets = useSafeAreaInsets(), { wide } = useShell();
+  // Escape schließt auch dann, wenn der Cursor in einem Feld steht. Felder geben Tasten sonst nicht weiter.
+  const me = useRef({ close: onClose });
+  me.current.close = onClose;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const own = me.current, on = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.isComposing && sheets[sheets.length - 1] === own) { e.preventDefault(); e.stopPropagation(); own.close(); } };
+    sheets.push(own);
+    window.addEventListener('keydown', on, true);
+    return () => { sheets.splice(sheets.indexOf(own), 1); window.removeEventListener('keydown', on, true); };
+  }, []);
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', padding: 10, paddingTop: Math.max(insets.top, 10), paddingBottom: Math.max(insets.bottom, 10) }}>
+      <View style={{ flex: 1, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center', padding: 10, paddingTop: Math.max(insets.top, 10), paddingBottom: Math.max(insets.bottom, 10) }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(29,9,21,0.5)' }]} />
         <View style={{ width: '100%', maxWidth: 540, maxHeight: '100%', borderRadius: 32, overflow: 'hidden', backgroundColor: t.bg, borderWidth: 1, borderColor: t.edge }}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 18, gap: 10 }} keyboardShouldPersistTaps="handled">

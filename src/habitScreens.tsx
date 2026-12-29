@@ -8,8 +8,10 @@ import {
 import { shiftMonth } from './stats';
 import { type as T } from './theme';
 import {
-  Bar, BottomAction, DangerButton, Emoji, EmojiPicker, Glass, GlassButton, Headline, Icon, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles,
+  Bar, BottomAction, DangerButton, Emoji, EmojiPicker, Glass, GlassButton, Grid, Headline, Icon, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles,
 } from './ui';
+
+import { useShell } from './shellContext';
 
 const daysText = (n: number) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
 
@@ -40,7 +42,7 @@ export function HabitsScreen(p: {
   data: HabitData; today: string; notice?: React.ReactNode; onBack: () => void;
   onToggle: (id: string, date: string) => void; onOpen: (id: string) => void; onNew: () => void; onIdea: (d: HabitDraft) => void;
 }) {
-  const { t, ink, muted } = useStyles();
+  const { t, ink, muted } = useStyles(), { page } = useShell();
   const { habits } = p.data;
   const st = todayState(p.data, p.today);
   let head: string, sub = longDay(p.today);
@@ -57,13 +59,13 @@ export function HabitsScreen(p: {
 
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Gewohnheiten" />
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Gewohnheiten" action={{ label: 'Gewohnheit', onPress: p.onNew }} />
       {p.notice}
       <Headline head={head} sub={sub} />
-      {st.due ? <View style={{ marginHorizontal: 6, marginTop: 6 }}><Bar pct={(st.done / st.due) * 100} /></View> : null}
+      {st.due ? <View style={{ marginHorizontal: 6, marginTop: 6, maxWidth: 560 }}><Bar pct={(st.done / st.due) * 100} /></View> : null}
 
       {!habits.length ? (
-        <Glass style={{ marginTop: 16, padding: 10 }}>
+        <Glass style={{ marginTop: 16, padding: 10, maxWidth: 640 }}>
           {HABIT_IDEAS.map((d) => (
             <Pressable key={d.name} accessibilityRole="button" accessibilityLabel={`${d.name} hinzufügen`} onPress={() => p.onIdea(d)} style={({ pressed }) => [s.idea, pressed && { opacity: 0.6 }]}>
               <Emoji icon={d.icon} />
@@ -77,7 +79,7 @@ export function HabitsScreen(p: {
         </Glass>
       ) : null}
 
-      {order.map((h) => {
+      <Grid>{order.map((h) => {
         const done = doneDays(p.data, h.id);
         const n = streak(h, done, p.today);
         const doneToday = done.has(p.today);
@@ -121,8 +123,8 @@ export function HabitsScreen(p: {
             </View>
           </Glass>
         );
-      })}
-      <TintButton label="Eigene Gewohnheit anlegen" icon="+" onPress={p.onNew} style={{ marginTop: 14 }} />
+      })}</Grid>
+      {page ? null : <TintButton label="Eigene Gewohnheit anlegen" icon="+" onPress={p.onNew} style={{ marginTop: 14 }} />}
     </Screen>
   );
 }

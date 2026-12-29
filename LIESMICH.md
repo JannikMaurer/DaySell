@@ -1,13 +1,19 @@
-# Ausgaben – App für iPhone und Android
+# Ausgaben – Planer für Laptop, iPad und Handy
 
 Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit Expo).
-Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
+Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 
+- **Menü und Größen:** Auf Laptop und iPad quer steht links das Menü mit den Abteilungen Mein Headquarter, Finanzen,
+  Lifestyle, Mein Leben, Ziele & Wachstum und Ausbildung. Es lässt sich einklappen. Auf dem iPad hochkant ist es eine
+  schmale Leiste, auf dem Handy öffnet es sich über den Knopf oben, dazu gibt es unten die Tab-Leiste.
 - **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Heute steht in zwei
   Karten: oben Arbeit, Berufsschule oder Urlaub mit dem Ort aus dem Kalender, darunter alles Private.
 - **Assistent:** Auf Start einen Satz ansagen (Mikrofon der Tastatur) oder tippen, etwa „Klausur Mathe am
   3. Februar um 9 Uhr“. Die App erkennt Art, Tag, Uhrzeit, Ort und Wiederholung, auch mehrere Termine auf
   einmal, und zeigt alles vor dem Eintragen. Das läuft auf dem Gerät, ohne Internet.
+- **Heute:** ein Tagesblatt mit den drei wichtigsten Dingen, Stundenplan, Aufgaben, Gewohnheiten und Ausgaben.
+- **Wochenplaner:** die Woche als Doppelseite mit Wochenzielen, umschaltbar auf den Stundenplan.
+- **Suche:** findet Termine, Aufgaben, Reisen, Bücher und mehr, am Laptop auch mit Strg K oder ⌘ K.
 - **Kalender:** Jahr, Monat, Woche, Tag und Liste. Im Monat steht auf jedem Feld, was ansteht. Die Tage sind
   getönt: Berufsschule rosa, Arbeit blau, Seminar gelb, Urlaub grün. Termine mit Uhrzeit, ganztägig oder über mehrere
   Tage, mit Kategorie, Ort, Notiz und Wiederholung (auch „alle 2 Wochen“ oder „am letzten
@@ -23,7 +29,11 @@ Alle Daten bleiben auf deinem Handy, und die App läuft auch ohne Internet.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
   Sparziele und Rückblick.
 - **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist.
-- **Vision Board, Ziele, Reisen, Projekte, Lernen, Challenges, Listen und Gewohnheiten.**
+- **Reisen:** mit Titelbild, Countdown, Packliste, eigenen Fotos und Reisebudget. Die Kosten einer Reise zählen nur
+  dort, nicht im Monatsbudget.
+- **Bucketlist, Wunschliste, Buchliste:** Einträge abhaken, mit Bild, Link und Notiz, Wünsche mit Preis, Bücher mit
+  Autor und Sternen. „Mehrere auf einmal“ übernimmt eine eingefügte Liste, zum Beispiel aus den Notizen.
+- **Vision Board, Ziele, Projekte, Lernen, Challenges, Listen und Gewohnheiten.**
 - **Sicherung:** alles zusammen, auch Fotos, als eine Datei speichern und wieder einlesen.
 
 ## Als App auf dem iPhone-Home-Bildschirm (kostenlos, empfohlen)
@@ -52,6 +62,10 @@ GitHub veröffentlicht jede Änderung am Code automatisch dort
 
 Jede Änderung am Code auf GitHub veröffentlicht Netlify automatisch neu. Die App
 holt sich die neue Version beim nächsten Öffnen mit Internet.
+
+**Auf dem Laptop:** Die Adresse im Browser öffnen, am besten als Lesezeichen. In Chrome und Edge lässt sie sich auch
+als App installieren. **Die Geräte gleichen sich nicht ab.** Mit der Sicherung (siehe unten) nimmst du deine Daten
+mit: auf dem Handy speichern, die Datei auf den Laptop holen, dort einlesen.
 
 **Wichtig zu deinen Daten:** Sie liegen nur in der Home-Bildschirm-App auf dem
 iPhone. Wenn du das Symbol löschst, sind sie weg. In Safari selbst (ohne Symbol)
@@ -128,8 +142,14 @@ eigenständige App mit eigenem Symbol:
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
+| `src/menu.tsx`, `src/sections.ts`, `src/shellContext.ts` | Menü, Abteilungen, Aufteilung für Handy, iPad und Laptop |
+| `src/todayScreen.tsx`, `src/weekBook.tsx`, `src/book.tsx`, `src/days.ts` | Heute, Wochenplaner, Tages- und Wochennotizen |
+| `src/tripScreens.tsx`, `src/pictures.tsx`, `assets/bilder/` | Reisen und Bilder |
+| `src/collection.ts`, `src/itemScreens.tsx` | Bucketlist, Wunschliste, Buchliste |
+| `src/search.ts`, `src/searchSheet.tsx` | Suche über alles |
+| `src/donut.tsx`, `src/prefs.ts` | Ringdiagramm, Aussehen und Menü merken |
 | `src/homeScreen.tsx`, `src/areas.tsx`, `src/script.ts` | Start, Ordner, Größe der Schreibschrift |
-| `src/credits.ts` | Bildnachweis für die Fellfotos |
+| `src/credits.ts` | Bildnachweis für alle Fotos |
 | `src/screens.tsx`, `src/moneyScreens.tsx`, `src/reviewScreen.tsx` | Finanzen und Begrüßung |
 | `src/calendarScreen.tsx`, `src/timeline.tsx`, `src/eventScreens.tsx`, `src/when.tsx` | Kalender, Stundenplan, Termine, Datum und Uhrzeit wählen |
 | `src/*Screen.tsx`, `src/*Screens.tsx` | die anderen Bereiche |
@@ -144,7 +164,7 @@ eigenständige App mit eigenem Symbol:
 | `app.config.js` | Unterordner für die Web-Version (`EXPO_BASE_URL`) |
 | `netlify.toml` | Einstellungen für die Veröffentlichung auf Netlify |
 
-Hell und dunkel folgen automatisch der Einstellung des Handys.
+Hell und dunkel folgen der Einstellung des Geräts, in den Einstellungen lässt sich eins fest wählen.
 Auf dem iPhone sind die Flächen weichgezeichnetes Glas, auf Android etwas dichter
 und ohne Weichzeichner, weil Android das nicht überall gleich gut kann.
 

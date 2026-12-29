@@ -240,7 +240,7 @@ test('Sicherung enthält Termine, ältere Dateien bleiben lesbar', () => {
   assert.equal(describeBackup(b), '1 Ausgabe und 1 Termin');
   const { calendar, ...old } = JSON.parse(JSON.stringify(makeBackup(data)));
   assert.deepEqual(parseBackup(JSON.stringify({ ...old, version: 2 })).calendar.events, []);
-  assert.throws(() => parseBackup(JSON.stringify({ ...old, version: 5 })), /neueren Version/);
+  assert.throws(() => parseBackup(JSON.stringify({ ...old, version: 6 })), /neueren Version/);
   const m = mergeCalendar({ ...emptyCalendar(), events: [make({ title: 'Alt' }), make({}, 'z')] }, b.calendar);
   assert.deepEqual(m.events.map((e) => e.id + e.title), ['zTest', 'aTest']);
 });

@@ -6,7 +6,7 @@ import { clock, relDay, ruleText, shortDay, weekday, type Rule } from './calenda
 import { sortDays } from './habits';
 import { GROUPS, board, type Task, type TaskDraft, type TaskItem } from './tasks';
 import { type as T } from './theme';
-import { BottomAction, Card, CheckRow, Chip, Choice, DangerButton, Field, Glass, GlassButton, Headline, Icon, PrimaryButton, Screen, Switch, TAB_SPACE, TintButton, TopBar, useStyles } from './ui';
+import { BottomAction, Card, CheckRow, Chip, Choice, DangerButton, Field, Glass, GlassButton, Grid, Headline, Icon, PageHead, PrimaryButton, Screen, Switch, TAB_SPACE, TintButton, TopBar, useStyles } from './ui';
 import { DateField, RuleFields, TimeGrid } from './when';
 
 /** „Morgen, 10:00 Uhr, Haushalt“ */
@@ -17,7 +17,7 @@ export function taskInfo(i: TaskItem, today: string, withDay = true): string {
 
 export function TasksScreen(p: {
   tasks: Task[]; today: string; notice?: React.ReactNode;
-  onToggle: (id: string, day: string | null) => void; onOpen: (id: string) => void; onQuick: (title: string, group?: string) => void; onCatchUp: () => void; onClearDone: () => void;
+  onToggle: (id: string, day: string | null) => void; onOpen: (id: string) => void; onQuick: (title: string, group?: string) => void; onCatchUp: () => void; onClearDone: () => void; onNew: () => void;
 }) {
   const { t, ink, muted } = useStyles();
   const [text, setText] = useState('');
@@ -37,9 +37,10 @@ export function TasksScreen(p: {
   ));
   return (
     <Screen bottomSpace={TAB_SPACE}>
+      <PageHead action={{ label: 'Aufgabe', onPress: p.onNew }} />
       {p.notice}
       <Headline head={head} sub={sub} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16, maxWidth: 640 }}>
         <TextInput
           value={text} onChangeText={setText} maxLength={200} placeholder="Neue Aufgabe für heute" placeholderTextColor={t.faint} accessibilityLabel="Neue Aufgabe für heute" returnKeyType="done" onSubmitEditing={add} blurOnSubmit={false}
           style={{ flex: 1, minWidth: 0, height: 50, borderRadius: 25, borderWidth: 1, paddingHorizontal: 18, fontSize: 16, backgroundColor: t.field, borderColor: t.edge, color: t.ink }}
@@ -54,6 +55,7 @@ export function TasksScreen(p: {
           {used.map((g) => <Chip key={g} label={g} selected={g === filter} onPress={() => setGroup(g)} />)}
         </ScrollView>
       ) : null}
+      <Grid min={320}>
       {b.late.length ? <Card title="Überfällig" right={<TintButton label="Alle auf heute" onPress={p.onCatchUp} />}>{rows(b.late, true)}</Card> : null}
       {b.today.length ? <Card title="Heute">{rows(b.today, false)}</Card> : null}
       {b.later.length ? <Card title="Demnächst">{rows(b.later, true)}</Card> : null}
@@ -68,6 +70,7 @@ export function TasksScreen(p: {
           {showDone && b.done.some((i) => !i.task.rule) ? <TintButton label="Erledigte löschen" onPress={p.onClearDone} style={{ marginTop: 8, marginBottom: 4 }} /> : null}
         </Glass>
       ) : null}
+      </Grid>
     </Screen>
   );
 }

@@ -9,10 +9,12 @@ import { search, suggestions } from './stats';
 import { lastDay, type Occ } from './calendar';
 import { EventRow, leadOf } from './calendarScreen';
 import { Greeting } from './homeScreen';
+import { Donut, slices } from './donut';
+import { useShell } from './shellContext';
 import { type as T } from './theme';
 import {
   Amount, Bar, BottomAction, Chip, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, Keypad, MonthNav, PrimaryButton,
-  Screen, TAB_SPACE, TintButton, TopBar, useStyles,
+  Card, Grid, PageHead, Screen, Split, TAB_SPACE, TintButton, TopBar, useStyles,
 } from './ui';
 
 /* ---------------- Begrüßung ---------------- */
@@ -71,10 +73,10 @@ export function Overview(p: {
   /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
   soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
   /** Rechnungen, Schulden und Sparziele mit einer kurzen Angabe. */
-  tiles: { label: string; value: string; onPress: () => void }[]; onBackup: () => void;
+  tiles: { label: string; value: string; onPress: () => void }[]; onBackup: () => void; /** Raten für Schulden pro Monat */ rates: number;
 }) {
   const { t, ink, muted, red } = useStyles();
-  const narrow = useWindowDimensions().width < 360;
+  const { page, room } = useShell(), narrow = room < 360;
   const c = calc(p.settings, p.list, p.vy, p.vm);
   let head: string, sub: string, over = false;
   if (!c.budget) {
@@ -95,25 +97,27 @@ export function Overview(p: {
   const recent = sorted(p.list).slice(0, 3);
   const yearSuffix = p.vy !== new Date().getFullYear() ? ` ${p.vy}` : '';
 
-  return (
-      <Screen bottomSpace={TAB_SPACE}>
-        <View style={s.row}>
-          <MonthNav label={MONTHS[p.vm] + yearSuffix} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />
-          <View style={[s.row, { gap: 8 }]}>
-            {c.cur && !narrow ? (
-              <Glass radius={22} style={{ height: 44, paddingHorizontal: 14, justifyContent: 'center' }}>
-                <Text style={[T.small, ink, { fontWeight: '500' }]}>Noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</Text>
-              </Glass>
-            ) : null}
-            <IconButton accessibilityLabel="Budget einrichten" onPress={p.onSetup}><Icon name="gear" color={t.ink} /></IconButton>
-          </View>
-        </View>
-        {p.notice}
-
-        <Headline head={head} sub={sub} over={over} />
-        {!c.budget ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null}
-
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+  const tt = totals(p.settings, p.rates), left = tt.inc - tt.fix - tt.rates - c.spent;
+  const parts = slices(t, [...p.settings.env.map((e) => ({ id: e.id, name: envName(p.settings, e.id), value: c.envs.find((x) => x.id === e.id)?.spent ?? 0 })), ...c.envs.filter((e) => e.orphan).map((e) => ({ id: 'orphan', name: e.name, value: e.spent }))]);
+  const nav = <MonthNav label={MONTHS[p.vm] + yearSuffix} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />;
+  const daysPill = c.cur && !narrow ? (
+    <Glass radius={22} style={{ height: 44, paddingHorizontal: 14, justifyContent: 'center' }}>
+      <Text style={[T.small, ink, { fontWeight: '500' }]}>Noch {daysLeft} {daysLeft === 1 ? 'Tag' : 'Tage'}</Text>
+    </Glass>
+  ) : null;
+  const gear = <IconButton accessibilityLabel="Budget einrichten" onPress={p.onSetup}><Icon name="gear" color={t.ink} /></IconButton>;
+  // Was reinkommt, was fest abgeht und was bisher ausgegeben ist.
+  const balance = tt.inc ? (
+    <Card key="balance" title={c.cur ? 'Dieser Monat' : `${MONTHS[p.vm]}${yearSuffix}`}>
+      {([['Einnahmen', tt.inc, ''], ['Fixkosten', tt.fix, '−'], ...(tt.rates ? [['Raten', tt.rates, '−']] : []), ['Ausgegeben', c.spent, '−']] as [string, number, string][]).map(([label, value, sign], i) => (
+        <View key={label} style={[s.row, { minHeight: 40, borderTopWidth: i ? 1 : 0, borderTopColor: t.track }]}><Text style={[T.body, muted]}>{label}</Text><Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{value ? sign : ''}{euro(value)}</Text></View>
+      ))}
+      <View style={[s.row, { minHeight: 46, borderTopWidth: 1.5, borderTopColor: t.accent }]}><Text style={[T.body, ink, { fontWeight: '700' }]}>{c.cur ? 'Bisher übrig' : 'Übrig'}</Text><Text style={[T.num, left < 0 ? red : ink, { fontSize: 20, fontWeight: '800' }]}>{euro(left)}</Text></View>
+    </Card>
+  ) : null;
+  const donut = parts.length ? <Card key="donut" title="Wohin das Geld geht"><Donut data={parts} label="Ausgegeben" /></Card> : null;
+  const tiles = (
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: page ? 4 : 16 }}>
           {p.tiles.map((x) => (
             <Pressable key={x.label} accessibilityRole="button" accessibilityLabel={`${x.label}, ${x.value}`} onPress={x.onPress} style={({ pressed }) => [{ flex: 1, minWidth: 0 }, pressed && { opacity: 0.6 }]}>
               <Glass radius={20} style={{ paddingHorizontal: narrow ? 6 : 10, paddingVertical: 12, minHeight: 66 }}>
@@ -123,7 +127,8 @@ export function Overview(p: {
             </Pressable>
           ))}
         </View>
-
+  );
+  const chart = (
         <Glass style={{ marginTop: 12, padding: 16, paddingBottom: 10 }}>
           <View accessible accessibilityLabel="Ausgaben pro Tag. Gestrichelte Linie zeigt das Tagesbudget." style={{ height: 96, flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
             {c.budget ? (
@@ -150,7 +155,9 @@ export function Overview(p: {
           </View>
           <TintButton label="Zum Rückblick" onPress={p.onReview} style={{ marginTop: 10, marginBottom: 6 }} />
         </Glass>
-
+  );
+  const soon = (
+    <>
         {c.cur && (p.soon.length || p.planned) ? (
           <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 14 }}>
             <Text style={[T.h2, ink]}>Demnächst</Text>
@@ -158,7 +165,9 @@ export function Overview(p: {
             {p.soon.map((o) => <EventRow key={o.key} o={o} day={o.start < p.today && lastDay(o) >= p.today ? p.today : o.start} today={p.today} lead={leadOf(o, p.today)} onPress={() => p.onEvent(o)} />)}
           </Glass>
         ) : null}
-
+    </>
+  );
+  const envs = (
         <Glass style={{ marginTop: 12, padding: 18, paddingBottom: 8 }}>
           <View style={s.wrapRow}>
             <Text style={[T.h2, ink]}>Umschläge</Text>
@@ -179,8 +188,11 @@ export function Overview(p: {
               </View>
             );
           })}
-
-          <View style={[s.wrapRow, { marginTop: 18, marginBottom: 10, alignItems: 'center' }]}>
+        </Glass>
+  );
+  const latest = (
+        <Glass style={{ marginTop: 12, padding: 18, paddingBottom: 8 }}>
+          <View style={[s.wrapRow, { marginBottom: 10, alignItems: 'center' }]}>
             <Text style={[T.h2, ink]}>Zuletzt</Text>
             {p.list.length ? <TintButton label={`Alle ${p.list.length} anzeigen`} onPress={p.onList} /> : null}
           </View>
@@ -190,6 +202,9 @@ export function Overview(p: {
             recent.map((e) => <ItemRow key={e.id} e={e} settings={p.settings} onEdit={() => p.onEdit(e)} />)
           )}
         </Glass>
+  );
+  const backup = (
+    <>
         {p.backupHint && backupDue(p.lastBackup) ? (
           <View style={[s.wrapRow, { margin: 12, alignItems: 'center', rowGap: 8 }]}>
             <Text style={[T.small, muted, { flexShrink: 1 }]}>
@@ -200,7 +215,42 @@ export function Overview(p: {
         ) : (
           <Text style={[T.small, muted, { margin: 12 }]}>Auf diesem Gerät gespeichert.</Text>
         )}
+    </>
+  );
+  const setup = !c.budget ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null;
+
+  if (page) {
+    return (
+      <Screen>
+        <PageHead />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{nav}{daysPill}{gear}</View>
+        {p.notice}
+        <Headline head={head} sub={sub} over={over} />
+        {setup}
+        <View style={{ height: 12 }} />
+        <Split from={680} left={<>{tiles}{balance}{chart}{soon}</>} right={<><View style={{ marginTop: -8 }}>{donut}</View>{envs}{latest}{backup}</>} />
       </Screen>
+    );
+  }
+  return (
+    <Screen bottomSpace={TAB_SPACE}>
+      <PageHead />
+      <View style={[s.row, { marginTop: 6 }]}>
+        {nav}
+        <View style={[s.row, { gap: 8 }]}>{daysPill}{gear}</View>
+      </View>
+      {p.notice}
+      <Headline head={head} sub={sub} over={over} />
+      {setup}
+      {tiles}
+      {chart}
+      {soon}
+      {envs}
+      {donut}
+      {balance}
+      {latest}
+      {backup}
+    </Screen>
   );
 }
 
@@ -227,7 +277,7 @@ function ItemRow({ e, settings, showDate = true, onEdit, onDelete }: { e: Entry;
 export function ListScreen(p: {
   settings: Settings; list: Entry[]; all: Entry[]; vy: number; vm: number; ghost: Entry | null;
   query: string; onQuery: (q: string) => void;
-  onBack: () => void; onEdit: (e: Entry) => void; onDelete: (e: Entry) => void; onUndo: () => void;
+  onBack: () => void; onEdit: (e: Entry) => void; onDelete: (e: Entry) => void; onUndo: () => void; onPrev: () => void; onNext: () => void; canNext: boolean;
 }) {
   const { t, ink, muted } = useStyles();
   const searching = !!p.query.trim();
@@ -241,9 +291,35 @@ export function ListScreen(p: {
   const groups: Record<string, Entry[]> = {};
   for (const e of shown) (groups[e.date] = groups[e.date] || []).push(e);
   const thisYear = String(new Date().getFullYear());
+  const { page } = useShell();
+  const days = Object.keys(groups).map((d) => {
+    const sum = groups[d].filter((e) => e.id !== p.ghost?.id).reduce((a, e) => a + e.amount, 0);
+    return (
+      <View key={d}>
+        <View style={[s.wrapRow, { marginTop: 14, marginBottom: 2 }]}>
+          <Text style={[T.small, muted, { fontWeight: '700' }]}>{longDay(d)}{d.startsWith(thisYear) ? '' : ` ${d.slice(0, 4)}`}</Text>
+          <Text style={[T.small, muted, T.num, { fontWeight: '700' }]}>{euro(sum)}</Text>
+        </View>
+        {groups[d].map((e) =>
+          e.id === p.ghost?.id ? (
+            <View key={e.id + '-gone'} accessibilityLiveRegion="polite" style={[s.item, { borderTopColor: t.edge }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[T.body, muted]}>Gelöscht: {e.what || envName(p.settings, e.env)}</Text>
+                <Text style={[T.small, muted, T.num]}>{euro(e.amount)}</Text>
+              </View>
+              <TintButton label="Rückgängig" onPress={p.onUndo} />
+            </View>
+          ) : (
+            <ItemRow key={e.id} e={e} settings={p.settings} showDate={false} onEdit={() => p.onEdit(e)} onDelete={() => p.onDelete(e)} />
+          ),
+        )}
+      </View>
+    );
+  });
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={searching ? 'Suche' : MONTHS[p.vm] + (String(p.vy) !== thisYear ? ` ${p.vy}` : '')} />
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={searching ? 'Suche' : 'Ausgaben'} />
+      {searching ? null : <View style={{ alignItems: page ? 'flex-start' : 'center', marginTop: page ? 0 : 10 }}><MonthNav label={MONTHS[p.vm] + (String(p.vy) !== thisYear ? ` ${p.vy}` : '')} minLabel={110} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} /></View>}
       <TextInput
         value={p.query}
         onChangeText={p.onQuery}
@@ -252,42 +328,15 @@ export function ListScreen(p: {
         accessibilityLabel="Ausgaben durchsuchen"
         returnKeyType="search"
         autoCorrect={false}
-        style={[s.field, { marginTop: 12, backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
+        style={[s.field, { marginTop: 12, maxWidth: 560, width: '100%', backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
       />
       {searching ? (
         <Text accessibilityLiveRegion="polite" style={[T.small, ink, T.num, { marginHorizontal: 14, marginTop: 10, fontWeight: '600', fontSize: 14 }]}>
           {real.length === 0 ? 'Keine Treffer.' : `${real.length} Treffer, zusammen ${euro(real.reduce((a, e) => a + e.amount, 0))}`}
         </Text>
       ) : null}
-      {shown.length || !searching ? (
-        <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}>
-          {shown.length === 0 ? <Text style={[T.body, muted, { paddingVertical: 12 }]}>Keine Ausgaben in diesem Monat.</Text> : null}
-          {Object.keys(groups).map((d) => {
-            const sum = groups[d].filter((e) => e.id !== p.ghost?.id).reduce((a, e) => a + e.amount, 0);
-            return (
-              <View key={d}>
-                <View style={[s.wrapRow, { marginTop: 14, marginBottom: 2 }]}>
-                  <Text style={[T.small, muted, { fontWeight: '700' }]}>{longDay(d)}{d.startsWith(thisYear) ? '' : ` ${d.slice(0, 4)}`}</Text>
-                  <Text style={[T.small, muted, T.num, { fontWeight: '700' }]}>{euro(sum)}</Text>
-                </View>
-                {groups[d].map((e) =>
-                  e.id === p.ghost?.id ? (
-                    <View key={e.id + '-gone'} accessibilityLiveRegion="polite" style={[s.item, { borderTopColor: t.edge }]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[T.body, muted]}>Gelöscht: {e.what || envName(p.settings, e.env)}</Text>
-                        <Text style={[T.small, muted, T.num]}>{euro(e.amount)}</Text>
-                      </View>
-                      <TintButton label="Rückgängig" onPress={p.onUndo} />
-                    </View>
-                  ) : (
-                    <ItemRow key={e.id} e={e} settings={p.settings} showDate={false} onEdit={() => p.onEdit(e)} onDelete={() => p.onDelete(e)} />
-                  ),
-                )}
-              </View>
-            );
-          })}
-        </Glass>
-      ) : null}
+      {!shown.length && !searching ? <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}><Text style={[T.body, muted, { paddingVertical: 12 }]}>Keine Ausgaben in diesem Monat.</Text></Glass> : null}
+      {shown.length ? (page ? <Grid min={300} max={3}>{days.map((x) => <Glass key={x.key} style={{ marginTop: 12, paddingHorizontal: 18, paddingBottom: 8 }}>{x}</Glass>)}</Grid> : <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}>{days}</Glass>) : null}
     </Screen>
   );
 }
@@ -428,13 +477,13 @@ export function SetupScreen(p: {
   const tt = totals(p.settings, p.rates);
   // Beim ersten Mal kurz erklären.
   const [fresh] = useState(!tt.inc && !tt.env);
-  const narrow = useWindowDimensions().width < 380;
+  const { room } = useShell(), narrow = room < 380;
   const set = (list: keyof Settings, rows: Row[]) => p.onChange({ ...p.settings, [list]: rows });
   const update = (list: keyof Settings, id: string, field: 'name' | 'amount', value: string) =>
     set(list, p.settings[list].map((r) => (r.id === id ? { ...r, [field]: value } : r)));
 
   const section = (title: string, list: keyof Settings, ph: string, add: string, hint: string, total: number) => (
-    <Glass style={{ marginTop: 12, padding: 12, paddingTop: 16 }}>
+    <Glass key={list} style={{ marginTop: 12, padding: 12, paddingTop: 16 }}>
       <View style={[s.wrapRow, { paddingHorizontal: 4 }]}>
         <Text style={[T.h2, ink]}>{title}</Text>
         <Text style={[T.small, ink, T.num, { fontWeight: '600', fontSize: 14 }]}>{euro(total)}</Text>
@@ -472,7 +521,7 @@ export function SetupScreen(p: {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <TopBar title="Budget einrichten" right={<PrimaryButton small label="Fertig" onPress={p.onDone} />} />
+        <TopBar title="Budget einrichten" right={<PrimaryButton small label="Fertig" onPress={p.onDone} />} action={{ label: 'Umschlag', onPress: () => set('env', [...p.settings.env, { id: uid(), name: '', amount: '' }]) }} />
         {fresh ? (
           <Text style={[T.body, muted, { marginTop: 14, marginHorizontal: 6 }]}>
             Trag dein Einkommen, deine festen Kosten und deine Umschläge ein. Du kannst alles später ändern.
@@ -489,9 +538,11 @@ export function SetupScreen(p: {
               : `Einkommen minus Fixkosten${tt.rates ? `, ${euro(tt.rates)} Raten` : ''} und Umschläge. Der Rest bleibt frei, zum Beispiel zum Sparen.`}
           </Text>
         </Glass>
+        <Grid min={320} max={3}>
         {section('Einkommen', 'income', 'z. B. Gehalt', 'Einnahme hinzufügen', '', tt.inc)}
         {section('Fixkosten', 'fixed', 'z. B. Miete', 'Fixkosten hinzufügen', 'Gehen jeden Monat automatisch ab.', tt.fix)}
         {section('Umschläge', 'env', 'z. B. Kleidung', 'Umschlag hinzufügen', 'So viel willst du pro Monat in jedem Bereich ausgeben.', tt.env)}
+        </Grid>
         <TintButton label="Zu den Rechnungen" onPress={p.onBills} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>Deine Angaben bleiben auf diesem Gerät.</Text>
       </Screen>

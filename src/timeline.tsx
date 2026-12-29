@@ -8,6 +8,7 @@ import { clock, columns, holiday, isBanner, isOver, lanes, timeOn, weekday, type
 import { colorOf, type as T, type Theme } from './theme';
 import { LOOKS, type Look } from './training';
 import { Glass, TAB_SPACE, useStyles } from './ui';
+import { useShell } from './shellContext';
 
 const HOUR = 54, GUTTER = 46, MAX_LANES = 3;
 /** Stelle im Stundenplan, an der ein Termin gut zu sehen ist. */
@@ -25,7 +26,7 @@ export function Timeline(p: {
 }) {
   const { t, ink, muted } = useStyles();
   const insets = useSafeAreaInsets();
-  const week = p.days.length > 1;
+  const week = p.days.length > 1, tiny = week && !useShell().page; // in der Woche am Handy ist wenig Platz
   const [now, setNow] = useState(nowMinute);
   const ref = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => { const id = setInterval(() => setNow(nowMinute()), 20_000); return () => clearInterval(id); }, []);
@@ -40,7 +41,7 @@ export function Timeline(p: {
   const shown = week && rows > MAX_LANES ? MAX_LANES - 1 : rows;
   const plans = useMemo(() => p.days.map((d) => columns((p.map[d] ?? []).filter((o) => !isBanner(o)), d)), [p.map, p.days]);
   const names = p.holidays ? p.days.flatMap((d) => { const n = holiday(d, p.land); return n ? [week ? `${DAY_SHORT[weekday(d)]}: ${n}` : n] : []; }) : [];
-  const laneH = week ? 20 : 30;
+  const laneH = tiny ? 20 : week ? 26 : 30;
 
   return (
     <Glass style={{ flex: 1, marginTop: 10, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
@@ -78,7 +79,7 @@ export function Timeline(p: {
               ]}
             >
               <View style={[{ flex: 1, justifyContent: 'center', paddingHorizontal: week ? 3 : 8, borderRadius: week ? 5 : 10, overflow: 'hidden' }, block(t, colorOf(t, b.o.ev)), !b.begins && { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }, !b.ends && { borderTopRightRadius: 0, borderBottomRightRadius: 0 }]}>
-                <Text numberOfLines={1} style={[ink, { fontSize: week ? 11 : 14, lineHeight: week ? 14 : 18, fontWeight: '600' }]}>{b.o.ev.title}</Text>
+                <Text numberOfLines={1} style={[ink, { fontSize: tiny ? 11 : week ? 13 : 14, lineHeight: tiny ? 14 : 18, fontWeight: '600' }]}>{b.o.ev.title}</Text>
               </View>
             </Pressable>
           ))}
@@ -132,8 +133,8 @@ export function Timeline(p: {
                     ]}
                   >
                     <View style={{ flex: 1, borderRadius: week ? 6 : 12, overflow: 'hidden', backgroundColor: t.bg }}>
-                      <View style={[{ flex: 1, paddingHorizontal: week ? 2 : 8, paddingVertical: week ? 2 : slim ? 3 : 5 }, block(t, colorOf(t, o.ev)), week && { borderLeftWidth: 3 }]}>
-                        <Text numberOfLines={week ? Math.max(1, Math.floor((h - 4) / 12)) : slim ? 1 : 2} style={[ink, week ? { fontSize: 10, lineHeight: 12, fontWeight: '600' } : { fontSize: 14, lineHeight: 18, fontWeight: '700' }]}>
+                      <View style={[{ flex: 1, paddingHorizontal: tiny ? 2 : week ? 6 : 8, paddingVertical: tiny ? 2 : slim ? 3 : 5 }, block(t, colorOf(t, o.ev)), week && { borderLeftWidth: 3 }]}>
+                        <Text numberOfLines={week ? Math.max(1, Math.floor((h - 4) / (tiny ? 12 : 17))) : slim ? 1 : 2} style={[ink, tiny ? { fontSize: 10, lineHeight: 12, fontWeight: '600' } : week ? { fontSize: 13, lineHeight: 17, fontWeight: '600' } : { fontSize: 14, lineHeight: 18, fontWeight: '700' }]}>
                           {o.ev.title}{!week && slim ? `, ${timeOn(o, d)}` : ''}
                         </Text>
                         {!week && !slim ? <Text numberOfLines={1} style={[muted, T.num, { fontSize: 13, lineHeight: 17 }]}>{timeOn(o, d)}{o.ev.place ? `, ${o.ev.place}` : ''}</Text> : null}
