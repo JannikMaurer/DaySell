@@ -11,6 +11,8 @@ export type Shell = {
   /** Seite aus dem Menü, die gerade zu sehen ist. null bei Unterseiten und Formularen. */ section: SectionId | null;
   bell: number; onMenu: () => void; onSearch: () => void; onToday: () => void; onBell: () => void; onNew: () => void; onLook: () => void;
 };
+/** Unter der Seite bleibt ein Streifen in der Farbe des Hintergrunds. Siehe fit.web.ts. */
+export const ShortContext = createContext(false);
 const nothing = () => {};
 export const ShellContext = createContext<Shell>({ form: 'phone', room: 0, section: null, bell: 0, onMenu: nothing, onSearch: nothing, onToday: nothing, onBell: nothing, onNew: nothing, onLook: nothing });
 

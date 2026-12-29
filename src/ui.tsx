@@ -1,11 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { euro } from './logic';
 import { gradient, useTheme, type as T } from './theme';
-import { PAGE, useShell } from './shellContext';
+import { PAGE, ShortContext, useShell } from './shellContext';
 import { sectionById } from './sections';
 
 // Weichzeichner auf dem iPhone und im Browser (Safari kann das), Android ohne.
@@ -31,11 +31,11 @@ export function Glass({ style, radius = 28, dense, children }: { style?: StylePr
 
 /** Hintergrund mit weichen Farbflächen hinter dem Glas: Rosé, Pfirsich und Flieder. */
 export function Backdrop() {
-  const t = useTheme();
+  const t = useTheme(), short = useContext(ShortContext);
   const [a, b, c, d] = t.blobs;
   const spot = (at: string, size: string, color: string) => `radial-gradient(${size} at ${at}, ${color}${t.dark ? 'B0' : 'CC'}, ${color}00 72%)`;
   if (Platform.OS === 'web') {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, gradient([spot('4% 2%', '78vmax 52vmax', a), spot('104% 22%', '60vmax 46vmax', b), spot('92% 98%', '70vmax 48vmax', c), spot('0% 86%', '56vmax 40vmax', d)].join(', '))]} />;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, gradient([...(short ? [`linear-gradient(to top, ${t.bg}, ${t.bg}00 120px)`] : []), spot('4% 2%', '78vmax 52vmax', a), spot('104% 22%', '60vmax 46vmax', b), spot('92% 98%', '70vmax 48vmax', c), spot('0% 86%', '56vmax 40vmax', d)].join(', '))]} />;
   }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.bg, overflow: 'hidden' }]}>
@@ -570,7 +570,7 @@ export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: 
     );
   };
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: 10, bottom: Math.max(insets.bottom - 8, 10), alignItems: 'center' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: 10, bottom: Math.max(insets.bottom - 13, 10), alignItems: 'center' }}>
       <View style={[styles.bar, { backgroundColor: BLUR ? 'transparent' : t.dark ? '#5A0D31' : '#6D1138' }]}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 34 }, gradient(t.wineGlass)]} />
         <View role="tablist" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>

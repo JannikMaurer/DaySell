@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, BackHandler, Platform, View, useWindowDimensions } from 'react-native';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calc, emptySettings, euro, fmtDate, iso, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
 import { budgetSet, text, type Shared } from './src/sync';
 import { syncLine, useSync } from './src/useSync';
@@ -38,7 +38,8 @@ import { MoveScreen } from './src/moveScreen';
 import { ShopScreen, type ShopActions } from './src/shopScreen';
 import { SHOP, addThings, clearThings, shopOf } from './src/shopping';
 import { LookContext, useTheme } from './src/theme';
-import { ShellContext, formOf } from './src/shellContext';
+import { ShellContext, ShortContext, formOf } from './src/shellContext';
+import { useShort } from './src/fit';
 import { Drawer, MENU_WIDTH, Menu, RAIL_WIDTH, Rail } from './src/menu';
 import { Backdrop, GlassButton, Notice, PrimaryButton, Sheet, TabBar, type Tab } from './src/ui';
 import { EntryScreen, ListScreen, Overview, SavedScreen, SetupScreen, Welcome } from './src/screens';
@@ -113,9 +114,16 @@ export default function App() {
   }, [look]);
   return (
     <SafeAreaProvider>
-      <LookContext.Provider value={look}><Main prefs={prefs} setPrefs={setPrefs} /></LookContext.Provider>
+      <LookContext.Provider value={look}><Fit><Main prefs={prefs} setPrefs={setPrefs} /></Fit></LookContext.Provider>
     </SafeAreaProvider>
   );
+}
+
+/** Bleibt unter der Seite ein Streifen, liegt der Strich zum Wischen schon darin. Unten braucht es dann keinen Abstand mehr. */
+function Fit({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets(), short = useShort();
+  const fit = useMemo(() => (short ? { ...insets, bottom: 0 } : insets), [insets, short]);
+  return <SafeAreaInsetsContext.Provider value={fit}><ShortContext.Provider value={short}>{children}</ShortContext.Provider></SafeAreaInsetsContext.Provider>;
 }
 
 function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<React.SetStateAction<Prefs>> }) {
