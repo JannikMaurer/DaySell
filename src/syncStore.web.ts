@@ -45,7 +45,7 @@ export const isVisible = () => document.visibilityState === 'visible';
 /** Dieselbe App in einem zweiten Fenster: Änderungen von dort sofort übernehmen. */
 export function watchStore(on: () => void): () => void {
   let t: ReturnType<typeof setTimeout> | undefined;
-  const f = (e: StorageEvent) => { if (e.key?.startsWith('ausgaben:') && !/abgleich|prefs|lastBackup/.test(e.key)) { clearTimeout(t); t = setTimeout(on, 60); } };
+  const f = (e: StorageEvent) => { if (e.key?.startsWith('ausgaben:') && !/abgleich|prefs|lastBackup|mitteilungen/.test(e.key)) { clearTimeout(t); t = setTimeout(on, 60); } };
   window.addEventListener('storage', f);
   return () => { clearTimeout(t); window.removeEventListener('storage', f); };
 }

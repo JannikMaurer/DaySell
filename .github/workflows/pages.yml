@@ -18,6 +18,8 @@ concurrency:
 
 jobs:
   build:
+    # Kopien des Projekts, etwa die für den Mitteilungsdienst, veröffentlichen nichts.
+    if: github.repository == 'JannikMaurer/DaySell'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

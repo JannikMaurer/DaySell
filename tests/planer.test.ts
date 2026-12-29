@@ -208,7 +208,7 @@ test('Aufgaben: Ausbildung und Privat bleiben getrennt', () => {
 });
 
 test('Aufgaben: „Demnächst“ zeigt Kommendes und Undatiertes, aber nicht, was heute schon abgehakt ist', () => {
-  const T = '2026-12-28', daily = { every: 1, freq: 'day' as const, days: [], nth: null, until: null } as unknown as Task['rule'];
+  const T = '2026-12-28', daily = { every: 1, freq: 'day' as const, days: [], nth: false, until: null };
   const l = [newTask({ title: 'morgen', date: '2026-12-29' }), newTask({ title: 'irgendwann' }), { ...newTask({ title: 'täglich', date: '2026-12-01', rule: daily }), done: [T] }, newTask({ title: 'heute', date: T })];
   assert.deepEqual(openNext(l, T).map((i) => i.task.title), ['morgen', 'irgendwann']);
 });

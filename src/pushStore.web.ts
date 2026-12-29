@@ -1,0 +1,43 @@
+// Was die Mitteilungen auf dem Gerät brauchen: Browser bzw. Web-App.
+import { cleanPush, type PushData, type Sub } from './push';
+import { uid } from './logic';
+import { unurl64, url64 } from './webpush';
+
+/** Nur für dieses Gerät. on: hier eingeschaltet, sum und at: welcher Stand wann zuletzt beim Dienst ankam. */
+export type Me = { id: string; on: boolean; sum: string; at: number };
+/** home: erst auf den Home-Bildschirm legen, alt: iOS ist zu alt, nein: geht in diesem Browser nicht. */
+export type Ability = 'ja' | 'home' | 'alt' | 'nein';
+const DATA = 'ausgaben:dienst', ME = 'ausgaben:mitteilungen';
+const read = (k: string) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
+const save = (k: string, v: unknown) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+
+export const loadPush = (): PushData | null => cleanPush(read(DATA));
+export const savePush = async (v: PushData | null) => save(DATA, v);
+export const loadMe = (): Me => { const v = read(ME); return v && typeof v.id === 'string' && v.id ? { id: v.id, on: v.on === true, sum: String(v.sum ?? ''), at: Number(v.at) || 0 } : { id: uid(), on: false, sum: '', at: 0 }; };
+export const saveMe = (v: Me) => save(ME, v);
+
+export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export function ability(): Ability {
+  const alone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  if (isApple() && !alone) return 'home';
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!crypto.subtle ? 'ja' : isApple() ? 'alt' : 'nein';
+}
+export const permission = (): NotificationPermission => ('Notification' in window ? Notification.permission : 'denied');
+/** Muss direkt beim Tippen aufgerufen werden, sonst fragt das iPhone nicht. */
+export const askPermission = () => Notification.requestPermission();
+/** Adresse der App, sie öffnet sich beim Antippen einer Mitteilung. */
+export const homeUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '');
+
+const worker = () => Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, no) => setTimeout(() => no(new Error('Kein Dienst im Hintergrund')), 10_000))]);
+type Address = Pick<Sub, 'endpoint' | 'p256dh' | 'auth' | 'pub'>;
+/** Meldet das Gerät beim Mitteilungsdienst des Browsers an oder nimmt die bestehende Anmeldung, wenn sie noch passt. */
+export async function subscribe(pub: string, fresh = false): Promise<Address> {
+  const { pushManager } = await worker();
+  let s = await pushManager.getSubscription();
+  const same = s?.options.applicationServerKey && url64(new Uint8Array(s.options.applicationServerKey)) === pub;
+  if (s && (fresh || !same)) { await s.unsubscribe().catch(() => false); s = null; }
+  s ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unurl64(pub) });
+  const key = (n: PushEncryptionKeyName) => url64(new Uint8Array(s!.getKey(n)!));
+  return { endpoint: s.endpoint, p256dh: key('p256dh'), auth: key('auth'), pub };
+}
+export const unsubscribe = async () => { await (await (await worker()).pushManager.getSubscription())?.unsubscribe(); };

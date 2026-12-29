@@ -23,8 +23,9 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   Gewohnheiten und Ausgaben des Tages.
 - **Ausbildung:** eigener Kalender für Berufsschule, Arbeit, Seminare und Prüfungen. Ein Plan lässt
   sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.
-- **Erinnerungen:** Die App übergibt Termine, Aufgaben und Rechnungen an den Kalender des iPhones, der sich dann von selbst meldet.
-  Je Termin gibt es genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel.
+- **Mitteilungen:** Der Planer meldet sich auf iPhone, iPad und Laptop, auch wenn er zu ist: Termine am Abend vorher und
+  eine Stunde vorher, Aufgaben, Rechnungen, Seminare und Prüfungen, und wenn Berufsschule oder Arbeit anfängt und endet.
+  Einmal einrichten, siehe unten. Ohne Einrichten geht weiter die Übergabe an den iPhone-Kalender.
   **Urlaub** trägst du über das Plus ein, er ersetzt an diesen Tagen die Arbeit.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
@@ -93,8 +94,21 @@ Wiederherstellen (z. B. auf einem neuen iPhone) dort **Datei einlesen** und die
 Datei auswählen. Alles kommt zu deinen vorhandenen Daten dazu, nichts wird doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
 
-**Benachrichtigungen:** Eine App auf dem Home-Bildschirm kann sich ohne eigenen Server nicht selbst
-melden. Deshalb gibt es **Erinnerungen einrichten**: Termine, Aufgaben mit einem Tag,
+**Mitteilungen:** Eine Web-App kann sich nicht selbst melden, wenn sie zu ist. Deshalb schaut ein kleiner Dienst
+(`mitteilungen/dienst.ts`) auf die Uhr. Er läuft kostenlos im eigenen Konto bei Cloudflare. Einrichten in der App unter
+**Einstellungen → Mitteilungen einrichten**:
+
+1. **Cloudflare öffnen**, anmelden oder kostenloses Konto anlegen, GitHub verbinden, das neue Repository
+   `planer-mitteilungen` nennen und bereitstellen.
+2. Die Adresse, die auf `workers.dev` endet, öffnen und kopieren.
+3. In der App einfügen, **Verbinden**, dann **Mitteilungen einschalten**.
+
+Auf jedem weiteren Gerät genügt **Mitteilungen einschalten**, wenn der Abgleich läuft, sonst vorher den Code einfügen. Auf
+iPhone und iPad geht das nur in der App vom Home-Bildschirm und ab iOS 16.4. Der Dienst kennt nur Uhrzeiten und
+verschlüsselte Texte, lesen kann sie nur das Gerät. Geplant sind immer die nächsten 120 Tage, der Plan wird bei jedem Öffnen
+und nach jeder Änderung erneuert. Was unterwegs ohne Internet eingetragen wird, kommt beim nächsten Mal mit.
+
+**iPhone-Kalender statt Dienst:** Auf derselben Seite unter **An den Kalender übergeben**: Termine, Aufgaben mit einem Tag,
 Rechnungen und Raten gehen über Safari in den iPhone-Kalender, der dann erinnert. Aufgaben und Rechnungen
 lassen sich dort ausschalten. Was danach neu ist oder sich ändert, zeigt die App mit einem Hinweis an.
 Was in der App abgehakt, bezahlt oder gelöscht wird, bleibt im iPhone-Kalender stehen.
@@ -155,6 +169,9 @@ eigenständige App mit eigenem Symbol:
 | `src/training.ts` | Ausbildung: Phasen, Urlaub, was heute ist, Nachrichten zum Wechsel, Plan einlesen |
 | `src/planSheet.tsx` | Eingelesenen Plan zeigen und eintragen |
 | `src/reminders.ts`, `src/ics.ts`, `src/handoff*.ts` | Erinnerungen, Kalenderdatei, Übergabe ans iPhone |
+| `src/messages.ts`, `src/push.ts`, `src/webpush.ts` | Mitteilungen: was wann kommt, Plan zum Dienst bringen, verschlüsseln |
+| `src/usePush.ts`, `src/pushStore*.ts`, `src/pushScreen.tsx` | Mitteilungen: im Hintergrund aktuell halten, Gerät anmelden, einrichten |
+| `mitteilungen/dienst.ts`, `wrangler.jsonc` | der Dienst, der die Mitteilungen verschickt (Cloudflare Worker) |
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |

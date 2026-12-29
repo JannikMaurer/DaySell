@@ -8,3 +8,6 @@ web-build/
 
 # Persönliche Pläne gehören nicht in ein öffentliches Repository.
 Ausbildungsplan*
+
+# Zwischenstände vom Testen des Mitteilungsdienstes
+.wrangler/

@@ -211,3 +211,14 @@ test('Fotos: viele auf einmal, spät hochgeladene kommen nach, unbenutzte versch
   const names = [...h.all.values()].flatMap((g) => Object.keys(g.files)); assert.ok(!names.includes('foto-cov0.txt') && names.includes('foto-cov1.txt'));
   await sb({ changed: false }); assert.equal(b.data.items.length, 73);
 });
+
+test('Dienst für Mitteilungen: geht mit auf alle Geräte, jedes trägt sich selbst ein', () => {
+  const sub = (id: string) => ({ id, endpoint: `https://web.push.apple.com/${id}`, p256dh: 'p', auth: 'a', pub: 'pub', name: id }), d = { url: 'https://planer.lena.workers.dev', key: 'k'.repeat(43), pub: 'pub' };
+  const a: Shared = { ...empty(), push: { ...d, subs: [sub('handy')] } }, first = stamp({}, {}, flatten(a), 1, 'A').cells, prev = { timer: emptyTimer(), name: null };
+  assert.deepEqual(build(first, prev).push, a.push); assert.equal('push' in build(stamp({}, {}, flatten(empty()), 1, 'A').cells, prev), false);
+  // Beide tragen gleichzeitig ein Gerät ein: Beide bleiben.
+  const base = texts(flatten(a)), onA = stamp(first, base, flatten({ ...a, push: { ...d, subs: [sub('handy'), sub('laptop')] } }), 5, 'A').cells, onB = stamp(first, base, flatten({ ...a, push: { ...d, subs: [sub('handy'), sub('ipad')] } }), 5, 'B').cells;
+  const both = build(merge(onA, onB).cells, prev).push!; assert.deepEqual(both.subs.map((x) => x.id).sort(), ['handy', 'ipad', 'laptop']);
+  // Getrennt: überall weg.
+  assert.equal(build(merge(onB, stamp(first, base, flatten(empty()), 9, 'A').cells).cells, prev).push, undefined);
+});

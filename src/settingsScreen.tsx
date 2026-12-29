@@ -11,7 +11,7 @@ import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, Top
 const LOOKS: { id: LookMode; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Hell' }, { id: 'dark', label: 'Dunkel' }];
 export type BackupProps = { last: string | null; msg: { text: string; error?: boolean } | null; onExport: () => void; onImport: () => void };
 
-export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; look: LookMode; onLook: (l: LookMode) => void }) {
+export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; /** Mitteilungen sind auf diesem Gerät an. */ pushOn: boolean; look: LookMode; onLook: (l: LookMode) => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
   const [furs, setFurs] = useState(false);
@@ -32,9 +32,9 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
       <Card title="Aussehen">
         <View style={{ marginTop: 8 }}><Segments label="Aussehen" items={LOOKS} value={p.look} onChange={p.onLook} /></View>
       </Card>
-      <Card title="Benachrichtigungen">
-        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>Dein iPhone-Kalender erinnert dich an Termine, Aufgaben und Rechnungen, auch wenn die App zu ist.</Text>
-        <TintButton label="Erinnerungen einrichten" onPress={p.onRemind} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+      <Card title="Mitteilungen">
+        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>{p.pushOn ? 'Auf diesem Gerät eingeschaltet. Der Planer meldet sich, auch wenn er zu ist.' : 'Der Planer meldet sich bei Terminen, Aufgaben und Rechnungen, vor Seminaren und Prüfungen und wenn Schule oder Arbeit anfängt, auch wenn er zu ist.'}</Text>
+        <TintButton label={p.pushOn ? 'Mitteilungen ansehen' : 'Mitteilungen einrichten'} onPress={p.onRemind} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
       </Card>
       <Card title="Feiertage">
         <Text style={[T.small, muted, { fontSize: 14, marginTop: 2, marginBottom: 10 }]}>In welchem Bundesland bist du? Dann stehen auch die Feiertage im Kalender, die nur dort gelten.</Text>

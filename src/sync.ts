@@ -5,9 +5,10 @@ import type { Entry, Settings } from './logic';
 import { parseBackup, type AppData } from './backupData';
 import { emptyCalendar } from './calendar';
 import { THINGS, emptyTimer } from './timer';
+import { cleanPush, type PushData } from './push';
 
 /** Alles, was auf jedem Gerät gleich sein soll. Fotos gehen einzeln, Aussehen und Menü bleiben beim Gerät. */
-export type Shared = Omit<AppData, 'photos' | 'name'> & { name: string | null };
+export type Shared = Omit<AppData, 'photos' | 'name'> & { name: string | null; /** Dienst für die Mitteilungen und die Geräte, die welche bekommen. Fehlt, solange keiner verbunden ist. */ push?: PushData };
 /** t: wann zuletzt geändert, d: auf welchem Gerät, c: wann angelegt (bestimmt die Reihenfolge). Ohne v ist der Eintrag gelöscht. */
 export type Cell = { t: number; d: string; c: number; v?: unknown };
 export type Cells = Record<string, Cell>;
@@ -54,6 +55,7 @@ export function flatten(s: Shared): Flat {
   for (const k of Object.keys(s.days.days)) out[key('dd', k)] = s.days.days[k];
   for (const k of Object.keys(s.days.weeks)) out[key('dw', k)] = s.days.weeks[k];
   if (s.name != null) out['x/name'] = s.name;
+  if (s.push) { const { subs, ...d } = s.push; out['x/dienst'] = d; for (const x of subs) out[key('pu', x.id)] = x; }
   return out;
 }
 
@@ -86,7 +88,8 @@ export function build(cells: Cells, prev: Pick<Shared, 'timer' | 'name'>): Share
     items: all('i'), days: { days: map('dd'), weeks: map('dw') }, name: x.name ?? '', photos: {},
   }));
   const { app: _a, version: _v, exported: _e, photos: _p, ...rest } = b;
-  return { ...rest, timer: { ...b.timer, run: prev.timer.run }, name: typeof x.name === 'string' ? b.name : prev.name };
+  const push = cleanPush(x.dienst && { ...x.dienst, subs: all('pu') });
+  return { ...rest, timer: { ...b.timer, run: prev.timer.run }, name: typeof x.name === 'string' ? b.name : prev.name, ...(push ? { push } : {}) };
 }
 
 /* ---------- Änderungen merken und zusammenführen ---------- */

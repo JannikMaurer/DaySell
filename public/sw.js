@@ -96,3 +96,17 @@ self.addEventListener('fetch', (e) => {
     })),
   );
 });
+
+// Mitteilungen: Der Dienst schickt sie verschlüsselt, der Browser entschlüsselt sie. Neuere iPhones zeigen sie auch ohne dieses Skript.
+self.addEventListener('push', (e) => {
+  let n = {};
+  try { n = e.data.json().notification || {}; } catch { /* unlesbar: Eine Mitteilung muss trotzdem erscheinen. */ }
+  e.waitUntil(self.registration.showNotification(n.title || 'Dein Planer', { body: n.body || '', tag: n.tag || 'planer', renotify: true, lang: 'de', icon: ROOT + 'icon-192.png', badge: ROOT + 'icon-192.png' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => new URL(c.url).pathname.startsWith(ROOT));
+    return open ? open.focus() : self.clients.openWindow(ROOT);
+  })());
+});

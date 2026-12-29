@@ -26,7 +26,7 @@ function alarmFor(ev: CalEvent, when: When, start: string, today: string, minute
 }
 
 /** Aufgaben, Rechnungen und Raten mit einem Tag. Schon Erledigtes und schon Bezahltes ist ausgelassen. */
-export function dues(d: { tasks: Task[]; settings: Settings; money: MoneyData; remind: Remind; today: string }): CalEvent[] {
+export function dues(d: { tasks: Task[]; settings: Settings; money: MoneyData; remind: Pick<Remind, 'tasks' | 'bills'>; today: string }): CalEvent[] {
   const { remind, today } = d, show = { holidays: false, habits: false, spending: false, tasks: remind.tasks, bills: remind.bills, plans: false };
   return derive({ tasks: d.tasks, plans: [], settings: remind.bills ? d.settings : emptySettings(), money: remind.bills ? d.money : emptyMoney(), show, today }).map((ev) => {
     if (ev.kind === 'task') return ev;

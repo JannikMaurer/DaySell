@@ -55,6 +55,11 @@ import { TimerScreen } from './src/timerScreen';
 import { TrainingScreen } from './src/trainingScreen';
 import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
+import { PushScreen } from './src/pushScreen';
+import { usePush } from './src/usePush';
+import { loadPush, savePush } from './src/pushStore';
+import { messages } from './src/messages';
+import type { PushData } from './src/push';
 import { PlanSheet } from './src/planSheet';
 import { VacationSheet } from './src/vacationSheet';
 import { AssistantCard } from './src/assistantCard';
@@ -70,7 +75,7 @@ type Route =
   | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
-  | { n: 'habits' } | { n: 'goals' } | { n: 'sync' }
+  | { n: 'habits' } | { n: 'goals' } | { n: 'sync' } | { n: 'push' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
   | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
   | { n: 'event'; id: string; at: string }
@@ -125,6 +130,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const [timer, setTimer] = useState<TimerData>(emptyTimer);
   const [items, setItems] = useState<Item[]>([]);
   const [days, setDays] = useState<DayData>(emptyDays);
+  const [pushData, setPushData] = useState<PushData | null>(loadPush);
   const [taskSide, setTaskSide] = useState<Side>('own'); // Aufgaben am Handy: Ausbildung oder Privat
   const [day, setDay] = useState(today); // aufgeschlagener Tag unter „Heute“
   const [name, setName] = useState<string | null>(null);
@@ -140,7 +146,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   /** Text im Assistenten, solange ein Eintrag daraus im großen Formular offen ist. */
   const say = useRef('');
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos });
+  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos, push: (pushData ?? undefined) as PushData | undefined });
   const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
@@ -166,7 +172,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
         store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
         store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(),
       ]);
-      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, name: na, photos: ph };
+      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, name: na, photos: ph, push: live.current.push };
       setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setPrefs(pr);
       setLastBackup(b);
       if (!s && !na) setFirstRun(true);
@@ -209,6 +215,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const writeTimer = (fn: (d: TimerData) => TimerData) => { live.current.timer = fn(live.current.timer); setTimer(live.current.timer); return store.saveTimer(live.current.timer).then(report); };
   const writeItems = (fn: (l: Item[]) => Item[]) => { live.current.items = fn(live.current.items); setItems(live.current.items); return store.saveItems(live.current.items).then(report); };
   const writeDays = (fn: (d: DayData) => DayData) => { live.current.days = fn(live.current.days); setDays(live.current.days); return store.saveDays(live.current.days).then(report); };
+  const writePush = (fn: (d: PushData | null) => PushData | null) => { live.current.push = fn(live.current.push ?? null) ?? undefined; setPushData(live.current.push ?? null); return savePush(live.current.push ?? null).then(report); };
   const setPref = (x: Partial<Prefs>) => setPrefs((o) => { const n = { ...o, ...x }; store.savePrefs(n); return n; });
   const writeName = (n: string) => { setName(n); return store.saveName(n).then(report); };
   const keepPhotos = (add: Record<string, string>) => {
@@ -237,6 +244,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     if (other('timer')) jobs.push(writeTimer(() => n.timer));
     if (other('items')) jobs.push(writeItems(() => n.items));
     if (other('days')) jobs.push(writeDays(() => n.days));
+    if (other('push')) jobs.push(writePush(() => n.push ?? null));
     if (n.name != null && n.name !== l.name) { l.name = n.name; jobs.push(writeName(n.name)); }
     // Was auf einem anderen Gerät gelöscht wurde, kann hier nicht offen bleiben.
     const there = (r: Route) => !('id' in r) || !r.id || (r.n === 'item' ? n.items : r.n === 'task' ? n.tasks : r.n === 'plan' || r.n === 'planEdit' ? n.plans : r.n === 'billEdit' ? n.settings.fixed : r.n === 'debt' || r.n === 'debtEdit' ? n.money.debts
@@ -256,12 +264,14 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       ])).every(Boolean);
       return !full.current;
     },
-  }, [settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos]);
+  }, [settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos, pushData]);
   const state = syncLine(sync);
+  // Mit Abgleich erst planen, wenn einmal nachgesehen wurde: Sonst könnte hier ein alter Stand liegen.
+  const firstSync = useRef(sync.at), synced = !sync.on || sync.at !== firstSync.current || !!sync.trouble;
   // Zweites Fenster derselben App: Der Stand von dort gilt auch hier.
   useEffect(() => watchStore(async () => {
     const [s, m, h, g, c, tk, pl, vi, mo, ti, na, it, dy] = await Promise.all([store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), store.loadItems(), store.loadDays()]);
-    take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy });
+    take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy, push: loadPush() ?? undefined });
     const ph = await loadPhotos(); live.current.photos = { ...ph, ...live.current.photos }; setPhotos(live.current.photos);
   }), []);
 
@@ -488,6 +498,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const change = notices(stages).filter((n) => n.date === today).map((n) => n.title);
   const due = useMemo(() => (settings ? dues({ tasks, settings, money, remind: calendar.remind, today }) : []), [tasks, settings, money, calendar.remind, today]);
   const unhanded = useMemo(() => pending(reminders(calendar, today, nowMinute(), 'abend', due), calendar), [calendar, due, today, Math.floor(minute / 15)]);
+  // Mitteilungen: Der Plan wird jede Stunde weitergeschoben, solange die App offen ist.
+  const next = useMemo(() => (pushData && settings ? messages(calendar, due, new Date()) : []), [!!pushData, calendar, due, today, Math.floor(minute / 60)]);
+  const push_ = usePush(!!settings, synced, pushData, writePush, next);
   // Auch was gerade ausgeschaltet ist, bleibt als übergeben gemerkt.
   const handed = (is: (id: string) => boolean) => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend', settings ? dues({ tasks, settings, money, remind: { tasks: true, bills: true }, today }) : []); return markHanded(c, all.filter((i) => is(i.id)), all); });
   const advice = advise(todays, today, minute);
@@ -536,7 +549,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const thisMonth = calc(settings, months[today.slice(0, 7)] ?? [], now.getFullYear(), now.getMonth(), now);
   const bills = billsIn(settings, money, today.slice(0, 7));
   const openBillCount = bills.filter((b) => !b.paid).length;
-  const hint = <ReminderHint items={unhanded} onPress={() => setSheet('remind')} />;
+  const noPush = !!pushData && push_.can === 'ja' && !push_.on;
+  const openBell = () => push({ n: 'push' });
+  const hint = <ReminderHint items={pushData ? [] : unhanded} off={noPush} onPress={openBell} />;
 
   /** Kurze Angabe unter den Ordnern. */
   const notes = (): Partial<Record<AreaId, string>> => {
@@ -727,6 +742,22 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           />
         );
       }
+      case 'push':
+        return (
+          <PushScreen
+            push={push_}
+            next={next}
+            remind={calendar.remind}
+            today={today}
+            synced={sync.on}
+            handed={Object.keys(calendar.handed).length > 0}
+            notice={noticeEl}
+            onRemind={(remind) => writeCalendar((c) => ({ ...c, remind }))}
+            onCalendar={() => setSheet('remind')}
+            onSync={sync.can && !sync.on ? () => push({ n: 'sync' }) : undefined}
+            onBack={() => pop()}
+          />
+        );
       case 'sync': return <SyncScreen sync={sync} notice={noticeEl} onBack={() => pop()} />;
       case 'settings':
         return (
@@ -741,7 +772,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onName={writeName}
             onLand={(land) => writeCalendar((c) => ({ ...c, land }))}
             onBudget={() => push({ n: 'setup' })}
-            onRemind={() => setSheet('remind')}
+            onRemind={openBell}
+            pushOn={push_.on}
             look={prefs.look}
             onLook={(look) => setPref({ look })}
           />
@@ -1249,8 +1281,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
 
   const wideMenu = form === 'desk' && prefs.menu;
   const shell = {
-    form, section, bell: unhanded.length, room: win.width - (form === 'phone' ? 0 : wideMenu ? MENU_WIDTH : RAIL_WIDTH + insets.left),
-    onMenu: () => setSheet('menu'), onSearch: () => setSheet('search'), onToday: () => go('today'), onBell: () => setSheet('remind'), onLook: () => setPref({ look: t.dark ? 'light' : 'dark' }),
+    form, section, bell: pushData ? 0 : unhanded.length, room: win.width - (form === 'phone' ? 0 : wideMenu ? MENU_WIDTH : RAIL_WIDTH + insets.left),
+    onMenu: () => setSheet('menu'), onSearch: () => setSheet('search'), onToday: () => go('today'), onBell: openBell, onLook: () => setPref({ look: t.dark ? 'light' : 'dark' }),
     onNew: () => (section === 'week' || section === 'month' || section === 'year' ? push({ n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' }) : section === 'today' ? push({ n: 'eventEdit', date: day }) : section === 'overview' || section === 'list' || section === 'review' ? push({ n: 'entry' }) : setSheet('new')),
   };
   const menu = { name: name ?? '', section: active, closed: prefs.closed, badges: { tasks: openTasks.length }, onGo: go, onSearch: () => setSheet('search'), saved: state };
@@ -1303,7 +1335,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           cal={calendar}
           onSave={() => savePlan(plan)}
           onCalendar={() => { setPlan(null); setPos({ view: 'month', date: today, cal: 'all' }); openTab('calendar'); }}
-          onRemind={unhanded.length ? () => { setPlan(null); setSheet('remind'); } : null}
+          onRemind={(pushData ? noPush : unhanded.length) ? () => { setPlan(null); openBell(); } : null}
           onClose={() => setPlan(null)}
         />
       ) : null}

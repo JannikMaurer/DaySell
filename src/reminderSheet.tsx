@@ -86,14 +86,14 @@ export function ReminderSheet({ cal, due, today, minute, onRemind, onHanded, onC
   );
 }
 
-/** Hinweis mit Taste, solange etwas noch keine Erinnerung hat. */
-export function ReminderHint({ items, onPress }: { items: Item[]; onPress: () => void }) {
+/** Hinweis mit Taste, solange etwas noch keine Erinnerung hat oder die Mitteilungen auf diesem Gerät noch aus sind. */
+export function ReminderHint({ items, off, onPress }: { items: Item[]; off?: boolean; onPress: () => void }) {
   const { t, ink } = useStyles();
-  if (!items.length) return null;
+  if (!items.length && !off) return null;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ marginTop: 12, minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, pressed && { opacity: 0.6 }]}>
-      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{countText(items)} noch keine Erinnerung.</Text>
-      <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>Einrichten</Text>
+      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{off ? 'Mitteilungen sind auf diesem Gerät noch aus.' : `${countText(items)} noch keine Erinnerung.`}</Text>
+      <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>{off ? 'Einschalten' : 'Einrichten'}</Text>
     </Pressable>
   );
 }
