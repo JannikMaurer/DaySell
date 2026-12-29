@@ -69,4 +69,14 @@ Aus dem [offenen Bildarchiv von iNaturalist](https://github.com/inaturalist/inat
 
 ## App-Logo
 
-`assets/icon.png`, `assets/favicon.png` und `public/blumen-*.png` sind selbst gezeichnet: rote Spinnenlilie, Pfingstrose, Lilie, Rose und Kirschblüten.
+`assets/icon.png`, `assets/favicon.png` und `public/glas-*.png` sind aus echten Fotos zusammengesetzt. Die Blüten wurden freigestellt, in Helligkeit und Farbe angepasst und in eine selbst gerechnete Glasfläche gesetzt.
+
+| Blume | Foto | Lizenz |
+| --- | --- | --- |
+| Rote Spinnenlilie | Will Bennett, https://www.inaturalist.org/photos/62843567 | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
+| Stängel der Spinnenlilie | https://www.inaturalist.org/photos/53002178 | CC0 |
+| Lilie | https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d | Unsplash |
+| Pfingstrose | https://images.unsplash.com/photo-1527061011665-3652c757a4d4 | Unsplash |
+| Rote Rose | https://images.unsplash.com/photo-1496062031456-07b8f162a322 | Unsplash |
+| Rosen im Hintergrund | https://images.unsplash.com/photo-1464982326199-86f32f81b211 | Unsplash |
+| Kirschblüten | https://images.unsplash.com/photo-1462275646964-a0e3386b89fa | Unsplash |

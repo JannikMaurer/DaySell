@@ -16,6 +16,6 @@ export const FURS: { area: string; title: string; by: string; url: string }[] = 
 export const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
 export const LILIES: { title: string; by: string; url: string }[] = [
   { title: 'Rote Spinnenlilie mit Tau', by: 'Kathy Richardson', url: 'https://www.inaturalist.org/photos/5086096' },
-  { title: 'Rote Spinnenlilie im Dunkeln', by: 'Will Bennett', url: 'https://www.inaturalist.org/photos/62843567' },
+  { title: 'Rote Spinnenlilie im Dunkeln, freigestellt auch im App-Logo', by: 'Will Bennett', url: 'https://www.inaturalist.org/photos/62843567' },
 ];
 export const UNSPLASH = 'https://unsplash.com/license';
