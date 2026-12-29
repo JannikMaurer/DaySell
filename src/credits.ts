@@ -12,4 +12,10 @@ export const FURS: { area: string; title: string; by: string; url: string }[] = 
   { area: 'Listen', title: 'Snow Leopard', by: 'Dawn Huczek', url: 'https://www.flickr.com/photos/31064702@N05/21392583365' },
 ];
 /** Alle anderen Fotos sind von Unsplash. Dort sind Namensangaben freiwillig, die Lizenz erlaubt die freie Nutzung. */
+/** Spinnenlilien aus dem offenen Bildarchiv von iNaturalist. */
+export const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
+export const LILIES: { title: string; by: string; url: string }[] = [
+  { title: 'Rote Spinnenlilie mit Tau', by: 'Kathy Richardson', url: 'https://www.inaturalist.org/photos/5086096' },
+  { title: 'Rote Spinnenlilie im Dunkeln', by: 'Will Bennett', url: 'https://www.inaturalist.org/photos/62843567' },
+];
 export const UNSPLASH = 'https://unsplash.com/license';

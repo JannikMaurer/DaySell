@@ -23,7 +23,7 @@ const SOFT = ['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135d
 
 /* ---------------- Alle eines Bereichs ---------------- */
 /** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
-const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.rosen, lernen: PICS.bibliothek, challenge: PICS.lavendel, liste: PICS.kirsche };
+const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.rosenrot, lernen: PICS.bibliothek, challenge: PICS.spinnenlilie, liste: PICS.lilie };
 const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.kirsche, Gesundheit: COVER_IMG.meer, Beruf: COVER_IMG.stadt, Finanzen: PICS.sparen, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.bibliothek };
 
 export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode; onBack: () => void; onOpen: (id: string) => void; onNew: () => void }) {

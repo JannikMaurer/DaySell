@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
 import { HOME_LAND, LANDS, NATIONWIDE } from './calendar';
-import { CC_BY, FURS, UNSPLASH } from './credits';
+import { CC_BY, CC_BY_4, FURS, LILIES, UNSPLASH } from './credits';
 import type { LookMode } from './prefs';
 import { type as T } from './theme';
 import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, TopBar, useStyles } from './ui';
@@ -56,9 +56,9 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
         {p.backup.msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>{p.backup.msg.text}</Text> : null}
       </Card>
       <Card title="Bilder">
-        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die Fotos bei Reisen, Listen und auf der Startseite sind von Unsplash. Auf den Ordnern sind echte Fellfotos von Unsplash und Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die Fotos bei Reisen, Listen und auf der Startseite sind von Unsplash, die roten Spinnenlilien von iNaturalist, zugeschnitten und in Licht und Farbe angepasst. Auf den Ordnern sind echte Fellfotos von Unsplash und Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
         <TintButton label={furs ? 'Fotografen ausblenden' : 'Fotografen ansehen'} onPress={() => setFurs(!furs)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`Ordner ${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für diese Fotos: CC BY 2.0', CC_BY)}{link('Alle anderen Fotos: Unsplash-Lizenz', UNSPLASH)}</View> : null}
+        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`Ordner ${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für die Ordner-Fotos: CC BY 2.0', CC_BY)}{LILIES.map((f) => link(`${f.title}: Foto von ${f.by}`, f.url))}{link('Lizenz für die Spinnenlilien: CC BY 4.0', CC_BY_4)}{link('Alle anderen Fotos: Unsplash-Lizenz', UNSPLASH)}</View> : null}
       </Card>
       </Grid>
     </Screen>

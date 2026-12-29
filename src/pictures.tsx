@@ -18,25 +18,28 @@ export const COVER_SMALL: Record<string, ImageSourcePropType> = {
   altstadt: require('../assets/bilder/klein/altstadt.webp'), berge: require('../assets/bilder/klein/berge.webp'), stadt: require('../assets/bilder/klein/stadt.webp'), wolken: require('../assets/bilder/klein/wolken.webp'),
   insel: require('../assets/bilder/klein/insel.webp'), bali: require('../assets/bilder/klein/bali.webp'), italien: require('../assets/bilder/klein/italien.webp'), paris: require('../assets/bilder/klein/paris.webp'),
 };
-export const PICS: Record<'rosen' | 'kirsche' | 'tulpe' | 'strauss' | 'ballon' | 'buecher' | 'bibliothek' | 'geschenk' | 'lavendel' | 'sparen', ImageSourcePropType> = {
-  rosen: require('../assets/bilder/rosen.webp'), kirsche: require('../assets/bilder/kirsche.webp'), tulpe: require('../assets/bilder/tulpe.webp'), strauss: require('../assets/bilder/strauss.webp'),
+export const PICS: Record<'spinnenlilie' | 'spinnenlilien' | 'lilie' | 'pfingstrose' | 'kirsche' | 'rosen' | 'rosenrot' | 'ballon' | 'buecher' | 'bibliothek' | 'geschenk' | 'sparen', ImageSourcePropType> = {
+  spinnenlilie: require('../assets/bilder/spinnenlilie.webp'), spinnenlilien: require('../assets/bilder/spinnenlilien.webp'), lilie: require('../assets/bilder/lilie.webp'), pfingstrose: require('../assets/bilder/pfingstrose.webp'),
+  kirsche: require('../assets/bilder/kirsche.webp'), rosen: require('../assets/bilder/rosen.webp'), rosenrot: require('../assets/bilder/rosenrot.webp'),
   ballon: require('../assets/bilder/ballon.webp'), buecher: require('../assets/bilder/buecher.webp'), bibliothek: require('../assets/bilder/bibliothek.webp'), geschenk: require('../assets/bilder/geschenk.webp'),
-  lavendel: require('../assets/bilder/lavendel.webp'), sparen: require('../assets/bilder/sparen.webp'),
+  sparen: require('../assets/bilder/sparen.webp'),
 };
 /** Jeden Tag andere Blumen hinter dem Spruch. */
-const FLOWERS = [PICS.rosen, PICS.kirsche, PICS.strauss, PICS.tulpe];
+const FLOWERS = [PICS.kirsche, PICS.rosenrot, PICS.pfingstrose, PICS.spinnenlilien, PICS.rosen, PICS.spinnenlilie, PICS.lilie];
 /** Eigenes Foto, sonst bei Reisen ein passendes mitgeliefertes. */
 export const planImage = (p: Plan, photos: Record<string, string>): ImageSourcePropType | null => (p.img && photos[p.img] ? { uri: photos[p.img] } : p.kind === 'reise' ? COVER_IMG[coverFor(p)] : null);
 
 const SHADE = 'linear-gradient(180deg, rgba(40,6,24,0.05) 0%, rgba(40,6,24,0.18) 45%, rgba(40,6,24,0.74) 100%)';
 const SHADE_TOP = 'linear-gradient(180deg, rgba(40,6,24,0.5) 0%, rgba(40,6,24,0.14) 34%, rgba(40,6,24,0.2) 50%, rgba(40,6,24,0.74) 100%)';
+/** Kräftiger, für Schrift über zwei Zeilen auf hellen Fotos. */
+const SHADE_TEXT = 'linear-gradient(180deg, rgba(40,6,24,0.02) 0%, rgba(40,6,24,0.08) 24%, rgba(40,6,24,0.32) 46%, rgba(40,6,24,0.7) 100%)';
 /** Foto mit abgerundeten Ecken. Der Inhalt steht unten in Weiß auf einem dunklen Verlauf. */
-export function Picture({ source, height, style, children, top, shade = true }: { source: ImageSourcePropType; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; /** Oben links. */ top?: React.ReactNode; shade?: boolean }) {
+export function Picture({ source, height, style, children, top, shade = true, deep }: { source: ImageSourcePropType; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; /** Oben links. */ top?: React.ReactNode; shade?: boolean; /** Dunklerer Verlauf für längere Schrift. */ deep?: boolean }) {
   const { t } = useStyles();
   return (
     <View style={[{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, boxShadow: t.glow, minHeight: height, backgroundColor: t.wine, justifyContent: 'flex-end' }, style]}>
       <View style={StyleSheet.absoluteFill}><Image source={source} resizeMode="cover" accessibilityIgnoresInvertColors aria-hidden style={{ width: '100%', height: '100%' }} /></View>
-      {children && shade ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient(top ? SHADE_TOP : SHADE)]} /> : null}
+      {children && shade ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, gradient(top ? SHADE_TOP : deep ? SHADE_TEXT : SHADE)]} /> : null}
       {top ? <View style={{ position: 'absolute', top: 14, left: 16, right: 16 }}>{top}</View> : null}
       {children ? <View style={{ padding: 18 }}>{children}</View> : null}
     </View>
@@ -51,7 +54,7 @@ const QUOTES = [
 ];
 export const quoteFor = (day: number) => QUOTES[((day % QUOTES.length) + QUOTES.length) % QUOTES.length];
 export function QuoteCard({ day, height, style }: { day: number; height?: number; style?: StyleProp<ViewStyle> }) {
-  return <Picture source={FLOWERS[((day % 4) + 4) % 4]} height={height} style={style}><Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 34, lineHeight: 44 }]}>{quoteFor(day)}</Text></Picture>;
+  return <Picture source={FLOWERS[((day % FLOWERS.length) + FLOWERS.length) % FLOWERS.length]} deep height={height} style={style}><Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 34, lineHeight: 44 }]}>{quoteFor(day)}</Text></Picture>;
 }
 
 /** Laufender Countdown in vier Kreisen. */

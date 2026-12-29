@@ -17,7 +17,6 @@ gelegt und zum Teil rosa eingefärbt.
 | `vision.webp` | Leopard, rosa eingefärbt | [four leopard print coats](https://www.flickr.com/photos/pinkmoose/2924841827) | [Anthony Easton](https://www.flickr.com/people/pinkmoose/) |
 | `lernen.webp` | Dalmatiner | [Cherry @ Sydney, Australia](https://www.flickr.com/photos/timparkinson/104222040) | [Tim Parkinson](https://www.flickr.com/people/timparkinson/) |
 | `listen.webp` | Schneeleopard | [Snow Leopard](https://www.flickr.com/photos/31064702@N05/21392583365) | [Dawn Huczek](https://www.flickr.com/people/31064702@N05/) |
-| `assets/icon.png`, `public/logo-*.png` (App-Logo) | Leopard, rosa eingefärbt | [African leopard, Panthera pardus pardus, near Lake Panic, Kruger National Park, South Africa](https://www.flickr.com/photos/dkeats/19448805970) | [Derek Keats](https://www.flickr.com/people/dkeats/) |
 
 ## Fotos von Unsplash
 
@@ -49,11 +48,25 @@ Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und ver
 | `assets/bilder/paris.webp` | Paris | [1502602898657-3e91760cbb34](https://images.unsplash.com/photo-1502602898657-3e91760cbb34) |
 | `assets/bilder/rosen.webp` | Rosen | [1582794543139-8ac9cb0f7b11](https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11) |
 | `assets/bilder/kirsche.webp` | Kirschblüten | [1522383225653-ed111181a951](https://images.unsplash.com/photo-1522383225653-ed111181a951) |
-| `assets/bilder/tulpe.webp` | Tulpe | [1520763185298-1b434c919102](https://images.unsplash.com/photo-1520763185298-1b434c919102) |
-| `assets/bilder/strauss.webp` | Blumenstrauß | [1487530811176-3780de880c2d](https://images.unsplash.com/photo-1487530811176-3780de880c2d) |
+| `assets/bilder/lilie.webp` | Lilie | [1502977249166-824b3a8a4d6d](https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d) |
+| `assets/bilder/pfingstrose.webp` | Pfingstrose | [1527061011665-3652c757a4d4](https://images.unsplash.com/photo-1527061011665-3652c757a4d4) |
+| `assets/bilder/rosenrot.webp` | Rote Rosen | [1494972308805-463bc619d34e](https://images.unsplash.com/photo-1494972308805-463bc619d34e) |
 | `assets/bilder/ballon.webp` | Ballons | [1507608616759-54f48f0af0ee](https://images.unsplash.com/photo-1507608616759-54f48f0af0ee) |
 | `assets/bilder/buecher.webp` | Bücher | [1481627834876-b7833e8f5570](https://images.unsplash.com/photo-1481627834876-b7833e8f5570) |
 | `assets/bilder/bibliothek.webp` | Bibliothek | [1524995997946-a1c2e315a42f](https://images.unsplash.com/photo-1524995997946-a1c2e315a42f) |
 | `assets/bilder/geschenk.webp` | Geschenk | [1549465220-1a8b9238cd48](https://images.unsplash.com/photo-1549465220-1a8b9238cd48) |
-| `assets/bilder/lavendel.webp` | Lavendel | [1499002238440-d264edd596ec](https://images.unsplash.com/photo-1499002238440-d264edd596ec) |
 | `assets/bilder/sparen.webp` | Sparglas | [1579621970795-87facc2f976d](https://images.unsplash.com/photo-1579621970795-87facc2f976d) |
+
+## Rote Spinnenlilien von iNaturalist
+
+Aus dem [offenen Bildarchiv von iNaturalist](https://github.com/inaturalist/inaturalist-open-data). Beide stehen unter der Lizenz
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sie wurden zugeschnitten und in Licht, Farbe und Schärfe angepasst.
+
+| Datei | Foto | Von |
+|---|---|---|
+| `assets/bilder/spinnenlilie.webp` | [Lycoris radiata](https://www.inaturalist.org/photos/5086096) | [Kathy Richardson](https://www.inaturalist.org/people/28651) |
+| `assets/bilder/spinnenlilien.webp` | [Lycoris radiata](https://www.inaturalist.org/photos/62843567) | [Will Bennett](https://www.inaturalist.org/people/2561413) |
+
+## App-Logo
+
+`assets/icon.png`, `assets/favicon.png` und `public/blumen-*.png` sind selbst gezeichnet: rote Spinnenlilie, Pfingstrose, Lilie, Rose und Kirschblüten.
