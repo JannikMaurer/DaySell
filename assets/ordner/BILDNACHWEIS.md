@@ -70,5 +70,5 @@ Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und ver
 
 ## App-Logo
 
-`assets/icon.png`, `assets/favicon.png` und `public/herz-*.png` sind selbst gezeichnet, ohne fremde Vorlage: ein Herz aus Leopardenflecken, dessen Spitze ein
-Häkchen ist.
+`assets/icon.png`, `assets/favicon.png` und `public/falter-*.png` sind selbst modelliert und gerendert, ohne fremde Vorlage: ein Schmetterling aus vier
+Tropfen in rosa Liquid Glass.

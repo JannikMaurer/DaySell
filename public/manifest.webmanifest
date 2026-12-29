@@ -9,7 +9,7 @@
   "background_color": "#F8E4EE",
   "theme_color": "#C8186C",
   "icons": [
-    { "src": "herz-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "herz-512.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "falter-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "falter-512.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
