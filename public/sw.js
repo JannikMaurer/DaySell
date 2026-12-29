@@ -19,7 +19,7 @@ async function remember(res) {
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
   let fresh = false;
   const known = await cache.match(LIST);
-  const list = [];
+  const list = [], add = (images) => Promise.all(images.map(async (i) => { if (!(await cache.match(i))) await cache.add(i).catch(() => {}); }));
   for (const src of scripts) {
     const hit = await cache.match(src);
     if (hit && known) continue;
@@ -30,7 +30,9 @@ async function remember(res) {
     const images = [...new Set([...code.matchAll(/"([^"\s]*\/assets\/[^"\s]+\.(?:png|jpg|webp|svg|ttf|woff2))"/g)].map((m) => m[1]))];
     list.push(...images);
     // Ein fehlendes Bild darf den Offline-Start nicht verhindern. Was schon da ist, wird nicht noch einmal geladen.
-    await Promise.all(images.map(async (i) => { if (!(await cache.match(i))) await cache.add(i).catch(() => {}); }));
+    await add(images);
+    // Erst die Liste, dann das Programm: Liegt das Programm im Speicher, passt die Liste schon dazu.
+    await cache.put(LIST, new Response(JSON.stringify(list)));
     await cache.put(src, js);
   }
   await cache.put(ROOT, res);
@@ -40,12 +42,13 @@ async function remember(res) {
     if (old.url.includes('/_expo/static/js/') && !keep.includes(old.url)) await cache.delete(old);
   }
   // Alte Bilder erst beim nächsten Start wegräumen: Bis dahin ist noch die vorige Version offen und braucht sie.
-  if (fresh) await cache.put(LIST, new Response(JSON.stringify(list)));
-  else {
-    const used = await known?.json();
+  if (!fresh) {
+    const used = await (await cache.match(LIST))?.json();
     if (used?.length) {
       const urls = new Set(used.map((i) => new URL(i, self.location).href));
       for (const old of await cache.keys()) if (old.url.includes('/assets/') && !urls.has(old.url)) await cache.delete(old);
+      // Was beim ersten Mal nicht geladen werden konnte, kommt jetzt nach.
+      await add(used);
     }
   }
 }

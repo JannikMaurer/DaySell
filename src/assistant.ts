@@ -1,12 +1,14 @@
 // Assistent: macht aus einem gesprochenen oder getippten Satz fertige Einträge. Ohne React Native.
 // Läuft ganz auf dem Gerät. Das Diktieren übernimmt das Mikrofon der Tastatur, hier kommt nur Text an.
-import { dayNum, isDay, monday, nthOf, plusDays, plusMonths, weekday, type Art, type CatId, type Draft, type Rule } from './calendar';
+import { dayNum, easter, isDay, isoWeek, monday, numDay, nthOf, plusDays, plusMonths, weekday, type Art, type CatId, type Draft, type Rule } from './calendar';
 import { MONTHS } from './logic';
 import type { TaskDraft } from './tasks';
 
 export type What = 'privat' | 'ausbildung' | 'aufgabe';
 /** start fehlt, wenn kein Tag genannt wurde. from fehlt bei ganztägigen Einträgen. */
-export type Said = { what: What; title: string; cat: CatId; art: Art; start: string | null; end: string | null; from: number | null; to: number | null; rule: Rule | null; place: string; note: string; prio: boolean };
+export type Said = { what: What; title: string; cat: CatId; art: Art; start: string | null; end: string | null; from: number | null; to: number | null; rule: Rule | null; place: string; note: string; prio: boolean;
+  /** Montag der genannten Woche, solange der Tag darin fehlt oder nur ungefähr ist („Ende nächster Woche“). */ week?: string;
+  /** Erster des genannten Monats, wenn der Tag darin fehlt. */ month?: string };
 
 /* ---------- Zahlwörter ---------- */
 const ONES = ['', 'ein', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun'];
@@ -85,7 +87,9 @@ function times(x: Text): When {
     if (v == null) return false;
     if (m[2] === 'bis' && from != null && to == null) to = v; else if (from == null) { from = v; exact = zero(m[3]); } else return false;
   });
-  if (from == null) x.take(`${B}(?:um|gegen|ab|so\\s+um)\\s+(${N}(?:\\.\\d{2})?)(?=$|[\\s,;!?)¦]|\\.\\s*$)${NOT}`, (m) => { const v = minutesOf(m[2]); if (v == null) return false; from = v; exact = zero(m[2]); });
+  if (from == null) x.take(`${B}(um|gegen|ab|so\\s+um)\\s+(${N}(?:\\.\\d{2})?)(?=$|[\\s,;!?)¦]|\\.\\s*$)${NOT}`, (n) => { const m = [n[0], n[1], n[3]], v = minutesOf(m[2]);
+    // „ab 5.10“ ist der 5. Oktober, wenn sonst kein Tag im Satz steht.
+    if (v == null || (n[2] === 'ab' && /^\d+\.(0[1-9]|1[0-2])$/.test(m[2]) && !new RegExp(`heute|morgen|woche|${WD}|\\d\\.\\s?(?:\\d{1,2}\\.|${MON})`).test(x.low))) return false; from = v; exact = zero(m[2]); });
   const T = '(früh|morgen|vormittag|mittag|spätnachmittag|nachmittag|abend|nacht)';
   // „heute Abend“, „Montagabend“, „am Nachmittag“, „jeden Morgen“, „abends“
   const got = (s: string) => { part = tod(s); };
@@ -129,9 +133,47 @@ function again(x: Text, today: string): Again | null {
 }
 
 /* ---------- Tag ---------- */
-type Atom = { a: number; b: number; k: 'day' | 'dm' | 'dom' | 'wd' | 'week' | 'month' | 'weekend'; d: number; m: number; y: number; day: string; weak: boolean; add: number };
-type Days = { list: [string, string][]; upto: string | null; und: boolean };
+/** wk: Montag der Woche, in der ein genannter Wochentag liegt. free: Wochentag ohne eigene Angabe wie „nächsten“. part: 0 Anfang, 2 Mitte, 4 Ende der Woche. */
+type Atom = { a: number; b: number; k: 'day' | 'dm' | 'dom' | 'wd' | 'week' | 'month' | 'weekend' | 'year'; d: number; m: number; y: number; day: string; weak: boolean; add: number; wk: string; free: boolean; part: number | null };
+type Days = { list: [string, string][]; upto: string | null; und: boolean; /** Nur eine Woche genannt, kein Tag. */ week: string | null; part: number | null; month: string | null; seen: Seen; /** Wo die Tage im Text stehen. */ at: [number, number][] };
+/** Woche oder Monat, die im Satz davor genannt wurden: „nächste Woche Montag Zahnarzt, Mittwoch Klausur“. */
+type Seen = { wk: string; mon: string };
 const iso = (y: number, m: number, d: number) => { const s = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; return isDay(s) ? s : ''; };
+const TYPE = '(?:klausur|seminar|prüfung|berufsschule|urlaub|zahnarzt|arzttermin|geburtstag|termin|schulung|workshop)';
+const BEFORE = '(?:am|den|dem|der|vom|bis|bis\\s+zum|zum|ab|und)';
+/** Bringt andere Schreibweisen in die übliche Form: „Sa“, „5/2“, „am 5 2“, „5ten 2ten“, „5-2-2027“. */
+function usual(s: string): string {
+  const W: Record<string, string> = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' }, fits = (d: string, m: string) => +d >= 1 && +d <= 31 && +m >= 1 && +m <= 12;
+  const dot = (d: string, m: string, y?: string) => `${+d}.${+m}.${y ?? ''}`;
+  return s
+    .replace(/(^|[\s,(])((?:am|bis|ab|jeden|(?:über)?nächste[nrs]?|kommende[nrs]?|diese[nrs]?|woche,?)\s+)(mo|di|mi|do|fr|sa|so)(?:\.(?=\s|$)|(?=$|[\s,;!?)]))/gi, (z, a, b, w, i: number) => (w === 'so' && !/^\s*(\d|$|,)/.test(s.slice(i + z.length)) ? z : a + b + W[w.toLowerCase()]))
+    .replace(/(^|[\s,(])(Mo|Di|Mi|Do|Fr|Sa|So)\.?,?\s+(?=(?:den\s+|dem\s+)?\d{1,2}\.\s?(?:\d|[A-ZÄa-zä]))/g, (_, a, w) => `${a}${W[w.toLowerCase()]}, `)
+    .replace(/(\s)(Mo|Di|Mi|Do|Fr|Sa|So)\.?(?=$|,|\s+(?:um|ab|gegen|von)\s|\s+\d{1,2}(?::\d\d)?\s*uhr)/g, (_, a, w) => a + W[w.toLowerCase()])
+    .replace(/(^|[\s,(])(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?=$|[\s,;.!?)])/g, (z, a, d, m, y) => (fits(d, m) ? a + dot(d, m, y) : z))
+    // „5.-7.2.“ und „5.2.–7.2.“
+    .replace(/(\d\.)\s*[-–—]\s*(?=\d{1,2}\.)/g, '$1 bis ')
+    // „1/2 Liter“ und „24/7“ sind keine Tage.
+    .replace(new RegExp(`((?:^|[\\s,(])(?:${BEFORE}|${WD},?|${TYPE},?)\\s+)(\\d{1,2})\\/(\\d{1,2})(?=$|[\\s,;.!?)])`, 'gi'), (z, a, d, m) => (fits(d, m) ? a + dot(d, m) : z))
+    .replace(/([a-zäöüß]+)\s+(\d{1,2})\/(\d{1,2})(?=\s*[.!]?\s*$|\s+(?:um|ab|von)\s)/i, (z, w, d, m) => (fits(d, m) && !/^(raum|zimmer|saal|seite|aufgabe|übung|blatt|teil|kapitel|nr|nummer|lernfeld|lf|band|takt)$/i.test(w) ? `${w} ${dot(d, m)}` : z))
+    .replace(/(^|\s)(am\s+)(\d{1,2})-(\d{1,2})(?=$|[\s,;!?)])(?!\s*uhr)/gi, (z, a, b, d, m) => (fits(d, m) && +m < +d ? a + b + dot(d, m) : z))
+    .replace(/(^|[\s,(])(\d{1,2})(?:\.|ten|sten)\s*(\d{1,2})(?:ten|sten)(?=$|[\s,;.!?)])/gi, (z, a, d, m) => (fits(d, m) ? a + dot(d, m) : z))
+    // „am 5 2“: Beim Diktieren fehlen manchmal die Punkte.
+    .replace(new RegExp(`(^|\\s)((?:am|den|dem|vom|bis|bis\\s+zum|zum)\\s+)(\\d{1,2})\\s+(\\d{1,2})(?:\\s+(20\\d\\d))?(?=$|[\\s,;!?]|\\.(?:\\s|$))(?!\\.?\\s*(?:uhr|${UNIT}|${MON})${A})`, 'gi'), (z, a, b, d, m, y) => (fits(d, m) ? a + b + dot(d, m, y) : z));
+}
+/** Was man nur beim Reden sagt: „äh“, „und zwar“, „Freitag, nein, Samstag“, „pack … in den Kalender“. */
+function spoken(s: string): string {
+  const on = `(?:(?:am|den|bis|ab|vom|für|in)\\s+)*(?:(?:über)?nächste|kommende|diese|${WD}|heute|morgen|übermorgen|\\d)`, no = '(?:ach\\s+)?(?:nein|nee|quatsch|ich\\s+meinte?)';
+  const date = `(?:${WD}|\\d{1,2}\\.\\s?(?:\\d{1,2}\\.?|${MON}))`;
+  if (!/findet/i.test(s)) s = s.replace(new RegExp(`(${date}),?\\s+(?:an)?statt\\s+(?:am\\s+)?${date}`, 'gi'), '$1');
+  return s
+    .replace(/(^|[\s,])(?:äh+|ähm+|öh+m?|ehm|hm+)(?:[,.]?(?=\s|$)|,)/gi, '$1')
+    .replace(/,?\s+nicht\s+[^,.;\n]{2,40}?,?\s+sondern\s+/gi, ' ')
+    .replace(new RegExp(`(^|\\s)(?:am\\s+)?(?:${WD}|\\d{1,2}\\.(?:\\s?\\d{1,2}\\.?|\\s${MON})?)\\s*,?\\s+${no}\\s*,?\\s+(?:doch\\s+)?(?=(?:am\\s+)?(?:${WD}|\\d{1,2}\\.))`, 'gi'), '$1')
+    .replace(new RegExp(`(^|\\s)um\\s+\\S+(?:\\s+uhr)?\\s*,?\\s+${no}\\s*,?\\s+(?:doch\\s+)?(?=um\\s)`, 'gi'), '$1')
+    .replace(new RegExp(`\\s*,?\\s+(?:und\\s+zwar|also|sprich|genauer\\s+gesagt)\\s*,?\\s+(?=${on})`, 'gi'), ' ')
+    .replace(/(^|[.,;!?\n]\s*)(?:packe?|setze?|lege?|tu|schreibe?)\s+(?=[^;\n]*\s(?:in\s+(?:den|meinen)\s+kalender|auf\s+(?:(?:die|meine)\s+liste|den\s+\d|(?:über)?nächste|kommende|diese|morgen)))/gi, '$1trag ')
+    .replace(/[ \t]{2,}/g, ' ');
+}
 /** Der nächste passende Tag ab heute, oder mit „by“ der letzte passende bis dahin. */
 function dayOf(p: Atom, today: string, by?: string): string {
   if (p.k === 'day') return p.day;
@@ -145,8 +187,10 @@ function dayOf(p: Atom, today: string, by?: string): string {
   }
   return '';
 }
+/** Erster des genannten Monats: der laufende oder der nächste mit diesem Namen. */
+const firstOf = (p: Atom, today: string) => (p.y ? iso(p.y, p.m, 1) : +today.slice(5, 7) === p.m ? today.slice(0, 8) + '01' : dayOf({ ...p, k: 'dm', d: 1 }, today));
 function atoms(x: Text, today: string): Atom[] {
-  const out: Atom[] = [];
+  const out: Atom[] = [], now = monday(today), year = +today.slice(0, 4);
   const all = (pattern: string, make: (m: RegExpExecArray, before: string) => Partial<Atom> | null) => {
     const re = new RegExp(pattern, 'g');
     for (let m = re.exec(x.low); m; m = re.exec(x.low)) {
@@ -154,23 +198,45 @@ function atoms(x: Text, today: string): Atom[] {
       re.lastIndex = Math.max(a + 1, b);
       if (out.some((o) => a < o.b && b > o.a)) continue;
       const p = make(m, x.low.slice(0, a));
-      if (p) out.push({ a, b, k: 'day', d: 0, m: 0, y: 0, day: '', weak: false, add: 0, ...p });
+      if (p) out.push({ a, b, k: 'day', d: 0, m: 0, y: 0, day: '', weak: false, add: 0, wk: '', free: false, part: null, ...p });
     }
   };
   const dm = (d: number, m: number, y?: string): Partial<Atom> | null => (d >= 1 && d <= 31 && m >= 1 && m <= 12 ? { k: 'dm', d, m, y: y ? (y.length === 2 ? 2000 + +y : +y) : 0 } : null);
+  const REL = '(übernächste|nächste|kommende|diese)', step = (s: string) => (s.startsWith('über') ? 2 : s === 'diese' ? 0 : 1);
+  /** „nächsten Monat“ als Monat und Jahr. */
+  const month = (rel: string) => { const s = plusMonths(today.slice(0, 8) + '01', step(rel)); return { m: +s.slice(5, 7), y: +s.slice(0, 4) }; };
   all(`${B}(\\d{4})-(\\d{2})-(\\d{2})${A}`, (m) => (iso(+m[2], +m[3], +m[4]) ? { day: iso(+m[2], +m[3], +m[4]) } : null));
-  all(`${B}(${D})\\s*(?:\\.|ten|sten)?\\s*(${MON})\\.?(?:\\s+(\\d{4}))?${A}`, (m) => dm(num(m[2]), mon(m[3]), m[4]));
-  all(`${B}(\\d{1,2})\\.\\s?(\\d{1,2})(?:\\.\\s?(\\d{4}|\\d{2})?)?(?=$|[\\s,;:!?)¦–-]|\\.)`, (m, before) => (/(raum|zimmer|saal|version|kapitel|punkt|nummer|nr\.?)\s*$/.test(before) ? null : dm(+m[2], +m[3], m[4])));
+  // „am ersten Montag im Februar“, „letzter Freitag im nächsten Monat“
+  all(`${B}(${OW}|\\d\\.|letzte[nrms]?)\\s+(${WD})\\s+(?:(?:im|in|des|vom)\\s+)?(?:(${MON})\\.?(?:\\s+(\\d{4}))?|${REL}[nrsm]?\\s+monats?)${A}`, (m) => {
+    const n = m[2].startsWith('letzt') ? 5 : num(m[2]), w = wdOf(m[3]), in1 = m[6] ? month(m[6]) : { m: mon(m[4]), y: m[5] ? +m[5] : 0 };
+    if (!(n >= 1 && n <= 5)) return null;
+    const pick = (first: string) => { const l = Array.from({ length: 31 }, (_, i) => plusDays(first, i)).filter((d) => d.slice(0, 7) === first.slice(0, 7) && weekday(d) === w); return (m[2].startsWith('letzt') ? l[l.length - 1] : l[n - 1]) ?? ''; };
+    const y = in1.y || year; let day = pick(iso(y, in1.m, 1));
+    if (!in1.y && day < today) day = pick(iso(y + 1, in1.m, 1));
+    return day ? { day } : null;
+  });
+  all(`${B}(${D})\\s*(?:\\.|ten|sten)?\\s*(?:im\\s+)?(${MON})\\.?(?:\\s+(\\d{4}))?${A}`, (m) => dm(num(m[2]), mon(m[3]), m[4]));
+  all(`${B}(\\d{1,2})\\.\\s?(\\d{1,2})(?:\\.\\s?(\\d{4}|\\d{2})?)?(?=$|[\\s,;:!?)¦–-]|\\.)`, (m, before) => (/(raum|zimmer|saal|version|kapitel|punkt|nummer|nr\.?|aufgabe|übung|seite|blatt|teil|abschnitt|lektion|lernfeld|level)\s*$/.test(before) ? null : dm(+m[2], +m[3], m[4])));
   all(`${B}(${D})\\.?\\s+(${OW})(?:\\s+(\\d{4}))?${A}`, (m) => dm(num(m[2]), num(m[3]), m[4]));
-  // „nächste Woche Montag“, „Montag in zwei Wochen“, „nächsten Montag“, „Montag“
-  const week = (s: string) => (s.startsWith('über') ? 14 : 7);
-  all(`${B}((?:über)?nächste|kommende)r?\\s+woche\\s+(?:am\\s+)?(${WD})${A}`, (m) => ({ day: plusDays(monday(today), week(m[2]) + ((wdOf(m[3]) + 6) % 7)) }));
-  all(`${B}(${WD})\\s+(?:in\\s+der\\s+)?((?:über)?nächste|kommende)[rn]?\\s+woche${A}`, (m) => ({ day: plusDays(monday(today), week(m[3]) + ((wdOf(m[2]) + 6) % 7)) }));
-  all(`${B}(?:(übernächste|nächste|kommende|diese)[nrs]?\\s+)?(${WD})(?:\\s+in\\s+(${N})\\s+wochen?)?${A}`, (m) => ({ k: 'wd', d: wdOf(m[3]), add: (m[2] === 'übernächste' ? 7 : 0) + (m[4] ? num(m[4]) * 7 : 0) }));
-  all(`${B}(?:heute\\s+)?in\\s+(${N})\\s+(tag|woche|monat|jahr)(?:en|n)?${A}`, (m) => { const n = num(m[2]); return { day: m[3] === 'tag' ? plusDays(today, n) : m[3] === 'woche' ? plusDays(today, 7 * n) : plusMonths(today, n * (m[3] === 'jahr' ? 12 : 1)) }; });
-  all(`${B}(überübermorgen|übermorgen|morgen|heute)${A}`, (m) => ({ day: plusDays(today, ['heute', 'morgen', 'übermorgen', 'überübermorgen'].indexOf(m[2])) }));
-  all(`${B}(?:(nächstes|kommendes|dieses)\\s+)?wochenende${A}`, (m) => ({ k: 'weekend', add: m[2] === 'nächstes' && weekday(today) % 6 === 0 ? 7 : 0 }));
-  all(`${B}((?:über)?nächste|kommende|diese)r?\\s+woche${A}`, (m) => ({ k: 'week', day: plusDays(monday(today), m[2] === 'diese' ? 0 : week(m[2])) }));
+  // Wochen und Monate. Den Wochentag dazu sucht dates(), er kann davor oder dahinter stehen.
+  const PART = '(?:(?:am\\s+|zum\\s+)?(anfang|mitte|ende)\\s+)?', IN = '(?:(?:in|für|von)\\s+)?(?:(?:der|die)\\s+)?', part = (s?: string) => (s ? { anfang: 0, mitte: 2, ende: 4 }[s]! : null);
+  // Sonntags meint „diese Woche“ schon die kommende, außer für den Sonntag selbst.
+  const here = (after: string) => (weekday(today) === 0 && !/^\s*,?\s*(am\s+)?sonntag/.test(after) ? plusDays(now, 7) : now), rest = (m: RegExpExecArray) => x.low.slice(m.index + m[0].length);
+  all(`${B}${PART}${IN}${REL}[nrsm]?\\s+woche${A}`, (m) => ({ k: 'week', day: step(m[3]) ? plusDays(now, 7 * step(m[3])) : here(rest(m)), part: part(m[2]) }));
+  all(`${B}(?:am\\s+|zum\\s+)?(anfang|mitte|ende)\\s+(?:der\\s+)?woche${A}`, (m) => ({ k: 'week', day: plusDays(now, m[2] === 'ende' ? (weekday(today) === 0 ? 7 : 0) : plusDays(now, part(m[2])!) < today ? 7 : 0), part: part(m[2]) }));
+  all(`${B}${PART}${IN}(?:kw|kalenderwoche)\\s*(\\d{1,2})(?:\\s+(20\\d\\d))?${A}`, (m) => {
+    for (const y of m[4] ? [+m[4]] : [year, year + 1]) { const d = plusDays(monday(iso(y, 1, 4)), 7 * (+m[3] - 1)); if (+m[3] >= 1 && isoWeek(d) === +m[3] && (m[4] || plusDays(d, 6) >= today)) return { k: 'week', day: d, part: part(m[2]) }; }
+    return null;
+  });
+  all(`${B}(?:(übernächste|nächste|kommende|diese)[nrs]?\\s+)?(${WD})(?:\\s+in\\s+(${N})\\s+(wochen?|tagen))?${A}`, (m) => {
+    const n = m[4] ? num(m[4]) : 0, more = !n ? 0 : m[5].startsWith('w') ? 7 * n : n === 8 ? 7 : n === 15 ? 14 : n;
+    return more % 7 ? null : { k: 'wd', d: wdOf(m[3]), add: (m[2] === 'übernächste' ? 7 : 0) + more, free: !m[2] && !n };
+  });
+  all(`${B}(überübermorgen|übermorgen|morgen|heute)(?:\\s+in\\s+(${N})\\s+(wochen?|tagen))?${A}`, (m) => { const n = m[3] ? num(m[3]) : 0; return { day: plusDays(today, ['heute', 'morgen', 'übermorgen', 'überübermorgen'].indexOf(m[2]) + (!n ? 0 : m[4].startsWith('w') ? 7 * n : n === 8 ? 7 : n === 15 ? 14 : n)) }; });
+  all(`${B}in\\s+(${N})\\s+(tag|woche|monat|jahr)(?:en|n)?${A}`, (m) => { const n = num(m[2]), w = plusDays(today, 7 * n); return m[3] === 'woche' ? { day: w, wk: monday(w) } : { day: m[3] === 'tag' ? plusDays(today, n) : plusMonths(today, n * (m[3] === 'jahr' ? 12 : 1)) }; });
+  all(`${B}(?:(nächstes|kommendes|dieses)\\s+)?wochenende${A}`, (m) => ({ k: 'weekend', add: m[2] === 'nächstes' && weekday(today) > 4 ? 7 : 0 }));
+  all(`${B}(?:(anfang|mitte|ende)\\s+)?(?:(?:im|des|vom)\\s+)?${REL}[nrsm]?\\s+monats?${A}`, (m) => ({ k: 'month', ...month(m[3]) }));
+  all(`${B}(?:in\\s+)?(nächste|kommende|diese)[snm]?\\s+jahre?s?${A}`, (m) => ({ k: 'year', y: year + step(m[2]) }));
   all(`${B}(?:(anfang|mitte|ende)\\s+)?(${alt(LONG)})(?:\\s+(\\d{4}))?${A}`, (m, before) => (m[2] || /(^|[\s,¦])(im|bis|ab|seit|bis\s+zum)\s+$/.test(before) ? { k: 'month', m: mon(m[3]), y: m[4] ? +m[4] : 0 } : null));
   // „am 15.“ und „3.“ vor „bis 5. Februar“. Ohne Zusammenhang zählt eine einzelne Zahl nicht als Tag.
   all(`${B}(\\d{1,2}\\.(?!\\d)|\\d{1,2}(?:ten|sten)?|${OW})(?=$|[\\s,;:!?)¦–-])`, (m, before) => {
@@ -179,22 +245,63 @@ function atoms(x: Text, today: string): Atom[] {
   });
   return out.sort((a, b) => a.a - b.a);
 }
-function dates(x: Text, today: string): Days {
+/** Feste und bewegliche Tage mit Namen. */
+const FEAST: Record<string, number | [number, number]> = {
+  heiligabend: [12, 24], silvester: [12, 31], neujahr: [1, 1], nikolaus: [12, 6], valentinstag: [2, 14], halloween: [10, 31], 'tag der arbeit': [5, 1], 'ersten weihnachtstag': [12, 25], 'zweiten weihnachtstag': [12, 26], weihnachten: [12, 25],
+  rosenmontag: -48, gründonnerstag: -3, karfreitag: -2, ostersonntag: 0, ostermontag: 1, ostern: 0, himmelfahrt: 39, pfingstsonntag: 49, pfingstmontag: 50, pfingsten: 49, fronleichnam: 60,
+};
+function dates(x: Text, today: string, prior?: Seen): Days {
   let l = atoms(x, today);
-  const gap = (p: Atom, q: Atom) => x.low.slice(p.b, q.a);
+  const gap = (p: Atom, q: Atom) => x.low.slice(p.b, q.a), spans: [number, number][] = [];
+  const out: Days = { list: [], upto: null, und: false, week: null, part: null, month: null, seen: { wk: '', mon: '' }, at: [] };
+  // „nächstes Jahr am 5.2.“
+  const yr = l.find((p) => p.k === 'year');
+  if (yr) { for (const p of l) if ((p.k === 'dm' || p.k === 'month') && !p.y) p.y = yr.y; l = l.filter((p) => p !== yr); spans.push([yr.a, yr.b]); }
+  // „am 5. nächsten Monat“, „im Februar am 5.“
+  const ms = l.filter((p) => p.k === 'month'), one = ms.length === 1 ? ms[0] : null, doms = one ? l.filter((p) => p.k === 'dom' && (!p.weak || (p.a < one.a && /^\s*(?:,|des|im|vom|in)?\s*$/.test(gap(p, one))))) : [];
+  if (one && doms.length) { for (const p of doms) Object.assign(p, { k: 'dm', m: one.m, y: one.y, weak: false }); l = l.filter((p) => p !== one); spans.push([one.a - (/(?:^|[\s,¦])((?:im|des|vom|in)\s+)$/.exec(x.low.slice(0, one.a))?.[1].length ?? 0), one.b]); }
   // „Montag, den 11. Januar“: Der Wochentag sagt nichts Neues.
   l = l.flatMap((p, i) => { const q = l[i + 1]; return p.k === 'wd' && q && (q.k === 'dm' || q.k === 'dom') && /^\s*,?\s*(den|dem|der|am)?\s*$/.test(gap(p, q)) ? ((q.a = p.a), (q.weak = false), []) : [p]; });
   const join = (p?: Atom, q?: Atom) => { const m = p && q && /^\s*(,|bis|und|sowie|-|–)\s*(?:einschließlich\s+)?(?:zum\s+)?(?:am\s+)?(?:den\s+|dem\s+)?$/.exec(gap(p, q)); return m ? (/bis|-|–/.test(m[1]) ? 'bis' : 'und') : ''; };
+  // „nächste Woche Samstag“, „Samstag nächste Woche“, „in zwei Wochen am Samstag“, „nächste Woche ist am Samstag …“
+  const at = (q: Atom, wk: string) => { out.seen.wk = wk; return Object.assign(q, { k: 'day', wk, day: plusDays(wk, (q.d + 6) % 7), free: false }); };
+  if (prior?.wk && !l.some((p) => p.k === 'week' || p.wk)) for (const p of l) if (p.k === 'wd' && p.free && plusDays(prior.wk, (p.d + 6) % 7) >= today) at(p, prior.wk);
+  if (prior?.mon && !one && !l.some((p) => p.k === 'dm')) for (const p of l) if (p.k === 'dom' && iso(+prior.mon.slice(0, 4), +prior.mon.slice(5, 7), p.d) >= today) Object.assign(p, { k: 'dm', y: +prior.mon.slice(0, 4), m: +prior.mon.slice(5, 7) });
+  for (let i = 0; i < l.length; i++) {
+    const p = l[i], q = l[i + 1], wk = p.k === 'week' ? p.day : p.k === 'day' && !p.free ? p.wk : '';
+    if (p.k === 'wd' && !p.add && q?.k === 'week' && q.part == null && /^\s*,?\s*$/.test(gap(p, q))) { at(p, q.day); p.b = q.b; l.splice(i + 1, 1); }
+    else if (p.k === 'wd' && p.free && i && l[i - 1].k === 'day' && l[i - 1].wk && join(l[i - 1], p)) { const o = l[i - 1], to = join(o, p) === 'bis'; at(p, o.wk); if (to && p.day <= o.day) p.day = plusDays(p.day, 7); }
+    else if (wk && q?.k === 'wd' && q.free && (p.k === 'week' ? !/[,;.]/.test(gap(p, q)) || /^\s*,\s*(?:und\s+zwar\s+)?(?:am\s+)?$/.test(gap(p, q)) : /^[\s¦]*,?\s*(?:am\s+)?$/.test(gap(p, q)))) {
+      const close = /^[\s,¦]*(?:und\s+zwar\s+)?(?:am\s+)?$/.test(gap(p, q)) && !/¦/.test(gap(p, q));
+      at(q, wk); l.splice(i, 1);
+      if (close) q.a = p.a; else spans.push([p.a, p.b]);
+    }
+    else if (p.k === 'weekend' && q?.k === 'wd' && q.d % 6 === 0 && /^\s*,?\s*(?:am\s+)?$/.test(gap(p, q))) { at(q, monday(dayOf(p, today))); spans.push([p.a, p.b]); l.splice(i, 1); }
+  }
   // „3. und 5. Februar“: Der Monat steht nur beim letzten.
   for (let i = l.length - 2; i >= 0; i--) if (l[i].k === 'dom' && l[i + 1].k === 'dm' && join(l[i], l[i + 1])) { const q = l[i + 1], back = l[i].d > q.d; Object.assign(l[i], { k: 'dm', m: back ? ((q.m + 10) % 12) + 1 : q.m, y: q.y && back && q.m === 1 ? q.y - 1 : q.y, weak: false }); }
   for (let i = 1; i < l.length; i++) if (l[i].k === 'dom' && l[i].weak && !l[i - 1].weak && join(l[i - 1], l[i])) l[i].weak = false;
   l = l.filter((p) => !p.weak);
-  const out: Days = { list: [], upto: null, und: false }, spans: [number, number][] = [];
+  const firm = l.some((p) => ['day', 'dm', 'dom', 'wd', 'weekend'].includes(p.k));
+  /** „eine Woche vor dem 5.2.“: Abstand in Tagen und wo er anfängt. */
+  const away = (a: number) => { const m = new RegExp(`(?:^|[\\s,¦])((${N}|einen)\\s+(tage?|wochen?)\\s+(vor|nach)\\s+(?:dem\\s+|der\\s+)?)$`).exec(x.low.slice(0, a)); return m && { a: a - m[1].length, n: (m[2] === 'einen' ? 1 : num(m[2])) * (m[3].startsWith('w') ? 7 : 1) * (m[4] === 'vor' ? -1 : 1) }; };
   for (let i = 0; i < l.length; i++) {
     const p = l[i], q = l[i + 1], how = join(p, q), lead = /(^|[\s,¦])((?:(?:bis|ab|vom|von|seit|am|an|für|zum|gegen|gleich|schon|jetzt|den|dem|der|ist|war|sind|im|das|spätestens|einschließlich)\s+)+)$/.exec(x.low.slice(0, p.a));
-    const a = lead ? p.a - lead[2].length : p.a;
-    if (p.k === 'month') { spans.push([a, p.b]); if (lead && /bis/.test(lead[2])) { const s = dayOf({ ...p, k: 'dm', d: 1 }, today) || ''; const first = !p.y && today.slice(5, 7) === String(p.m).padStart(2, '0') ? today.slice(0, 8) + '01' : s; if (first) out.upto = plusDays(plusMonths(first, 1), -1); } continue; }
-    if (p.k === 'week') { spans.push([a, p.b]); if (!out.list.length) out.list.push([p.day < today ? today : p.day, plusDays(p.day, 6)]); continue; }
+    const a = lead ? p.a - lead[2].length : p.a, until = !!lead && /(^|\s)bis\s/.test(lead[2]);
+    if (p.k === 'month') {
+      spans.push([a, p.b]);
+      const first = firstOf(p, today);
+      if (first && until) out.upto = plusDays(plusMonths(first, 1), -1); else if (first && !firm && !out.month) out.month = first;
+      continue;
+    }
+    if (p.k === 'week') {
+      spans.push([a, p.b]);
+      if (firm || out.week) continue;
+      out.week = p.day; out.part = p.part; out.seen.wk = p.day;
+      if (until && p.part != null) out.upto = plusDays(p.day, p.part);
+      else { const on = p.part == null ? '' : plusDays(p.day, p.part), d = on && on < today && plusDays(p.day, 6) >= today ? today : on; out.list.push(d ? [d, d] : [p.day < today ? today : p.day, plusDays(p.day, 6)]); }
+      continue;
+    }
     if (how === 'bis') {
       const end = dayOf(q, today), begin = p.k === 'day' ? p.day : end && p.k === 'wd' && q.k === 'wd' ? dayOf(p, today) : end ? dayOf(p, today, end) : '';
       const last = begin && q.k === 'wd' && end <= begin ? plusDays(begin, ((q.d - weekday(begin) + 7) % 7) || 7) : end;
@@ -202,17 +309,29 @@ function dates(x: Text, today: string): Days {
       if (begin && last && begin <= last && dayNum(last) - dayNum(begin) < 400) out.list.push([begin, q.k === 'weekend' ? plusDays(last, 1) : last]);
       continue;
     }
-    const d = dayOf(p, today);
-    spans.push([a, p.b]);
+    const far = away(p.a), day = dayOf(p, today), d = day && far ? plusDays(day, far.n) : day;
+    spans.push([far ? far.a : a, p.b]);
     if (!d) continue;
-    if (lead && /(^|\s)bis\s/.test(lead[2])) { out.upto = d; continue; }
+    if (until) { out.upto = d; continue; }
     if (how === 'und') { out.und = true; spans.push([p.b, q.a]); }
+    if (p.k === 'dm') out.seen.mon = d.slice(0, 7);
+    // „Donnerstag oder Freitag“: Es zählt der erste.
+    if (q && /^\s*oder\s+(?:am\s+)?$/.test(gap(p, q))) { spans.push([p.b, q.b]); i++; }
     out.list.push([d, p.k === 'weekend' ? plusDays(d, 1) : d]);
   }
+  for (const [a, b] of spans.sort((p, q) => p[0] - q[0])) { const z = out.at[out.at.length - 1]; if (z && !x.src.slice(z[1], a).replace(/[\s,¦]+/g, '')) z[1] = Math.max(z[1], b); else out.at.push([a, b]); }
   for (const [a, b] of spans) x.blank(a, b);
-  if (!out.list.length && !out.upto) {
-    const m = new RegExp(`${B}(heiligabend|silvester|neujahr|nikolaus|valentinstag|halloween)`).exec(x.low), at = m && ({ heiligabend: [12, 24], silvester: [12, 31], neujahr: [1, 1], nikolaus: [12, 6], valentinstag: [2, 14], halloween: [10, 31] } as Record<string, [number, number]>)[m[2]];
-    if (at) { const d = dayOf({ k: 'dm', m: at[0], d: at[1], y: 0 } as Atom, today); out.list.push([d, d]); }
+  if (!out.list.length && !out.upto && !out.month) {
+    const m = new RegExp(`${B}((?:an|am|zu|bis|bis\\s+zu|bis\\s+zum)\\s+)?(?:christi\\s+)?(${alt(Object.keys(FEAST))})`).exec(x.low), f = m && FEAST[m[3]], whole = !!m && new RegExp(`^${A}`).test(x.low.slice(m.index + m[0].length));
+    // „Silvesterparty“ zählt auch, „Osterneste“ nicht.
+    if (m && f != null && (typeof f !== 'number' || whole)) {
+      const s = m.index + m[1].length, far = away(s + (m[2]?.length ?? 0)), y0 = +today.slice(0, 4);
+      const of = (y: number) => plusDays(typeof f === 'number' ? numDay(easter(y) + f) : iso(y, f[0], f[1]), far?.n ?? 0), d = yr ? of(yr.y) : [y0 - 1, y0, y0 + 1].map(of).find((v) => v >= today) ?? of(y0 + 1);
+      if (m[2]?.startsWith('bis')) out.upto = d; else out.list.push([d, d]);
+      // „An Silvester Party“ heißt Party, „Silvesterparty“ behält seinen Namen.
+      const b = m.index + m[0].length;
+      if ((m[2] || far) && whole && tidy(x.src.slice(0, far?.a ?? s) + '¦' + x.src.slice(b))) x.blank(far?.a ?? s, b);
+    }
   }
   return out;
 }
@@ -234,11 +353,12 @@ const CAT: [CatId, RegExp][] = [
   ['freizeit', /kino|konzert|party|feier|essen|sport|training|fitness|festival|treffen|schwimm|yoga|freibad|brunch|frühstück|café|kaffee|reise|ausflug|theater|museum|tanz|spiel|grillen|wandern|shopp|friseur|nägel/],
 ];
 const SUBJECT = /^(mathe|mathematik|deutsch|englisch|politik|wirtschaft|bwl|vwl|rechnungswesen|buchführung|recht|sport|religion|ethik|geschichte|physik|chemie|biologie|bio|informatik|spanisch|französisch|lernfeld \d+|lf ?\d+|wiso)$/i;
-const START = /^(?:zum beispiel|z\. ?b\.|beispielsweise|ja|nee|also|ähm?|äh|okay|ok|hey|hallo|bitte|mal|noch|und|dann|außerdem|danach|dass|ich|wir|es|da|mir|mich|uns|hab|habe|haben|hat|hätte|gibt|ist|sind|steht|findet|schreibe?n?|muss|müssen|soll|sollen|will|möchte|brauche|ein(?:e[nrms]?)?|daran|dran|der|die|das|den|dem|meine?n?|neue[rsn]?|trage?|mache?|erstelle?|füge?|speichere?|notiere?|plane|kannst du|könntest du|in (?:den|meinen) kalender|im kalender|für|am|um|zum|zur|nicht vergessen|vergiss nicht|denke? (?:dran|daran|an)|erinnere? mich(?: bitte)?(?: daran| an)?|aufgabe|to-?do|wichtig|dringend|assistent)(?=[\s,:.!¦]|$)[\s,:.!¦]*/i;
-const STOP = /[\s,:.!¦]+(eintragen|einplanen|hinzufügen|ein|rein|auf|an|statt|hinzu|habe?|haben|muss|müssen|soll|sollen|will|möchte|bitte|und|dann|ist|am|um|ab|vom|bis|den|dem|gegen|jeweils|immer|zum|in (?:den|meinen) kalender|im kalender|auf die liste|nicht vergessen)[\s,:.!¦]*$/i;
+const START = /^(?:zum beispiel|z\. ?b\.|beispielsweise|ja|nee|also|ähm?|äh|okay|ok|hey|hallo|bitte|mal|noch|und|dann|außerdem|danach|dass|ich|wir|es|da|mir|mich|uns|hab|habe|haben|hat|hätte|gibt|ist|sind|steht|findet|schreibe?n?|muss|müssen|soll|sollen|will|möchte|brauche|ein(?:e[nrms]?)?|'?ne[nrm]?|eintragen|daran|dran|der|die|das|den|dem|meine?n?|neue[rsn]?|trage?|mache?|erstelle?|füge?|speichere?|notiere?|plane|kannst du|könntest du|in (?:den|meinen) kalender|im kalender|für|am|um|zum|zur|nicht vergessen|vergiss nicht|denke? (?:dran|daran|an)|erinnere? mich(?: bitte)?(?: daran| an)?|aufgabe|to-?do|wichtig|dringend|assistent)(?=[\s,:.!¦]|$)[\s,:.!¦]*/i;
+const STOP = /[\s,:.!¦]+(eintragen|einplanen|hinzufügen|ein|rein|auf|an|statt|hinzu|habe?|haben|muss|müssen|soll|sollen|will|möchte|bitte|und|dann|ist|am|um|ab|vom|bis|den|dem|gegen|jeweils|immer|zum|in (?:den|meinen) kalender|im kalender|auf die liste|nicht vergessen|dran|fällig|danke(?:schön| schön)?|vielen dank|als (?:aufgabe|to-?do|termin))[\s,:.!¦]*$/i;
 const NOVERB = new Set(['morgen', 'gegen', 'wegen', 'neben', 'oben', 'unten', 'draußen', 'zusammen', 'sieben', 'zwischen', 'innen', 'außen']);
 const OUTING = /(?:^|\s)(?:gehen|treffen|essen|feiern|fliegen|fahren|schwimmen|tanzen|reiten|trainieren|kommen|besuchen|frühstücken|brunchen|grillen|übernachten)$/;
 
+const DO: Record<string, string> = { abgegeben: 'abgeben', gemacht: 'machen', geschrieben: 'schreiben', erledigt: 'erledigen', bezahlt: 'bezahlen', gekauft: 'kaufen', abgeholt: 'abholen', eingereicht: 'einreichen', gelernt: 'lernen', geputzt: 'putzen', ausgefüllt: 'ausfüllen', unterschrieben: 'unterschreiben', vorbereitet: 'vorbereiten' };
 /** Nimmt Füllwörter vorn und hinten weg. */
 function tidy(s: string): string {
   let t = s.replace(/¦+/g, ' ¦ ').trim(), verb = false, mind = false;
@@ -253,7 +373,7 @@ function tidy(s: string): string {
     if (e && (verb || !/^(ein|rein|auf|an|statt|hinzu)$/i.test(e[1]))) t = t.slice(0, e.index);
     if (t === old) break;
   }
-  return t.replace(/\s*¦\s*/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/([,;:])(?:\s*[,;:])+/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,;:.]+|[\s,;:]+$/g, '').trim();
+  return t.replace(/\s*¦\s*/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+([,.;:!?])/g, '$1').replace(/([,;:])(?:\s*[,;:])+/g, '$1').replace(/\s{2,}/g, ' ').replace(/^[\s,;:.]+|[\s,;:]+$/g, '').trim();
 }
 
 const PLACE = /(^|[\s¦])([Ii]n|[Ii]m|[Oo]rt:?|[Oo]rt ist|[Aa]uf dem|[Aa]uf der)\s+(?:(?:der|dem|den|einem|einer)\s+)?([A-ZÄÖÜ][^¦,;]*?)(?=\s+(?:mit|für|wegen|zum|zur|über|bei|beim|und|als|von|um|am)\s|\s*[¦,;!?]|\.?\s*$)/;
@@ -277,25 +397,31 @@ function takePlace(x: Text): string {
 }
 
 /* ---------- Ein Satz ---------- */
-type Read = { said: Said[]; day: boolean; time: boolean };
-function read(text: string, today: string, minute: number, base?: Said): Read {
+type Read = { said: Said[]; day: boolean; time: boolean; seen: Seen };
+function read(text: string, today: string, minute: number, base?: Said, prior?: Seen): Read {
   const x = new Text(text), low = x.low;
   const force = /(^|\s)(aufgabe|to-?do)([\s:,]|$)/.test(low), remind = force || /erinnere? mich|nicht vergessen|vergiss nicht|denke? (dran|daran|an)(\s|$)/.test(low);
   const prio = x.take(`${B}(?:(?:ganz|sehr|super)\\s+)?(?:wichtig|dringend)${A}`, () => {});
   const allDay = x.take(`${B}(?:ganztägig|ganztags|den\\s+ganzen\\s+tag)${A}`, () => {});
-  const w = times(x), rep = again(x, today) ?? (w.daily ? { rule: plain('day'), start: null } : null), dd = dates(x, today);
+  const w = times(x), rep = again(x, today) ?? (w.daily ? { rule: plain('day'), start: null } : null), dd = dates(x, today, prior);
+  // „… für die Ausbildung“, „… unter Privat“
+  let put: What | null = null;
+  x.take(`${B}(?:bei|unter|für|in|zu)\\s+(?:(?:die|der)\\s+)?(ausbildung|privat)${A}`, (m) => { put = m[2] as What; });
   const place = takePlace(x).replace(/\s+(?:ein|rein|an|statt|eintragen|einplanen|hinzufügen)$/i, ''), all = tidy(x.src);
   // „Seminar am 3. Februar, bitte Laptop mitnehmen“: Was nach dem Komma kommt, ist eine Notiz.
   const comma = all.indexOf(', '), first = comma > 0 ? all.slice(0, comma).toLowerCase() : '', split = !!first && (ART.some(([, re]) => re.test(first)) || CAT.some(([, re]) => re.test(first)));
   const raw = split ? all.slice(0, comma) : all, extra = split ? tidy(all.slice(comma + 1)) : '';
   let title = raw.charAt(0).toUpperCase() + raw.slice(1), lt = raw.toLowerCase();
+  // „Das Berichtsheft muss abgegeben werden“ heißt „Berichtsheft abgeben“.
+  const must = /^(.+?)\s+(?:(?:muss|müssen|soll|sollen)\s+(?:(\S+)\s+werden|fertig\s+sein)|(?:wird|werden)\s+(\S+))$/i.exec(title), done = must && (must[2] ?? must[3]), todo = must && (done ? DO[done.toLowerCase()] : 'fertig machen');
+  if (todo) { title = `${must![1]} ${todo}`; lt = title.toLowerCase(); }
   let art = ART.find(([, re]) => re.test(lt))?.[0], cat = CAT.find(([, re]) => re.test(lt))?.[0] ?? 'privat';
   title = title.replace(/[a-zäöüß]+/g, (z, i: number) => ((!i || title[i - 1] === ' ') && z.length > 2 && z !== 'recht' && SUBJECT.test(z) ? z[0].toUpperCase() + z.slice(1) : z));
   if (/fahrprüfung|führerschein|corona|schwangerschaft/.test(lt)) art = undefined;
-  if (!art && base?.art === 'pruefung' && SUBJECT.test(raw)) { title = `Klausur ${title}`; art = 'pruefung'; }
+  if (!art && (base?.art === 'pruefung' || /(^|\s)schreiben?(\s|$)/.test(low)) && SUBJECT.test(raw)) { title = `Klausur ${title}`; art = 'pruefung'; }
   // „Klausur schreiben“ ist die Klausur selbst, „für die Klausur lernen“ eine Aufgabe.
   if (art === 'pruefung' && /\s(nach)?schreiben$/.test(lt)) { title = title.replace(/\s(nach)?schreiben$/i, ''); lt = title.toLowerCase(); }
-  const core = title.replace(new RegExp(`\\s+(?:${N})\\s+(?:minuten?|stunden?|seiten?|kapitel|km|kilometer)$`, 'i'), ''), last = core.split(/\s+/).pop() ?? '', verb = /^[a-zäöüß]{3,}(en|ern|eln)$/.test(last) && !NOVERB.has(last) || (/^\S+$/.test(raw) && /^(einkaufen|aufräumen|putzen|staubsaugen|lernen|lesen|packen|tanken|bügeln|kochen)$/.test(lt));
+  const core = title.replace(new RegExp(`\\s+(?:${N})\\s+(?:minuten?|stunden?|seiten?|kapitel|km|kilometer)$`, 'i'), ''), last = core.split(/\s+/).pop() ?? '', verb = /^[a-zäöüß]{3,}(en|ern|eln)$/.test(last) && !NOVERB.has(last) || /^(lernen|üben)\s+(für|auf)\s/.test(lt) || (/^\S+$/.test(raw) && /^(einkaufen|aufräumen|putzen|staubsaugen|lernen|lesen|packen|tanken|bügeln|kochen)$/.test(lt));
   const social = OUTING.test(core.toLowerCase()) && !/abgeben|vorbereiten/.test(lt);
   const real = !verb && !force && (['pruefung', 'seminar', 'schule', 'urlaub', 'einsatz'].includes(art ?? '') || cat === 'gesund' || cat === 'geburtstag');
   const task = force || (remind && !real) || (verb && !social);
@@ -304,6 +430,8 @@ function read(text: string, today: string, minute: number, base?: Said): Read {
   let rule = rep?.rule ?? null;
   if (cat === 'geburtstag' && !task && !rule && from == null && !/feier|party|einladung|geschenk/.test(lt)) rule = plain('year');
   let list = dd.list;
+  // Der Urlaub geht bis Sonntag, nicht nur bis Freitag.
+  if (art === 'urlaub' && dd.part === 4 && dd.upto) dd.upto = plusDays(dd.upto, 2);
   if (w.now != null && !list.length) { const at = minute + w.now, d = plusDays(today, Math.floor(at / 1440)); list = [[d, d]]; from = Math.min(1435, Math.round((at % 1440) / 5) * 5); to = null; }
   if (rule) {
     let s = list[0]?.[0] ?? rep?.start ?? today;
@@ -317,29 +445,52 @@ function read(text: string, today: string, minute: number, base?: Said): Read {
   if (dd.und && from == null && !rule) list = list.reduce<[string, string][]>((o, r) => { const z = o[o.length - 1]; if (z && r[0] === plusDays(z[1], 1)) z[1] = r[1]; else o.push([...r]); return o; }, []);
   // Ganze Woche nur, wenn es wirklich über mehrere Tage geht. Sonst fehlt noch der Tag.
   else if (!dd.und) list = list.slice(0, 1);
-  if (list[0] && dayNum(list[0][1]) - dayNum(list[0][0]) >= 1 && /(nächste|kommende|diese)r?\s+woche/.test(low) && !/bis|und/.test(low)) list = art === 'urlaub' ? list : art === 'schule' || art === 'einsatz' ? [[list[0][0], plusDays(list[0][1], -2)]] : [];
-  if (!list.length && !task && from != null && base?.start) list = [[base.start, base.start]];
-  if (!list.length && from != null && from > minute) list = [[today, today]];
+  const week = !rule && dd.week, whole = !!week && dd.part == null && dd.list.length > 0, block = art === 'urlaub' || art === 'schule' || art === 'einsatz';
+  if (whole) list = art === 'urlaub' ? list : block ? [[list[0][0], plusDays(list[0][1], -2)]] : [];
+  if (!list.length && !dd.week && !dd.month && !task && from != null && base?.start) list = [[base.start, base.start]];
+  if (!list.length && !dd.week && !dd.month && from != null && from > minute) list = [[today, today]];
   const item = (r?: [string, string]): Said => ({
-    what: task ? 'aufgabe' : art ? 'ausbildung' : 'privat', title: title.slice(0, 120), cat, art: art ?? 'sonst',
+    what: task ? 'aufgabe' : put ? put : art ? 'ausbildung' : 'privat', title: title.slice(0, 120), cat, art: art ?? 'sonst',
     start: r?.[0] ?? null, end: r ? (task ? r[0] : w.day && r[0] === r[1] ? plusDays(r[1], 1) : r[1]) : null, from, to, rule: r ? rule : null, place: place.slice(0, 200), note: extra && extra.charAt(0).toUpperCase() + extra.slice(1), prio,
+    ...(week && !(whole && block) ? { week } : {}), ...(!list.length && dd.month ? { month: dd.month } : {}),
   });
-  return { said: list.length ? list.map(item) : [item()], day: !!(dd.list.length || dd.upto || rep || w.now != null), time: w.from != null };
+  return { said: list.length ? list.map(item) : [item()], day: !!(dd.list.length || dd.upto || dd.month || rep || w.now != null), time: w.from != null, seen: dd.seen };
 }
 
 /* ---------- Mehrere Sätze auf einmal ---------- */
-const TYPE = '(?:klausur|seminar|prüfung|berufsschule|urlaub|zahnarzt|arzttermin|geburtstag|termin|schulung|workshop)';
+/** „Klausur am 5.2. Berichtsheft nächste Woche Samstag“: Beim Diktieren fehlt oft das Komma. Teilt nach jedem Tag, oder davor, wenn der Satz mit dem Tag anfängt. */
+function halves(text: string, today: string): string[] {
+  const x = new Text(text);
+  for (let i = 0, old = ''; i < 8 && old !== x.src; i++) { old = x.src; times(x); }
+  if (again(x, today)) return [text];
+  const { at, und } = dates(x, today), name = (a: number, b: number) => tidy(x.src.slice(a, b));
+  if (und || at.length < 2) return [text];
+  const first = !name(0, at[0][0]), cut: number[] = [];
+  for (let i = 1; i < at.length; i++) {
+    const from = at[i - 1][1], between = name(from, at[i][0]), word = between.split(' ')[0];
+    if (between.length < 3 || /^(statt|oder|verschoben|auf|nach|vor|für|mit|von|bei|zu[mr]?|weil|wenn|damit)$/i.test(word) || (/^[a-zäöüß]+(en|ern|eln)$/.test(word) && !first)) return [text];
+    cut.push(first ? at[i][0] : from + /^[\s,¦]*(?:(?:in\s+|im\s+)?(?:raum|saal|zimmer|halle)\s+\S*\d\S*\s+)?/i.exec(x.src.slice(from))![0].length);
+  }
+  if (first && !name(at[at.length - 1][1], text.length)) return [text];
+  return [0, ...cut].map((c, i) => text.slice(c, cut[i]));
+}
 /** Teilt nur dort, wo auf beiden Seiten etwas mit eigenem Tag oder eigener Uhrzeit steht. */
 export function understand(text: string, today: string, minute: number): Said[] {
-  const s = text.normalize('NFC').replace(/[’‘´`]/g, "'").replace(/[„“”"]/g, '').replace(/[ \t\u00a0]+/g, ' ').slice(0, 1000);
+  const s = usual(spoken(text.normalize('NFC').replace(/[’‘´`]/g, "'").replace(/[„“”"]/g, '').replace(/[ \t\u00a0]+/g, ' ').slice(0, 1000)));
   if (!s.trim()) return [];
   const cuts: { at: number; to: number; hard: boolean; type: boolean }[] = [];
   // „am 9. und 10. Februar“ gehört zusammen.
   const pair = new RegExp(`(?:^|\\s)(?:\\d{1,2}\\.|${OW})\\s*$`, 'i'), next = new RegExp(`^(?:am\\s+|den\\s+|dem\\s+)?(?:\\d{1,2}\\.|${OW}\\s)`, 'i');
-  const re = new RegExp(`\\n+|;\\s*|([^\\d\\s])[.!?]\\s+(?=\\S)|,\\s*(?:und\\s+|dann\\s+|außerdem\\s+)*|\\s+(?:und|sowie|außerdem|danach|plus)\\s+(?:dann\\s+|noch\\s+|außerdem\\s+)*|\\s+(?=${TYPE})`, 'gi');
+  // „übernächste Woche, Montag“ und „Dienstag, dem 12. Januar“ auch.
+  const week = new RegExp(`(?:(?:woche|monats?|kw\\s*\\d+)\\s*¦(?:am\\s+)?${WD}|${WD}\\s*¦(?:den\\s+|dem\\s+|der\\s+|am\\s+)?(?!\\d+(?::\\d+)?\\s*uhr|(?:\\d+\\.|${OW})\\s+${WD})(?:\\d|${OW}\\s))`, 'i');
+  const re = new RegExp(`\\n+|;\\s*|([^\\d\\s])[.!?]\\s+(?=\\S)|,\\s*(?:und\\s+|dann\\s+|außerdem\\s+)*|\\s+(?:und|sowie|außerdem|danach|plus)\\s+(?:dann\\s+|noch\\s+|außerdem\\s+)*|\\s+(?=${TYPE}|trage?\\s)`, 'gi');
   for (let m = re.exec(s); m; m = re.exec(s)) {
     const at = m.index + (m[1]?.length ?? 0), to = m.index + m[0].length;
-    if (/\n/.test(m[0]) || !pair.test(s.slice(0, at)) || !next.test(s.slice(to))) cuts.push({ at, to, hard: /[\n;.!?,]/.test(m[0]), type: !m[0].trim() && !/\n/.test(m[0]) });
+    if (/\n/.test(m[0]) || !(pair.test(s.slice(0, at)) && next.test(s.slice(to))) && !(/^,\s*$/.test(m[0]) && week.test(s.slice(Math.max(0, at - 16), at) + '¦' + s.slice(to, to + 24)))) {
+      const type = !m[0].trim() && !/\n/.test(m[0]);
+      // „für die Klausur“, „zum Seminar“: Hier fängt nichts Neues an.
+      if (!type || !/(^|\s)(für|vor|nach|zur|zum|mit|der|die|das|den|dem|eine[nrms]?|meine[nrms]?|unsere[nrms]?|nächste[nrms]?|trage?|mir|uns|bitte|noch|auch|mal)$/i.test(s.slice(0, at))) cuts.push({ at, to, hard: /[\n;.!?,]/.test(m[0]), type });
+    }
   }
   const parts: { a: number; b: number; hard: boolean; day: boolean; time: boolean; name: boolean; type: boolean }[] = [];
   let a = 0, hard = true, type = false;
@@ -360,7 +511,19 @@ export function understand(text: string, today: string, minute: number): Said[] 
     if (split) groups.push({ ...p }); else { g.b = p.b; g.day ||= p.day; g.time ||= p.time; g.name ||= p.name; }
   });
   const out: Said[] = [];
-  for (const g of groups) out.push(...read(s.slice(g.a, g.b), today, minute, out[out.length - 1]).said);
+  let seen: Seen = { wk: '', mon: '' };
+  groups.forEach((g, i) => {
+    // „Trag Klausur am 5.2. ein und Seminar am 7.2. ein“: Das zweite „ein“ gehört auch zu „trag“.
+    let own = s.slice(g.a, g.b);
+    if (i && /(^|\s)(trage?|füge?)\s/i.test(s.slice(0, g.a)) && !/(^|\s)(trage?|füge?)\s/i.test(own)) own = own.replace(/\s(ein|hinzu)(?=[\s.!?]*$)/i, ' ');
+    for (const one of halves(own, today)) {
+      const got = read(one, today, minute, out[out.length - 1], seen);
+      if (got.day) seen = got.seen;
+      // „Nächste Woche:“ als Überschrift ist selbst kein Eintrag.
+      if (!g.name && got.seen.wk && got.said[0].week && i < groups.length - 1) continue;
+      out.push(...got.said);
+    }
+  });
   return out.slice(0, 12);
 }
 

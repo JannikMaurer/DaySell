@@ -20,9 +20,9 @@ export function Pill({ text, label, open, bad, onPress }: { text: string; label:
 }
 
 /** Zeile „Beschriftung … Tag“ mit aufklappbarem Monatsblatt. Ohne „required“ darf der Tag fehlen. */
-export function DateField({ label, value, onChange, today, min, required, none = 'Kein Datum', quick }: {
+export function DateField({ label, value, onChange, today, min, required, none = 'Kein Datum', quick, near }: {
   label: string; value: string | null; onChange: (d: string | null) => void; today: string; min?: string; required?: boolean; none?: string;
-  /** Heute und Morgen als eigene Tasten. */ quick?: boolean;
+  /** Heute und Morgen als eigene Tasten. */ quick?: boolean; /** Hier schlägt der Kalender auf, solange noch kein Tag gewählt ist. */ near?: string;
 }) {
   const { ink } = useStyles();
   const [open, setOpen] = useState(false);
@@ -39,15 +39,36 @@ export function DateField({ label, value, onChange, today, min, required, none =
           <Chip label="Irgendwann" selected={!value} onPress={() => pick(null)} />
         </View>
       ) : null}
-      {open ? <DateGrid value={value ?? (min && min > today ? min : today)} min={min} onChange={pick} /> : null}
+      {open ? <DateGrid value={value ?? (near ? '' : min && min > today ? min : today)} open={near && near > today ? near : today} min={min} onChange={pick} /> : null}
       {open && value && !required && !quick ? <TintButton label="Datum entfernen" onPress={() => pick(null)} style={{ marginTop: 6 }} /> : null}
     </View>
   );
 }
 
-export function DateGrid({ value, min, onChange }: { value: string; min?: string; onChange: (d: string) => void }) {
+/** Sieben Tasten für eine Woche: ein Tipp genügt. */
+export function WeekField({ label, first, value, min, onChange }: { label: string; /** Montag. */ first: string; value: string | null; min: string; onChange: (d: string) => void }) {
+  const { t, ink, muted } = useStyles();
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={[T.body, ink, { fontWeight: '600' }]}>{label}</Text>
+      <View role="radiogroup" aria-label={label} style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
+        {WEEK.map((w, i) => {
+          const d = plusDays(first, i), on = d === value, off = d < min;
+          return (
+            <Pressable key={d} role="radio" aria-checked={on} aria-disabled={off} disabled={off} accessibilityLabel={`${longDay(d)} ${d.slice(0, 4)}`} onPress={() => onChange(d)} style={({ pressed }) => [{ flex: 1, minWidth: 0, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? t.btn : t.edge, backgroundColor: on ? t.btn : t.field }, off && { opacity: 0.4 }, pressed && { opacity: 0.6 }]}>
+              <Text style={[{ fontSize: 13, fontWeight: '600' }, on ? { color: t.btnText } : muted]}>{DAY_SHORT[w]}</Text>
+              <Text style={[T.num, { fontSize: 16, fontWeight: '700', color: on ? t.btnText : t.ink }]}>{+d.slice(8)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export function DateGrid({ value, min, open, onChange }: { /** Leer: noch keiner gewählt. */ value: string; min?: string; /** Tag in dem Monat, der dann zu sehen ist. */ open?: string; onChange: (d: string) => void }) {
   const { t, muted } = useStyles();
-  const [mon, setMon] = useState(value.slice(0, 8) + '01');
+  const [mon, setMon] = useState((value || open || '').slice(0, 8) + '01');
   const y = +mon.slice(0, 4), m = +mon.slice(5, 7) - 1;
   const weeks = useMemo(() => monthWeeks(y, m), [y, m]);
   return (

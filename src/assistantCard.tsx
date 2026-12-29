@@ -1,14 +1,14 @@
 // Assistent auf Start: einen Satz ansagen oder tippen, prüfen, mit einem Tipp eintragen.
 import React, { useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputKeyPressEvent } from 'react-native';
 import { clock, labelOf, relDay, ruleText, type CalEvent } from './calendar';
 import { toDraft, toTask, understand, type Said, type What } from './assistant';
 import { colorOf, type as T } from './theme';
 import { Glass, GlassButton, Icon, PrimaryButton, Segments, TintButton, useStyles } from './ui';
-import { DateField, dayText } from './when';
+import { DateField, WeekField, dayText } from './when';
 
 export type Ready = { said: Said; start: string | null };
-const EXAMPLES = ['Klausur Mathe am 3. Februar um 9 Uhr', 'Seminar am 9. und 10. Februar', 'Zahnarzt morgen um halb drei'];
+const EXAMPLES = ['Klausur Mathe am 5.2. um 9 Uhr', 'Berichtsheft nächste Woche Samstag', 'Zahnarzt morgen um halb drei'];
 const KINDS: { id: What; label: string }[] = [{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }, { id: 'aufgabe', label: 'Aufgabe' }];
 
 const day = (d: string, today: string) => [relDay(d, today), dayText(d, today)].filter(Boolean).join(', ');
@@ -31,11 +31,17 @@ export function AssistantCard(p: {
   const [text, setText] = useState(p.memo.current);
   const [focus, setFocus] = useState(false);
   const [round, setRound] = useState(0);
-  const [fix, setFix] = useState<Record<number, { what?: What; start?: string | null }>>({});
+  /** Selbst Gewähltes. Ein Tag gilt nur, solange der Satz dieselbe Woche oder denselben Monat meint. */
+  const [fix, setFix] = useState<Record<number, { what?: What; start?: string | null; of?: string }>>({});
   const [done, setDone] = useState<{ text: string; undo: () => void } | null>(null);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const list = useMemo(() => understand(text, p.today, p.minute), [text, p.today, p.minute]);
-  const items: Ready[] = list.map((x, i) => ({ said: { ...x, what: fix[i]?.what ?? x.what }, start: x.start ?? fix[i]?.start ?? null }));
+  const about = (x: Said) => x.week ?? x.month ?? '';
+  const items: Ready[] = list.map((x, i) => {
+    const own = fix[i]?.of === about(x) ? fix[i]?.start ?? null : null;
+    return { said: { ...x, what: fix[i]?.what ?? x.what }, start: x.week ? own ?? x.start : x.start ?? own };
+  });
+  const pick = (i: number, d: string | null) => { input.current?.blur(); setFix((f) => ({ ...f, [i]: { ...f[i], start: d, of: about(list[i]) } })); };
   const named = items.filter((i) => i.said.title);
   const ready = !!items.length && items.every((i) => i.said.title && (i.start || i.said.what === 'aufgabe'));
 
@@ -49,6 +55,13 @@ export function AssistantCard(p: {
     setDone({ text: items.length > 1 ? `${items.length} Einträge sind eingetragen.` : `Eingetragen: ${one.said.title}${one.start ? `, ${day(one.start, p.today)}` : ''}`.replace(/\.?$/, '.'), undo });
   };
 
+  const enter = (e: TextInputKeyPressEvent) => {
+    const k = e.nativeEvent as TextInputKeyPressEvent['nativeEvent'] & { shiftKey?: boolean; isComposing?: boolean };
+    if (k.key !== 'Enter' || k.shiftKey || k.isComposing) return;
+    e.preventDefault();
+    if (ready) save(); else input.current?.blur();
+  };
+
   return (
     <Glass style={{ marginTop: 14, ...(focus ? { borderColor: t.accent, boxShadow: `0px 0px 0px 1.5px ${t.accent}` } : null) }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', paddingLeft: 6, paddingRight: 6 }}>
@@ -60,6 +73,8 @@ export function AssistantCard(p: {
           <Text aria-hidden style={[s.input, s.mirror]}>{text + '\u200b'}</Text>
           <TextInput
             key={round} ref={input} value={text} onChangeText={write} multiline maxLength={1000} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+            // Eingabetaste, auf dem iPhone „Fertig“: eintragen. Mit Umschalt gibt es eine neue Zeile.
+            enterKeyHint="done" onKeyPress={enter}
             placeholder="Sag mir, was ansteht" placeholderTextColor={t.muted} accessibilityLabel="Sag mir, was ansteht"
             style={[StyleSheet.absoluteFill, s.input, s.plain, { color: t.ink }]}
           />
@@ -86,9 +101,8 @@ export function AssistantCard(p: {
                   <Text style={[T.body, muted, T.num]}>{detail(r, p.today)}</Text>
                 </View>
               </View>
-              {!list[i].start && r.said.what !== 'aufgabe' ? (
-                <DateField label="An welchem Tag?" value={fix[i]?.start ?? null} none="Tag wählen" required today={p.today} min={p.today} onChange={(d) => { input.current?.blur(); setFix((f) => ({ ...f, [i]: { ...f[i], start: d } })); }} />
-              ) : null}
+              {list[i].week ? <WeekField label="An welchem Tag?" first={list[i].week!} value={r.start} min={p.today} onChange={(d) => pick(i, d)} />
+                : !list[i].start && (r.said.what !== 'aufgabe' || list[i].month) ? <DateField label="An welchem Tag?" value={r.start} none="Tag wählen" required today={p.today} min={p.today} near={list[i].month} onChange={(d) => pick(i, d)} /> : null}
               <View style={{ marginTop: 10 }}><Segments label={`Wohin mit „${r.said.title}“`} items={KINDS} value={r.said.what} onChange={(what) => setFix((f) => ({ ...f, [i]: { ...f[i], what } }))} /></View>
             </View>
           ))}
