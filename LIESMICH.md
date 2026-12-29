@@ -6,8 +6,9 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Menü und Größen:** Auf Laptop und iPad quer steht links das Menü mit den Abteilungen Mein Headquarter, Finanzen,
   Lifestyle, Mein Leben, Ziele & Wachstum und Ausbildung. Es lässt sich einklappen. Auf dem iPad hochkant ist es eine
   schmale Leiste, auf dem Handy öffnet es sich über den Knopf oben, dazu gibt es unten die Tab-Leiste.
-- **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Heute steht in zwei
-  Karten: oben Arbeit, Berufsschule oder Urlaub mit dem Ort aus dem Kalender, darunter alles Private.
+- **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Darunter zwei Abteilungen:
+  „Ausbildung“ mit Arbeit, Berufsschule oder Urlaub samt Ort aus dem Kalender und „Privat“ mit eigenen Karten für
+  Termine, Aufgaben, Finanzen und Gewohnheiten. Am Laptop stehen sie nebeneinander, am iPad zu zweit, am Handy untereinander.
 - **Assistent:** Auf Start einen Satz ansagen (Mikrofon der Tastatur) oder tippen, etwa „Klausur Mathe am
   3. Februar um 9 Uhr“. Die App erkennt Art, Tag, Uhrzeit, Ort und Wiederholung, auch mehrere Termine auf
   einmal, und zeigt alles vor dem Eintragen. Das läuft auf dem Gerät, ohne Internet.

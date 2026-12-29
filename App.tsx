@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
-import { emptyHabits, mergeHabits, newHabit, putHabit, removeHabit, todayState, toggleDay, type HabitData } from './src/habits';
+import { doneDays, emptyHabits, isDue, mergeHabits, newHabit, putHabit, removeHabit, streak, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
 import {
   addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, newEvent, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
@@ -570,9 +570,10 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             events={todays}
             tasks={openTasks}
             bills={bills.filter((b) => !b.paid && b.date && b.date <= today)}
-            habits={habitsNow}
+            habits={{ any: habits.habits.length > 0, due: habitsNow.due, done: habitsNow.done, list: habits.habits.filter((h) => isDue(h, today)).map((h) => { const d = doneDays(habits, h.id); return { id: h.id, name: h.name, icon: h.icon, on: d.has(today), row: streak(h, d, today) }; }) }}
+            onHabit={(id) => writeHabits((d) => toggleDay(d, id, today))}
             budget={thisMonth}
-            soon={ahead.filter((o) => o.start > today).slice(0, 4)}
+            soon={ahead.filter((o) => o.start > today)}
             advice={advice}
             timer={timer}
             notes={notes()}
