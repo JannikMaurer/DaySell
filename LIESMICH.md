@@ -32,7 +32,8 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
   Sparziele und Rückblick.
 - **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist. Mit Mitteilungen darf der Bildschirm
-  dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft.
+  dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft. Auf Handy und iPad läuft dort auch die
+  Restzeit mit, und am Ende klingelt es, beides ohne Internet.
 - **Reisen:** mit Titelbild, Countdown, Packliste, eigenen Fotos und Reisebudget. Die Kosten einer Reise zählen nur
   dort, nicht im Monatsbudget.
 - **Bucketlist, Wunschliste, Buchliste:** Einträge abhaken, mit Bild, Link und Notiz, Wünsche mit Preis, Bücher mit
@@ -112,6 +113,10 @@ und nach jeder Änderung erneuert. Was unterwegs ohne Internet eingetragen wird,
 
 Der Timer liegt neben dem Plan und meldet sich nur auf dem Gerät, auf dem er läuft. „Timer läuft bis …“ zeigt das Gerät beim
 Weglegen selbst an, auch ohne Internet.
+
+**Restzeit auf dem Sperrbildschirm:** Der Timer spielt dafür einen Ton ab: Stille, so lang wie der Timer, danach eine Glocke
+(`src/sound.ts`, `src/chime.web.ts`). Das iPhone zeigt ihn wie ein Lied an. Andere Musik hält so lange an, deshalb lässt er
+sich beim Timer ausschalten.
 
 **iPhone-Kalender, auch ohne Internet:** Auf derselben Seite unter **An den Kalender übergeben**: Termine, Aufgaben mit einem Tag,
 Rechnungen und Raten gehen über Safari in den iPhone-Kalender, der dann erinnert. Aufgaben und Rechnungen

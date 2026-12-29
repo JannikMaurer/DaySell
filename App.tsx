@@ -28,7 +28,7 @@ import { groupOf, type SectionId } from './src/sections';
 import type { Target } from './src/search';
 import { CAN_LOAD, dropPhoto, loadJson, loadPhotos, loadPicture, pickPhoto, savePhoto } from './src/photos';
 import { choices, coverless, findCovers, readHits, coverUrl, searchUrl } from './src/covers';
-import { keepAwake, playChime, prepareChime } from './src/chime';
+import { isRinging, keepAwake, pauseTimer, playChime, playTimer, prepareChime, stopTimer } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
 import { backupFileName, describeBackup, makeBackup, parseBackup } from './src/backupData';
 import * as store from './src/storage';
@@ -61,8 +61,8 @@ import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
 import { PushScreen } from './src/pushScreen';
 import { isPocket, usePush } from './src/usePush';
-import { loadPush, savePush } from './src/pushStore';
-import { messages } from './src/messages';
+import { loadPush, savePush, showNote } from './src/pushStore';
+import { messages, timerMessages } from './src/messages';
 import type { PushData } from './src/push';
 import { PlanSheet } from './src/planSheet';
 import { VacationSheet } from './src/vacationSheet';
@@ -317,14 +317,25 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const addCover = async (data: string) => { const id = uid(); await keepPhotos({ [id]: data }); return id; };
 
   /* ---------- Zeit für mich ---------- */
-  const startTimer = (what: string, min: number) => { prepareChime(); writeTimer((d) => startRun(d, what, min)); };
+  const [sounding, setSounding] = useState(false);
+  // Muss direkt beim Tippen laufen, sonst erlaubt das iPhone keinen Ton.
+  const runTimer = (fn: (d: TimerData) => TimerData) => {
+    prepareChime(); writeTimer(fn);
+    const r = live.current.timer.run;
+    if (r?.end != null && prefs.ring && isPocket()) playTimer(r, { onPause: holdTimer, onPlay: () => runTimer((d) => resumeRun(d)), onState: setSounding });
+  };
+  const holdTimer = () => { pauseTimer(); writeTimer((d) => pauseRun(d)); };
+  const startTimer = (what: string, min: number) => { stopTimer(); runTimer((d) => startRun(d, what, min)); };
+  const armed = useRef(false);
   const finishTimer = (byHand: boolean) => {
     const old = live.current.timer, r = old.run;
     if (!r) return;
     const { data, min } = endRun(old), late = r.end == null ? 0 : Date.now() - r.end;
     writeTimer(() => data);
     // Kommt man erst viel später zurück, wäre der Klang nur ein Schreck.
-    if (!byHand && late < 20_000) playChime();
+    if (byHand) stopTimer(); else if (late < 20_000 && !isRinging()) playChime();
+    // Kam der Timer nicht bis zum Dienst, etwa ohne Internet, meldet sich das Gerät selbst.
+    if (!byHand && late < 20_000 && !armed.current && live.current.calendar.remind.timer) { const m = timerMessages(r, r.end! - 1)[1]; if (m) showNote(m, true); }
     if (min) setDone(praise(r.what, min, weekMinutes(data, todayIso()), data.goal));
   };
   const runEnd = timer.run?.end ?? null;
@@ -503,7 +514,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const next = useMemo(() => (pushData && settings ? messages(calendar, due, new Date()) : []), [!!pushData, calendar, due, today, Math.floor(minute / 60)]);
   const push_ = usePush(!!settings, synced, pushData, writePush, next, calendar.remind.timer ? timer.run : null);
   // Meldet sich der Timer von selbst, darf das Handy den Bildschirm ausmachen.
-  useEffect(() => { keepAwake(runEnd != null && !(push_.armed && isPocket())); }, [runEnd, push_.armed]);
+  armed.current = push_.armed;
+  useEffect(() => { keepAwake(runEnd != null && !((push_.armed || sounding) && isPocket())); }, [runEnd, push_.armed, sounding]);
   // Auch was gerade ausgeschaltet ist, bleibt als übergeben gemerkt.
   const handed = (is: (id: string) => boolean) => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend', settings ? dues({ tasks, settings, money, remind: { tasks: true, bills: true }, today }) : []); return markHanded(c, all.filter((i) => is(i.id)), all); });
   const advice = advise(todays, today, minute);
@@ -832,11 +844,12 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             notice={noticeEl}
             onBack={() => pop()}
             onStart={startTimer}
-            onPause={() => writeTimer((d) => pauseRun(d))}
-            onResume={() => { prepareChime(); writeTimer((d) => resumeRun(d)); }}
+            onPause={holdTimer}
+            onResume={() => runTimer((d) => resumeRun(d))}
             onEnd={() => finishTimer(true)}
             onReserve={reserve}
             onChange={(d) => writeTimer(() => d)}
+            ring={isPocket() ? { on: prefs.ring, sounding, onChange: (ring) => setPref({ ring }) } : null}
             alert={{ on: push_.armed, pocket: isPocket(), onSetup: push_.can === 'nein' || (push_.on && calendar.remind.timer) ? undefined : () => push({ n: 'push' }) }}
           />
         );

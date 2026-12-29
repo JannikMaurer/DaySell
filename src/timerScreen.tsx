@@ -6,7 +6,7 @@ import { clock } from './calendar';
 import { early } from './messages';
 import { LENGTHS, THINGS, mmss, secondsLeft, weekMinutes, type Advice, type TimerData } from './timer';
 import { type as T } from './theme';
-import { Bar, Card, Chip, Choice, DeleteButton, Field, GlassButton, Headline, Split, PrimaryButton, Ring, Screen, TintButton, TopBar, useStyles } from './ui';
+import { Bar, Card, Chip, Choice, DeleteButton, Field, GlassButton, Headline, Split, PrimaryButton, Ring, Screen, Switch, TintButton, TopBar, useStyles } from './ui';
 
 import { useShell } from './shellContext';
 
@@ -21,6 +21,7 @@ export function TimerScreen(p: {
   onStart: (what: string, min: number) => void; onPause: () => void; onResume: () => void; onEnd: () => void;
   onReserve: (what: string, min: number, at: number) => void; onChange: (d: TimerData) => void;
   /** Meldet sich der Timer auch bei ausgeschaltetem Bildschirm? pocket: Handy oder iPad. */ alert: { on: boolean; pocket: boolean; onSetup?: () => void };
+  /** Restzeit auf dem Sperrbildschirm, nur auf Handy und iPad. sounding: Der Ton dafür läuft gerade. */ ring: { on: boolean; sounding: boolean; onChange: (on: boolean) => void } | null;
 }) {
   const { ink, muted } = useStyles();
   const { data } = p, run = data.run;
@@ -50,9 +51,10 @@ export function TimerScreen(p: {
             <GlassButton label="Beenden" small={false} onPress={p.onEnd} style={{ flex: 1 }} />
           </View>
           <Text style={[T.small, muted, { textAlign: 'center', marginTop: 16, maxWidth: 330 }]}>{run.end == null ? 'Die Zeit steht still, bis du auf „Weiter“ tippst.'
+            : p.ring?.sounding ? 'Du kannst den Bildschirm ausmachen. Auf dem Sperrbildschirm läuft die Zeit mit, und am Ende klingelt es, auch ohne Internet.'
             : p.alert.on ? `Du kannst ${p.alert.pocket ? 'den Bildschirm ausmachen' : 'die App schließen'}. Ich melde mich${early(run) ? ' 5 Minuten vorher und' : ','} wenn die Zeit um ist.`
             : 'Lass die App offen, dann hörst du am Ende einen Klang. Ist sie zu, läuft die Zeit trotzdem richtig weiter, nur ohne Klang.'}</Text>
-          {run.end != null && !p.alert.on && p.alert.onSetup ? <TintButton label="Mitteilung am Ende einschalten" onPress={p.alert.onSetup} style={{ marginTop: 14 }} /> : null}
+          {run.end != null && !p.ring?.sounding && !p.alert.on && p.alert.onSetup ? <TintButton label="Mitteilung am Ende einschalten" onPress={p.alert.onSetup} style={{ marginTop: 14 }} /> : null}
         </View>
       </Screen>
     );
@@ -75,6 +77,7 @@ export function TimerScreen(p: {
         <View role="radiogroup" aria-label="Wie lange?" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(LENGTHS.includes(min) ? LENGTHS : [...LENGTHS, min].sort((a, b) => a - b)).map((n) => <Chip key={n} label={`${n} Min`} selected={n === min} onPress={() => setMin(n)} />)}
         </View>
+        {p.ring ? <View style={{ marginTop: 14 }}><Switch label="Restzeit auf dem Sperrbildschirm" hint="Klingelt am Ende auch ohne Internet. Andere Musik hält so lange an." on={p.ring.on} onChange={p.ring.onChange} /></View> : null}
         <PrimaryButton label={`${min} Minuten starten`} onPress={() => p.onStart(what, min)} style={{ marginTop: 18 }} />
       </Card>
       } right={

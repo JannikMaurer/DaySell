@@ -44,10 +44,10 @@ export const unsubscribe = async () => { await (await (await worker()).pushManag
 
 /** Eine Mitteilung vom Gerät selbst, ohne Dienst und ohne Internet. Der Reihe nach, damit sie beim schnellen Zurückkommen nicht stehen bleibt. */
 let notes: Promise<unknown> = Promise.resolve();
-export function showNote(n: { tag: string; title: string; body: string }): void {
+export function showNote(n: { tag: string; title: string; body: string }, loud = false): void {
   notes = notes.then(async () => {
     if (document.visibilityState === 'visible') return;
-    await (await worker()).showNotification(n.title, { body: n.body, tag: n.tag, lang: 'de', silent: true, icon: `${homeUrl()}schwan-192.png`, badge: `${homeUrl()}schwan-192.png` });
+    await (await worker()).showNotification(n.title, { body: n.body, tag: n.tag, lang: 'de', silent: !loud, icon: `${homeUrl()}schwan-192.png`, badge: `${homeUrl()}schwan-192.png` });
   }).catch(() => {});
 }
 export function clearNote(tag: string): void {

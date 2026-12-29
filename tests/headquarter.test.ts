@@ -143,8 +143,8 @@ test('Menü: jede Seite kommt genau einmal vor, Einstellungen des Geräts sind r
   assert.equal(sectionById('buch').title, 'Buchliste');
   assert.deepEqual(['Lena', 'Jonas', ' ', 'Max'].map(planerName), ['Lenas Planer', 'Jonas’ Planer', 'Mein Planer', 'Max’ Planer']);
   assert.deepEqual(cleanPrefs(null), emptyPrefs());
-  assert.deepEqual(cleanPrefs({ look: 'pink', closed: ['geld', 'x', 5], week: 'jahr', menu: false }), { look: 'auto', closed: ['geld'], week: null, menu: false });
-  assert.deepEqual(cleanPrefs({}).closed, CLOSED);
+  assert.deepEqual(cleanPrefs({ look: 'pink', closed: ['geld', 'x', 5], week: 'jahr', menu: false }), { look: 'auto', closed: ['geld'], week: null, menu: false, ring: true });
+  assert.deepEqual(cleanPrefs({}).closed, CLOSED); assert.equal(cleanPrefs({ ring: false }).ring, false);
 });
 
 test('Suche findet alles, auch ohne Umlautpunkte und in Schritten', () => {

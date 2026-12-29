@@ -13,5 +13,5 @@ export const askPermission = async (): Promise<'default' | 'denied' | 'granted'>
 export const homeUrl = () => '';
 export const subscribe = async (_pub: string, _fresh = false): Promise<Pick<Sub, 'endpoint' | 'p256dh' | 'auth' | 'pub'>> => { throw new Error('nur im Browser'); };
 export const unsubscribe = async () => {};
-export const showNote = (_: { tag: string; title: string; body: string }): void => {};
+export const showNote = (_: { tag: string; title: string; body: string }, _loud = false): void => {};
 export const clearNote = (_: string): void => {};
