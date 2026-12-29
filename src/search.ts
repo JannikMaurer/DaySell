@@ -28,7 +28,7 @@ export function find(query: string, p: Pool): { group: string; hits: Hit[] }[] {
   const add = (group: string, hits: Hit[]) => { if (hits.length) out.push({ group, hits: hits.slice(0, MAX) }); };
   add('Seiten', pages);
   add('Termine', searchEvents(p.events, q, p.today).map((o) => ({ key: 'e' + o.key, label: o.ev.title, sub: [shortDay(o.start) + (o.start.slice(0, 4) === p.today.slice(0, 4) ? '' : ` ${o.start.slice(0, 4)}`), o.ev.place].filter(Boolean).join(', '), icon: 'calendar', target: { to: 'occ', o } })));
-  add('Aufgaben', p.tasks.filter((x) => is(x.title, x.note, x.group)).map((x) => ({ key: 't' + x.id, label: x.title, sub: [x.group, x.date ? shortDay(x.date) : ''].filter(Boolean).join(', '), icon: 'tasks', target: { to: 'task', id: x.id } })));
+  add('To-Dos', p.tasks.filter((x) => is(x.title, x.note, x.group)).map((x) => ({ key: 't' + x.id, label: x.title, sub: [x.group, x.date ? shortDay(x.date) : ''].filter(Boolean).join(', '), icon: 'tasks', target: { to: 'task', id: x.id } })));
   const icon: Record<Plan['kind'], string> = { ziel: 'goal', reise: 'plane', projekt: 'folder', lernen: 'pen', challenge: 'flame', liste: 'list' };
   add('Ziele, Reisen und Projekte', p.plans.flatMap((x): Hit[] => {
     const step = x.steps.find((s) => is(s.text));

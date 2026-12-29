@@ -10,7 +10,7 @@ export type AreaId =
 export const AREAS: { id: AreaId; name: string; img: ImageSourcePropType }[] = [
   { id: 'calendar', name: 'Kalender', img: require('../assets/ordner/kalender.webp') },
   { id: 'training', name: 'Ausbildung', img: require('../assets/ordner/ausbildung.webp') },
-  { id: 'tasks', name: 'Aufgaben', img: require('../assets/ordner/aufgaben.webp') },
+  { id: 'tasks', name: 'To-Dos', img: require('../assets/ordner/aufgaben.webp') },
   { id: 'overview', name: 'Finanzen', img: require('../assets/ordner/finanzen.webp') },
   { id: 'bills', name: 'Rechnungen', img: require('../assets/ordner/rechnungen.webp') },
   { id: 'goals', name: 'Sparziele', img: require('../assets/ordner/sparziele.webp') },

@@ -13,7 +13,7 @@ export function SearchSheet(p: { pool: Pool; onOpen: (t: Target) => void; onClos
   return (
     <Sheet title="Suche" onClose={p.onClose}>
       <TextInput
-        value={q} onChangeText={setQ} autoFocus autoCorrect={false} placeholder="Termine, Aufgaben, Reisen, Bücher …" placeholderTextColor={t.muted} accessibilityLabel="Alles durchsuchen" returnKeyType="search" onSubmitEditing={() => { if (q.trim() && first) p.onOpen(first.target); }}
+        value={q} onChangeText={setQ} autoFocus autoCorrect={false} placeholder="Termine, To-Dos, Reisen, Bücher …" placeholderTextColor={t.muted} accessibilityLabel="Alles durchsuchen" returnKeyType="search" onSubmitEditing={() => { if (q.trim() && first) p.onOpen(first.target); }}
         style={{ height: 50, borderRadius: 25, borderWidth: 1, paddingHorizontal: 18, fontSize: 17, backgroundColor: t.field, borderColor: t.accent, color: t.ink }}
       />
       {!groups.length ? <Text accessibilityLiveRegion="polite" style={[T.body, muted, { margin: 6 }]}>Nichts gefunden.</Text> : null}

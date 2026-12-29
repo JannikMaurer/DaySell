@@ -65,9 +65,9 @@ export function messages(cal: CalData, due: CalEvent[], now: Date): Message[] {
     }
   }
   const dues = occurrences(due, today, last).filter((o) => o.start >= today);
-  for (const o of dues) if (o.ev.kind === 'task' && o.ev.from != null) put({ at: moment(o.start, o.ev.from), tag: `aufgabe-${id(o)}`, title: `Aufgabe: ${o.ev.title}`, body: `Heute um ${clock(o.ev.from)} Uhr`, ttl: 4 * H, about: [`a:${id(o)}`] });
+  for (const o of dues) if (o.ev.kind === 'task' && o.ev.from != null) put({ at: moment(o.start, o.ev.from), tag: `aufgabe-${id(o)}`, title: `To-Do: ${o.ev.title}`, body: `Heute um ${clock(o.ev.from)} Uhr`, ttl: 4 * H, about: [`a:${id(o)}`] });
   for (const [day, list] of byDay(dues.filter((o) => o.ev.kind === 'task' && o.ev.from == null && !daily(o.ev)))) {
-    put({ at: moment(day, DUE), tag: `aufgaben-${day}`, title: list.length === 1 ? `Heute zu erledigen: ${list[0].ev.title}` : `Heute sind ${list.length} Aufgaben dran`, body: list.length === 1 ? '' : lines(list.map((o) => o.ev)), ttl: 10 * H, about: list.map((o) => `a:${id(o)}`) });
+    put({ at: moment(day, DUE), tag: `aufgaben-${day}`, title: list.length === 1 ? `Heute zu erledigen: ${list[0].ev.title}` : `Heute sind ${list.length} To-Dos dran`, body: list.length === 1 ? '' : lines(list.map((o) => o.ev)), ttl: 10 * H, about: list.map((o) => `a:${id(o)}`) });
   }
   for (const [day, list] of byDay(dues.filter((o) => o.ev.kind === 'bill' || o.ev.kind === 'debt'))) {
     put({ at: moment(day, DUE), tag: `rechnung-${day}`, title: list.length === 1 ? `${list[0].ev.kind === 'debt' ? 'Rate' : 'Rechnung'} fällig: ${list[0].ev.title}` : `Heute sind ${list.length} Zahlungen fällig`, body: list.length === 1 ? '' : lines(list.map((o) => o.ev)), ttl: 10 * H, about: list.map((o) => `r:${id(o)}`) });

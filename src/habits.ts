@@ -144,14 +144,3 @@ export function cleanHabits(v: any): HabitData {
   }
   return out;
 }
-
-/** Führt zwei Stände zusammen: Erledigte Tage aus beiden bleiben erhalten. */
-export function mergeHabits(current: HabitData, incoming: HabitData): HabitData {
-  let out = current;
-  for (const h of incoming.habits) {
-    out = putHabit(out, h);
-    const days = [...new Set([...(current.log[h.id] ?? []), ...(incoming.log[h.id] ?? [])])].sort();
-    out = { ...out, log: { ...out.log, [h.id]: days } };
-  }
-  return out;
-}

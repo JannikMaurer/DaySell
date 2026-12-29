@@ -53,7 +53,7 @@ export function ReminderSheet({ cal, due, today, minute, onRemind, onHanded, onC
   return (
     <Sheet title="Erinnerungen aufs iPhone" text="Du bekommst zu jedem Termin genau eine Nachricht, bei Berufsschule und Arbeit nur zum Wechsel." onClose={onClose}>
       <View>
-        <Switch label="Aufgaben" hint="Zur Uhrzeit, sonst um 9 Uhr am selben Tag" on={cal.remind.tasks} onChange={(tasks) => onRemind({ ...cal.remind, tasks })} />
+        <Switch label="To-Dos" hint="Zur Uhrzeit, sonst um 9 Uhr am selben Tag" on={cal.remind.tasks} onChange={(tasks) => onRemind({ ...cal.remind, tasks })} />
         <Switch label="Rechnungen und Raten" hint="Um 9 Uhr, wenn sie fällig sind" on={cal.remind.bills} onChange={(bills) => onRemind({ ...cal.remind, bills })} />
       </View>
       {!all.length ? <Text style={[T.body, ink, { marginHorizontal: 4 }]}>Es steht nichts mit einem Tag an, an das ich dich erinnern kann.</Text> : (

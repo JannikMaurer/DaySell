@@ -126,7 +126,8 @@ export const lastTime = (c: Cells) => Object.values(c).reduce((a, x) => Math.max
 
 /* ---------- Ein Gerät kommt dazu, auf dem schon etwas steht ---------- */
 const low = (s: unknown) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-const filled = (s: Settings) => [...s.income, ...s.fixed, ...s.env].some((r) => r.amount.trim());
+/** Ob schon ein Budget eingetragen ist. */
+export const budgetSet = (s: Settings) => [...s.income, ...s.fixed, ...s.env].some((r) => r.amount.trim());
 type Named = { id: string };
 /** Welche Kennung hier zu welcher dort gehört, wenn derselbe Eintrag auf beiden Geräten angelegt wurde. */
 function twins(mine: Shared, other: Shared): Map<string, string> {
@@ -172,7 +173,7 @@ const fill = (there: unknown, here: unknown): unknown =>
  */
 export function join(mine: Shared, cells: Cells, clock: number, device: string): { cells: Cells; clock: number } {
   const other = build(cells, { timer: emptyTimer(), name: null }), own = flatten(rename(mine, twins(mine, other)) as Shared), out = { ...cells };
-  const budget = filled(mine.settings) && !filled(other.settings);
+  const budget = budgetSet(mine.settings) && !budgetSet(other.settings);
   let t = clock;
   const put = (k: string, v?: unknown) => { t++; out[k] = { t, d: device, c: cells[k]?.c ?? t, ...(v === undefined ? {} : { v }) }; };
   if (budget) for (const k of Object.keys(cells)) if (k.startsWith('s/') && cells[k].v !== undefined) put(k);

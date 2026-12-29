@@ -167,5 +167,3 @@ export const listing = (l: string[]) => (l.length > 1 ? l.slice(0, -1).join(', '
 
 /** Ersetzt den Eintrag mit derselben id oder hängt ihn an. */
 export const putIn = <X extends { id: string }>(list: X[], x: X): X[] => (list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x]);
-/** Führt zwei Listen zusammen: Gleiche Einträge kommen aus der zweiten, alle anderen bleiben. */
-export const mergeById = <X extends { id: string }>(current: X[], incoming: X[]): X[] => incoming.reduce(putIn, current);

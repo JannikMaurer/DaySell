@@ -9,13 +9,13 @@ import { DateField, WeekField, dayText } from './when';
 
 export type Ready = { said: Said; start: string | null };
 const EXAMPLES = ['Klausur Mathe am 5.2. um 9 Uhr', 'Berichtsheft nächste Woche Samstag', 'Zahnarzt morgen um halb drei'];
-const KINDS: { id: What; label: string }[] = [{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }, { id: 'aufgabe', label: 'Aufgabe' }];
+const KINDS: { id: What; label: string }[] = [{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }, { id: 'aufgabe', label: 'To-Do' }];
 
 const day = (d: string, today: string) => [relDay(d, today), dayText(d, today)].filter(Boolean).join(', ');
 /** „Mi, 3. Feb. 2027, 09:00 bis 10:00 Uhr, Raum 204“ */
 function detail({ said: x, start }: Ready, today: string): string {
   const rule = x.rule && start ? ruleText(x.rule, start) : '';
-  if (x.what === 'aufgabe') return ['Aufgabe', start ? day(start, today) : 'ohne Tag', start && x.from != null ? `${clock(x.from)} Uhr` : '', rule].filter(Boolean).join(', ');
+  if (x.what === 'aufgabe') return ['To-Do', start ? day(start, today) : 'ohne Tag', start && x.from != null ? `${clock(x.from)} Uhr` : '', rule].filter(Boolean).join(', ');
   const d = toDraft(x, start ?? today), kind = labelOf({ ...d, id: '', skip: [] } as CalEvent);
   const when = d.from == null || d.to == null ? '' : `${clock(d.from)} bis ${clock(d.to)} Uhr`;
   return [start ? day(start, today) + (d.end > d.start && !(when && d.to! < d.from!) ? ` bis ${dayText(d.end, today)}` : '') : '', when || (start ? 'ganztägig' : ''), rule, x.place, kind, x.note && `Notiz: ${x.note}`].filter(Boolean).join(', ');

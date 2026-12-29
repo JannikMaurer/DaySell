@@ -441,10 +441,4 @@ export function cleanCalendar(v: any): CalData {
   return out;
 }
 
-/** Führt zwei Stände zusammen: Gleiche Termine kommen aus der Sicherung, alle anderen bleiben. */
-export function mergeCalendar(current: CalData, incoming: CalData): CalData {
-  const ids = new Set(incoming.events.map((e) => e.id));
-  return { show: current.show, remind: current.remind, land: current.land ?? incoming.land, focus: { ...current.focus, ...incoming.focus }, handed: { ...incoming.handed, ...current.handed }, events: [...current.events.filter((e) => !ids.has(e.id)), ...incoming.events] };
-}
-
 export const WEEK = ALL_DAYS;

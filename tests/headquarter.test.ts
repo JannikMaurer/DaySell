@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { asLines, cleanItems, newItem, readLines, seriesOf, setState, sortItems, split, sums, takeOver, tick, webLink, type Item } from '../src/collection';
-import { cleanDays, emptyDays, mergeDays, noteOf, setNote, setWeek, tickTop, tops, until, weekOf, writeTop } from '../src/days';
+import { cleanDays, emptyDays, noteOf, setNote, setWeek, tickTop, tops, until, weekOf, writeTop } from '../src/days';
 import { cleanPrefs, emptyPrefs } from '../src/prefs';
 import { CLOSED, GROUPS, SECTIONS, groupOf, planerName, sectionById } from '../src/sections';
 import { cleanPlans, coverFor, newCost, newPlan, tripDates, tripMoney, type PlanDraft } from '../src/plans';
@@ -10,6 +10,7 @@ import { emptySettings } from '../src/logic';
 import { newEvent } from '../src/calendar';
 import { newTask } from '../src/tasks';
 import { emptyMoney } from '../src/money';
+import { load } from './rest';
 
 const T = '2026-12-28';
 const item = (list: Item['list'], title: string, o: Partial<Item> = {}): Item => ({ ...newItem({ list, title }), ...o });
@@ -109,7 +110,8 @@ test('Tagesseite: drei Prioritäten, Leeres verschwindet wieder', () => {
   assert.deepEqual(cleanDays(JSON.parse(JSON.stringify(d))), d);
   assert.deepEqual(cleanDays({ days: { kaputt: {}, [T]: { top: [{ text: 5 }, null], mood: 7 } }, weeks: { [T]: 'x' } }), emptyDays());
   const other = setNote(emptyDays(), T, { mood: 'ruhig', top: tops() });
-  assert.deepEqual([noteOf(mergeDays(d, other), T).mood, weekOf(mergeDays(d, other), T)[0].text], ['ruhig', 'Ruhe']);
+  const both = load({ days: d }, { days: other }).days;
+  assert.deepEqual([noteOf(both, T).mood, weekOf(both, T)[0].text], ['ruhig', 'Ruhe']);
 });
 
 test('Countdown zerlegt die Zeit bis Mitternacht', () => {
@@ -153,7 +155,7 @@ test('Suche findet alles, auch ohne Umlautpunkte und in Schritten', () => {
     items: [item('buch', 'Weiße Zähne', { by: 'Zadie Smith' }), item('wunsch', 'Kopfhörer', { price: 8990 })], habits: { habits: [], log: {} }, goals: [], money: emptyMoney(), today: T,
     settings: { ...emptySettings(), fixed: [{ id: 'z', name: 'Zahnzusatz', amount: '12' }] }, entries: [{ id: 'e', amount: 300, what: 'Zahnseide', env: '', date: T, t: '' }],
   };
-  assert.deepEqual(find('zahn', p).map((g) => [g.group, g.hits.map((h) => h.label)]), [['Termine', ['Zahnärztin']], ['Aufgaben', ['Zahnbürste kaufen']], ['Ziele, Reisen und Projekte', ['Lissabon']], ['Buchliste', ['Weiße Zähne']], ['Rechnungen und Schulden', ['Zahnzusatz']], ['Ausgaben', ['Zahnseide']]]);
+  assert.deepEqual(find('zahn', p).map((g) => [g.group, g.hits.map((h) => h.label)]), [['Termine', ['Zahnärztin']], ['To-Dos', ['Zahnbürste kaufen']], ['Ziele, Reisen und Projekte', ['Lissabon']], ['Buchliste', ['Weiße Zähne']], ['Rechnungen und Schulden', ['Zahnzusatz']], ['Ausgaben', ['Zahnseide']]]);
   assert.deepEqual(find('zadie', p)[0].hits[0].label, 'Weiße Zähne');
   assert.equal(find('wochen', p)[0].hits[0].label, 'Wochenplaner');
   assert.ok(find('', p)[0].hits.length > 5);

@@ -99,13 +99,13 @@ export function TodayScreen(p: DayActions & {
       <PageTitle right={tasks.length ? <Text style={[T.small, muted, T.num, { fontWeight: '700' }]}>{tasks.filter((i) => i.done).length} von {tasks.length}</Text> : undefined}>Checkliste</PageTitle>
       {late ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6, paddingLeft: 14, paddingRight: 6, paddingVertical: 5, borderRadius: 16, backgroundColor: t.tint }}>
-          <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{plural(late, 'Aufgabe', 'Aufgaben')} aus den letzten Tagen offen</Text>
+          <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{plural(late, 'To-Do', 'To-Dos')} aus den letzten Tagen offen</Text>
           <TintButton label="Auf heute" onPress={p.onCatchUp} />
         </View>
       ) : null}
       {tasks.map((i, n) => <CheckRow key={i.task.id} line={n > 0} on={i.done} label={i.task.title} star={i.task.prio} sub={[i.task.at != null ? `${clock(i.task.at)} Uhr` : '', i.task.group].filter(Boolean).join(', ')} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />)}
       {bills.map((b) => <CheckRow key={b.key} line on={b.paid} label={b.name} sub={b.kind === 'debt' ? 'Rate' : 'Rechnung'} right={euro(b.amount)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpenBill(b)} />)}
-      <View style={{ marginTop: 6 }}><QuickAdd label="Neue Aufgabe" placeholder="Neue Aufgabe" onAdd={(text) => p.onQuick(text, date)} /></View>
+      <View style={{ marginTop: 6 }}><QuickAdd label="Neues To-Do" placeholder="Neues To-Do" onAdd={(text) => p.onQuick(text, date)} /></View>
       {habits.length ? (
         <>
           <PageTitle>Gewohnheiten</PageTitle>

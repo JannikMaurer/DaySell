@@ -21,8 +21,8 @@ type ListProps = {
   onToggle: (id: string, day: string | null) => void; onOpen: (id: string) => void; onQuick: (title: string, group?: string) => void; onCatchUp: (side: Side | null) => void; onClearDone: (side: Side | null) => void;
 };
 const SIDES: { id: Side; title: string; hint: string; none: string }[] = [
-  { id: 'job', title: 'Ausbildung', hint: 'Neue Aufgabe für die Ausbildung', none: 'Keine Aufgaben für die Ausbildung.' },
-  { id: 'own', title: 'Privat', hint: 'Neue private Aufgabe', none: 'Keine privaten Aufgaben.' },
+  { id: 'job', title: 'Ausbildung', hint: 'Neues To-Do für die Ausbildung', none: 'Keine To-Dos für die Ausbildung.' },
+  { id: 'own', title: 'Privat', hint: 'Neues privates To-Do', none: 'Keine privaten To-Dos.' },
 ];
 
 /** Eine Liste mit Feld zum Aufschreiben. side: nur Ausbildung oder nur Privat. group: Bereich für Neues, solange keiner gewählt ist. */
@@ -36,7 +36,7 @@ function TaskList(p: ListProps & { side: Side | null; group?: string; column?: b
   const filter = group && used.includes(group) ? group : null;
   const b = board(filter ? all.filter((x) => x.group === filter) : all, p.today);
   const add = () => { if (!text.trim()) return; p.onQuick(text.trim(), filter ?? p.group); setText(''); };
-  const hint = about?.hint ?? 'Neue Aufgabe für heute';
+  const hint = about?.hint ?? 'Neues To-Do für heute';
   const rows = (list: TaskItem[], withDay: boolean) => list.map((i, n) => (
     <CheckRow key={i.task.id + (i.day ?? '')} line={n > 0} on={i.done} label={i.task.title} star={i.task.prio} sub={taskInfo(i, p.today, withDay)} onCheck={() => p.onToggle(i.task.id, i.day)} onPress={() => p.onOpen(i.task.id)} />
   ));
@@ -61,7 +61,7 @@ function TaskList(p: ListProps & { side: Side | null; group?: string; column?: b
       {p.column && about ? <Text accessibilityRole="header" style={[T.h1, ink, { fontSize: 24, lineHeight: 30, marginTop: 22, marginHorizontal: 6 }]}>{about.title}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: p.column ? 10 : 16, maxWidth: 640 }}>
         <TextInput
-          value={text} onChangeText={setText} maxLength={200} placeholder={about ? 'Neue Aufgabe' : hint} placeholderTextColor={t.faint} accessibilityLabel={hint} returnKeyType="done" onSubmitEditing={add} blurOnSubmit={false}
+          value={text} onChangeText={setText} maxLength={200} placeholder={about ? 'Neues To-Do' : hint} placeholderTextColor={t.faint} accessibilityLabel={hint} returnKeyType="done" onSubmitEditing={add} blurOnSubmit={false}
           style={{ flex: 1, minWidth: 0, height: 50, borderRadius: 25, borderWidth: 1, paddingHorizontal: 18, fontSize: 16, backgroundColor: t.field, borderColor: t.edge, color: t.ink }}
         />
         <Pressable accessibilityRole="button" accessibilityLabel={p.column && about ? `Hinzufügen, ${about.title}` : 'Hinzufügen'} aria-disabled={!text.trim()} disabled={!text.trim()} onPress={add} style={({ pressed }) => [{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', backgroundColor: text.trim() ? t.btn : t.track }, pressed && { opacity: 0.7 }]}>
@@ -86,20 +86,20 @@ export function TasksScreen(p: ListProps & { notice?: React.ReactNode; split: bo
   const now = openNow(p.tasks, p.today), open = now.length, jobs = now.filter((i) => isWorkTask(i.task)).length;
   let head: string, sub = longDay(p.today);
   if (!p.tasks.length) { head = 'Was willst du erledigen?'; sub = 'Schreib es auf, dann ist der Kopf frei.'; }
-  else if (open) head = open === 1 ? 'Heute steht eine Aufgabe an.' : `Heute stehen ${open} Aufgaben an.`;
+  else if (open) head = open === 1 ? 'Heute steht ein To-Do an.' : `Heute stehen ${open} To-Dos an.`;
   else head = board(p.tasks, p.today).done.some((i) => i.day === p.today) ? 'Alles erledigt für heute!' : 'Heute steht nichts an.';
   const { notice, split, job, side, onSide: pick, onNew, ...list } = p;
   const count: Record<Side, number> = { job: jobs, own: open - jobs };
   return (
     <Screen bottomSpace={TAB_SPACE}>
-      <PageHead action={{ label: 'Aufgabe', onPress: () => onNew(split && !wide ? side : null) }} />
+      <PageHead action={{ label: 'To-Do', onPress: () => onNew(split && !wide ? side : null) }} />
       {notice}
       <Headline head={head} sub={sub} />
       {!split ? <TaskList {...list} side={null} /> : wide ? (
         <View style={{ flexDirection: 'row', gap: 18 }}>{SIDES.map((x) => <View key={x.id} style={{ flex: 1, minWidth: 0 }}><TaskList {...list} side={x.id} group={x.id === 'job' ? job : undefined} column /></View>)}</View>
       ) : (
         <>
-          <View style={{ marginTop: 16 }}><Segments label="Welche Aufgaben" items={SIDES.map((x) => ({ id: x.id, label: count[x.id] ? `${x.title} (${count[x.id]})` : x.title }))} value={side} onChange={pick} /></View>
+          <View style={{ marginTop: 16 }}><Segments label="Welche To-Dos" items={SIDES.map((x) => ({ id: x.id, label: count[x.id] ? `${x.title} (${count[x.id]})` : x.title }))} value={side} onChange={pick} /></View>
           <TaskList key={side} {...list} side={side} group={side === 'job' ? job : undefined} />
         </>
       )}
@@ -125,9 +125,9 @@ export function TaskEditScreen(p: { task?: Task; date: string | null; group?: st
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title={old ? 'Aufgabe ändern' : 'Neue Aufgabe'} />
+        <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title={old ? 'To-Do ändern' : 'Neues To-Do'} />
         <Card>
-          <Field first label="Was ist zu tun?" name="Aufgabe" value={title} onChange={setTitle} placeholder="z. B. Unterlagen kopieren" />
+          <Field first label="Was ist zu tun?" name="To-Do" value={title} onChange={setTitle} placeholder="z. B. Unterlagen kopieren" />
           <Choice label="Für die Ausbildung" items={GROUPS_OF.job.map((g) => ({ id: g, label: g }))} value={group} onChange={setGroup} />
           <Choice label="Privat" items={GROUPS_OF.own.map((g) => ({ id: g, label: g }))} value={group} onChange={setGroup} />
           <View style={{ marginTop: 10 }}><Switch label="Wichtig" hint="Steht in der Liste ganz oben" on={prio} onChange={setPrio} /></View>
@@ -143,10 +143,10 @@ export function TaskEditScreen(p: { task?: Task; date: string | null; group?: st
         </Card>
         {date ? <Card><RuleFields rule={rule} start={date} today={p.today} error={error} onChange={setRule} /></Card> : null}
         <Card><Field first label="Notiz" value={note} onChange={setNote} multiline maxLength={3000} /></Card>
-        {p.onDelete ? <DangerButton label="Aufgabe löschen" onPress={p.onDelete} /> : null}
+        {p.onDelete ? <DangerButton label="To-Do löschen" onPress={p.onDelete} /> : null}
       </Screen>
       <BottomAction>
-        <PrimaryButton label={old ? 'Änderung speichern' : 'Aufgabe speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ title, group, date, at: date ? at : null, rule: date ? rule : null, prio, note: note.trim() })} />
+        <PrimaryButton label={old ? 'Änderung speichern' : 'To-Do speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ title, group, date, at: date ? at : null, rule: date ? rule : null, prio, note: note.trim() })} />
       </BottomAction>
     </View>
   );

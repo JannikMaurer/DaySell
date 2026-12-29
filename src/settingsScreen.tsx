@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
 import { HOME_LAND, LANDS, NATIONWIDE } from './calendar';
-import { CC_BY, CC_BY_4, FURS, LILIES, UNSPLASH } from './credits';
+import { CC_BY, CC_BY_4, FURS, LILY, UNSPLASH } from './credits';
 import type { LookMode } from './prefs';
 import { type as T } from './theme';
 import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, TopBar, useStyles } from './ui';
@@ -11,7 +11,7 @@ import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, Top
 const LOOKS: { id: LookMode; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Hell' }, { id: 'dark', label: 'Dunkel' }];
 export type BackupProps = { last: string | null; msg: { text: string; error?: boolean } | null; onExport: () => void; onImport: () => void };
 
-export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; /** Mitteilungen sind auf diesem Gerät an. */ pushOn: boolean; look: LookMode; onLook: (l: LookMode) => void }) {
+export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; /** Von der alten in die neue App. */ onMove: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; /** Mitteilungen sind auf diesem Gerät an. */ pushOn: boolean; look: LookMode; onLook: (l: LookMode) => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
   const [furs, setFurs] = useState(false);
@@ -24,6 +24,10 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
       <Card>
         <Field first label="Wie darf ich dich nennen?" name="Dein Name" value={name} onChange={(v) => { setName(v); p.onName(v.trim()); }} placeholder="Dein Name" maxLength={24} />
       </Card>
+      <Card title="Neue App, alte Einträge">
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Du hast die App neu auf den Home-Bildschirm gelegt? Nimm alles mit, statt es noch einmal einzutippen.</Text>
+        <TintButton label="Daten übernehmen" onPress={p.onMove} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+      </Card>
       <Card title="Laptop, iPad und Handy">
         <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>{p.sync?.on ? 'Alle verbundenen Geräte zeigen dasselbe.' : p.sync ? 'Noch hat jedes Gerät seine eigenen Daten. Mit dem Abgleich zeigen Handy, iPad und Laptop immer dasselbe.' : 'Jedes Gerät hat seine eigenen Daten: Speichere hier eine Sicherung und lies die Datei auf dem anderen Gerät ein.'}</Text>
         {p.sync?.on ? <Text style={[T.small, p.sync.bad ? red : ink, { marginTop: 8, fontWeight: '600', fontSize: 14 }]}>{p.sync.line}</Text> : null}
@@ -33,7 +37,7 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
         <View style={{ marginTop: 8 }}><Segments label="Aussehen" items={LOOKS} value={p.look} onChange={p.onLook} /></View>
       </Card>
       <Card title="Mitteilungen">
-        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>{p.pushOn ? 'Auf diesem Gerät eingeschaltet. Der Planer meldet sich, auch wenn er zu ist.' : 'Der Planer meldet sich bei Terminen, Aufgaben und Rechnungen, vor Seminaren und Prüfungen und wenn Schule oder Arbeit anfängt, auch wenn er zu ist.'}</Text>
+        <Text style={[T.small, muted, { fontSize: 14, marginTop: 2 }]}>{p.pushOn ? 'Auf diesem Gerät eingeschaltet. Der Planer meldet sich, auch wenn er zu ist.' : 'Der Planer meldet sich bei Terminen, To-Dos und Rechnungen, vor Seminaren und Prüfungen und wenn Schule oder Arbeit anfängt, auch wenn er zu ist.'}</Text>
         <TintButton label={p.pushOn ? 'Mitteilungen ansehen' : 'Mitteilungen einrichten'} onPress={p.onRemind} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
       </Card>
       <Card title="Feiertage">
@@ -58,7 +62,7 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
       <Card title="Bilder">
         <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die Fotos bei Reisen, Listen und auf der Startseite sind von Unsplash, die roten Spinnenlilien von iNaturalist, zugeschnitten und in Licht und Farbe angepasst. Auf den Ordnern sind echte Fellfotos von Unsplash und Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
         <TintButton label={furs ? 'Fotografen ausblenden' : 'Fotografen ansehen'} onPress={() => setFurs(!furs)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`Ordner ${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für die Ordner-Fotos: CC BY 2.0', CC_BY)}{LILIES.map((f) => link(`${f.title}: Foto von ${f.by}`, f.url))}{link('Lizenz für die Spinnenlilien: CC BY 4.0', CC_BY_4)}{link('Alle anderen Fotos: Unsplash-Lizenz', UNSPLASH)}</View> : null}
+        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`Ordner ${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für die Ordner-Fotos: CC BY 2.0', CC_BY)}{link(`${LILY.title}: Foto von ${LILY.by}`, LILY.url)}{link('Lizenz für die Spinnenlilie: CC BY 4.0', CC_BY_4)}{link('Alle anderen Fotos: Unsplash-Lizenz', UNSPLASH)}</View> : null}
       </Card>
       </Grid>
     </Screen>

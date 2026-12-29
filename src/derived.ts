@@ -20,7 +20,7 @@ export function derive(d: { tasks: Task[]; plans: Plan[]; settings: Settings; mo
   const out: CalEvent[] = [];
   if (d.show.tasks) for (const t of d.tasks) {
     if (!t.date || (!t.rule && t.done.length)) continue;
-    out.push({ ...base, id: `task:${t.id}`, kind: 'task', tag: 'Aufgabe', title: t.title, note: t.note, start: t.date, end: t.date, from: t.at, to: t.at, rule: t.rule, skip: t.rule ? t.done : [] });
+    out.push({ ...base, id: `task:${t.id}`, kind: 'task', tag: 'To-Do', title: t.title, note: t.note, start: t.date, end: t.date, from: t.at, to: t.at, rule: t.rule, skip: t.rule ? t.done : [] });
   }
   if (d.show.plans) for (const p of d.plans) {
     const start = p.kind === 'reise' ? p.start : p.end;

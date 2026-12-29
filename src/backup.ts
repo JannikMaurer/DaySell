@@ -30,3 +30,8 @@ export function confirm(title: string, message: string, ok: string): Promise<boo
     ], { cancelable: true, onDismiss: () => resolve(false) }),
   );
 }
+
+/** Kopieren und Einfügen gibt es nur in der Web-App. Hier geht es über die Datei. */
+export const CAN_COPY = false;
+export const copyLater = async (_text: Promise<string>): Promise<boolean> => false;
+export const readCopied = async (): Promise<string | null> => null;

@@ -17,7 +17,7 @@ import { useShell } from './shellContext';
 import { sectionById, type SectionId } from './sections';
 import type { Plan } from './plans';
 import { countdown, tripDates, tripMoney } from './plans';
-import { Picture, QuoteCard, WHITE, planImage } from './pictures';
+import { Picture, QuoteFlowers, WHITE, planImage } from './pictures';
 import type { Item } from './collection';
 import { BookCover } from './itemScreens';
 import { useTicking } from './timerScreen';
@@ -30,7 +30,7 @@ export function Greeting({ name, width, max, left }: { name: string; width: numb
 }
 
 export type Add = 'termin' | 'aufgabe' | 'ausgabe' | 'ziel' | 'wunsch' | 'buch';
-const ADDS: { id: Add; label: string; icon: IconName }[] = [{ id: 'termin', label: 'Termin', icon: 'calendar' }, { id: 'aufgabe', label: 'Aufgabe', icon: 'tasks' }, { id: 'ausgabe', label: 'Ausgabe', icon: 'wallet' }, { id: 'ziel', label: 'Ziel', icon: 'goal' }, { id: 'wunsch', label: 'Wunsch', icon: 'gift' }, { id: 'buch', label: 'Buch', icon: 'book' }];
+const ADDS: { id: Add; label: string; icon: IconName }[] = [{ id: 'termin', label: 'Termin', icon: 'calendar' }, { id: 'aufgabe', label: 'To-Do', icon: 'tasks' }, { id: 'ausgabe', label: 'Ausgabe', icon: 'wallet' }, { id: 'ziel', label: 'Ziel', icon: 'goal' }, { id: 'wunsch', label: 'Wunsch', icon: 'gift' }, { id: 'buch', label: 'Buch', icon: 'book' }];
 const HQ: SectionId[] = ['today', 'week', 'month', 'year', 'tasks', 'timer'];
 
 export function HomeScreen(p: {
@@ -39,7 +39,7 @@ export function HomeScreen(p: {
   events: Occ[]; tasks: TaskItem[]; /** Aufgaben ab morgen und ohne Tag. */ later: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
   advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
-  /** Nur auf einem Gerät ohne Abgleich. */ onSync?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
+  /** Nur solange hier noch nichts steht. */ onMove?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
   onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
 }) {
@@ -65,7 +65,7 @@ export function HomeScreen(p: {
     <>
       {tasks.length ? null : empty('Für heute ist nichts offen.')}
       {tasks.slice(0, 5).map((i) => taskRow(i, false))}
-      {tasks.length > 5 ? <TintButton label={tasks.length === 6 ? '1 weitere Aufgabe' : `${tasks.length - 5} weitere Aufgaben`} onPress={() => p.onTasks(side)} style={{ marginVertical: 6 }} /> : null}
+      {tasks.length > 5 ? <TintButton label={tasks.length === 6 ? '1 weiteres To-Do' : `${tasks.length - 5} weitere To-Dos`} onPress={() => p.onTasks(side)} style={{ marginVertical: 6 }} /> : null}
       {later.length ? <>{small('Demnächst')}{later.slice(0, 3).map((i) => taskRow(i, true))}</> : null}
     </>
   );
@@ -97,7 +97,12 @@ export function HomeScreen(p: {
         <PrimaryButton small label="Speichern" disabled={!name.trim()} onPress={() => p.onName(name.trim())} style={{ flex: 1 }} />
         <GlassButton label="Ohne Namen" onPress={() => p.onName('')} style={{ flex: 1 }} />
       </View>
-      {p.onSync ? <TintButton label="Vom anderen Gerät holen" onPress={p.onSync} style={{ marginTop: 10 }} /> : null}
+    </Card>
+  ) : null;
+  const moveCard = p.onMove ? (
+    <Card title="Schon Einträge von vorher?">
+      <Text style={[T.body, muted, { marginTop: 2 }]}>Hol sie aus der alten App oder von einem anderen Gerät. Du musst nichts neu eintippen.</Text>
+      <PrimaryButton small label="Meine Daten holen" onPress={p.onMove} style={{ marginTop: 12 }} />
     </Card>
   ) : null;
   const dateLine = [longDay(p.today), p.holiday].filter(Boolean).join(', ');
@@ -134,8 +139,8 @@ export function HomeScreen(p: {
       {ownSoon.length ? <>{small('Demnächst')}{next(ownSoon)}</> : null}
     </>
   ));
-  const tasksPart = part('tasks', 'Aufgaben', 'tasks', () => p.onTasks('own'), add(hasJob ? 'Neue private Aufgabe' : 'Neue Aufgabe', () => p.onNewTask()), taskRows('own', own, p.later.filter((i) => !isWorkTask(i.task))), hasJob ? 'Private Aufgaben öffnen' : 'Aufgaben öffnen');
-  const jobTasks = part('jobs', 'Aufgaben', 'tasks', () => p.onTasks('job'), add('Neue Aufgabe für die Ausbildung', () => p.onNewTask(p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit')), taskRows('job', jobs, p.later.filter((i) => isWorkTask(i.task))), 'Aufgaben für die Ausbildung öffnen');
+  const tasksPart = part('tasks', 'To-Dos', 'tasks', () => p.onTasks('own'), add(hasJob ? 'Neues privates To-Do' : 'Neues To-Do', () => p.onNewTask()), taskRows('own', own, p.later.filter((i) => !isWorkTask(i.task))), hasJob ? 'Private To-Dos öffnen' : 'To-Dos öffnen');
+  const jobTasks = part('jobs', 'To-Dos', 'tasks', () => p.onTasks('job'), add('Neues To-Do für die Ausbildung', () => p.onNewTask(p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit')), taskRows('job', jobs, p.later.filter((i) => isWorkTask(i.task))), 'To-Dos für die Ausbildung öffnen');
   const m = p.budget, over = m.todayLeft < 0;
   const moneyPart = part('money', 'Finanzen', 'wallet', () => p.onArea('overview'), add('Neue Ausgabe', () => p.onAdd('ausgabe')), (
     <>
@@ -243,9 +248,10 @@ export function HomeScreen(p: {
             <Greeting left name={p.name ?? ''} width={col - 12} max={60} />
             <Text style={[T.body, muted, { fontSize: 16, marginLeft: 4 }]}>{[dateLine, pill].join('  ·  ')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{ADDS.map((a) => chip(a.id, a.label, `${a.label} anlegen`, a.icon, () => p.onAdd(a.id)))}</View>
+            {moveCard}
             {askName ?? p.assistant}
           </View>
-          <View style={{ flex: two ? 1 : undefined, minWidth: 0 }}><QuoteCard day={dayNum(p.today)} height={230} style={two ? { flex: 1 } : undefined} /></View>
+          <View style={{ flex: two ? 1 : undefined, minWidth: 0 }}><QuoteFlowers day={dayNum(p.today)} height={210} style={two ? { flex: 1 } : undefined} /></View>
         </View>
         {p.hint}
         {hasJob ? section('Ausbildung', columns([workCard, jobTasks, workSoon], width >= 900 ? 3 : two ? 2 : 1)) : null}
@@ -271,6 +277,7 @@ export function HomeScreen(p: {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
         {HQ.map((id) => { const x = sectionById(id); return chip(id, x.short ?? x.label, `${x.label} öffnen`, x.icon as IconName, () => p.onGo(id)); })}
       </ScrollView>
+      {moveCard}
       {askName ?? p.assistant}
       {p.hint}
       {hasJob ? section('Ausbildung', [workCard, jobTasks]) : null}
@@ -279,7 +286,7 @@ export function HomeScreen(p: {
       {timerCard}
       {tripCard}
       {bookCard}
-      <QuoteCard day={dayNum(p.today)} height={200} style={{ marginTop: 14 }} />
+      <QuoteFlowers day={dayNum(p.today)} height={190} style={{ marginTop: 24 }} />
     </Screen>
   );
 }

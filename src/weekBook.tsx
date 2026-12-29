@@ -70,7 +70,7 @@ export function WeekBook(p: DayActions & {
             </View>
           ))}
         </View>
-        {p.school ? null : <View style={{ marginTop: cols === 1 ? 8 : 'auto', paddingTop: 8 }}><QuickAdd small label={`Aufgabe für ${longDay(d)}`} placeholder="Aufgabe" onAdd={(text) => p.onQuick(text, d)} /></View>}
+        {p.school ? null : <View style={{ marginTop: cols === 1 ? 8 : 'auto', paddingTop: 8 }}><QuickAdd small label={`To-Do für ${longDay(d)}`} placeholder="To-Do" onAdd={(text) => p.onQuick(text, d)} /></View>}
       </View>
     );
   };

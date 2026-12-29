@@ -1,12 +1,13 @@
 // Erinnerungen an Aufgaben, Rechnungen und Raten. Alles hier ist frei erfunden. Heute ist Montag, der 28.12.2026, 12 Uhr.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanCalendar, emptyCalendar, mergeCalendar, newEvent, type CalData } from '../src/calendar';
+import { cleanCalendar, emptyCalendar, newEvent, type CalData } from '../src/calendar';
 import { emptySettings, type Settings } from '../src/logic';
 import { cleanMoney, type MoneyData } from '../src/money';
 import { newTask, toggleTask, type Task, type TaskDraft } from '../src/tasks';
 import { countText, dues, markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
+import { load } from './rest';
 
 const TODAY = '2026-12-28', NOON = 720, ON = { tasks: true, bills: true, eve: true, hour: true, work: true };
 const task = (title: string, d: Partial<TaskDraft> = {}): Task => ({ ...newTask({ title, ...d }), id: title });
@@ -80,9 +81,9 @@ test('Ausschalten, zählen, sichern', () => {
   assert.deepEqual(ids({ ...ON, tasks: false }), ['arzt', 'bill:m']);
   assert.deepEqual(ids({ ...ON, tasks: false, bills: false }), ['arzt']);
   const all = list(tasks, s, money(), TODAY, NOON, cal);
-  assert.deepEqual([countText(all), countText([all[1]]), countText([all[0]]), countText([all[2]]), countText([all[1], all[1]])], ['3 Einträge haben', 'Ein Termin hat', 'Eine Aufgabe hat', 'Eine Rechnung hat', '2 Termine haben']);
+  assert.deepEqual([countText(all), countText([all[1]]), countText([all[0]]), countText([all[2]]), countText([all[1], all[1]])], ['3 Einträge haben', 'Ein Termin hat', 'Ein To-Do hat', 'Eine Rechnung hat', '2 Termine haben']);
   // Alte Stände ohne die Einstellung: beides ist an.
   assert.deepEqual(cleanCalendar({ events: [] }).remind, ON);
   assert.deepEqual(cleanCalendar(JSON.parse(JSON.stringify({ ...cal, remind: { tasks: false, bills: true } }))).remind, { ...ON, tasks: false });
-  assert.deepEqual(mergeCalendar({ ...cal, remind: { ...ON, tasks: false, bills: false } }, emptyCalendar()).remind, { ...ON, tasks: false, bills: false });
+  assert.deepEqual(load({ calendar: { ...cal, remind: { ...ON, tasks: false, bills: false } } }, {}).calendar.remind, { ...ON, tasks: false, bills: false });
 });

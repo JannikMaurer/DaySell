@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calc, emptySettings, type Entry, type Settings } from '../src/logic';
 import {
-  ALL_DAYS, addDays, bestStreak, cleanHabits, daysLabel, emptyHabits, mergeHabits, monthGrid, newHabit, putHabit,
+  ALL_DAYS, addDays, bestStreak, cleanHabits, daysLabel, emptyHabits, monthGrid, newHabit, putHabit,
   rate, removeHabit, streak, todayState, toggleDay, type Habit,
 } from '../src/habits';
-import { addMove, canRemoveMove, cleanGoals, left, mergeGoals, monthsToGo, percent, saved, type Goal } from '../src/goals';
+import { addMove, canRemoveMove, cleanGoals, left, monthsToGo, percent, saved, type Goal } from '../src/goals';
 import { lastMonths, replaceEntry, review, search, suggestions } from '../src/stats';
 import { emptyCalendar } from '../src/calendar';
-import { describeBackup, makeBackup, mergeMonths, parseBackup } from '../src/backupData';
-import { REST } from './rest';
+import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
+import { REST, load } from './rest';
 
 const settings: Settings = {
   income: [{ id: 'i', name: 'Gehalt', amount: '2.500' }],
@@ -88,7 +88,7 @@ test('Kaputte Gewohnheiten werden aussortiert, Stände zusammengeführt', () => 
   assert.deepEqual(c.habits.map((h) => h.id), ['h', 'z']);
   assert.deepEqual(c.log.h, ['2026-12-01', '2026-12-02']);
   assert.equal(c.habits[1].days.length, 7);
-  const m = mergeHabits({ habits: [habit()], log: { h: ['2026-12-03'] } }, c);
+  const m = load({ habits: { habits: [habit()], log: { h: ['2026-12-03'] } } }, { habits: c }).habits;
   assert.deepEqual(m.log.h, ['2026-12-01', '2026-12-02', '2026-12-03']);
   assert.equal(m.habits.length, 2);
 });
@@ -109,7 +109,7 @@ test('Sparziele rechnen', () => {
   assert.equal(monthsToGo(45000, 0), null);
   assert.equal(monthsToGo(0, 20000), null);
   assert.equal(cleanGoals([g, { id: 'x', name: 'x', target: -1 }, null, { ...g }]).length, 1);
-  const merged = mergeGoals([g], [{ ...g, name: 'Italien', moves: [g.moves[0], { ...g.moves[1], id: 'neu' }] }]);
+  const merged = load({ goals: [g] }, { goals: [{ ...g, name: 'Italien', moves: [g.moves[0], { ...g.moves[1], id: 'neu', amount: 700 }] }] }).goals;
   assert.equal(merged.length, 1);
   assert.equal(merged[0].name, 'Italien');
   assert.equal(merged[0].moves.length, 3);
@@ -187,9 +187,9 @@ test('Sicherung: hin und zurück, alte Version, falsche Dateien', () => {
 test('Einlesen verdoppelt nichts, auch wenn eine Ausgabe den Monat gewechselt hat', () => {
   const a = entry('2026-11-30', 100, 'A');
   const moved = { ...a, date: '2026-12-01' };
-  const m = mergeMonths({ '2026-12': [moved] }, { '2026-11': [a] });
+  const m = load({ months: { '2026-12': [moved] } }, { months: { '2026-11': [a] } }).months;
   assert.equal(Object.values(m).flat().length, 1);
-  assert.deepEqual(m['2026-12'], []); // wird als leer gespeichert, der Eintrag liegt wieder im November
+  assert.equal(m['2026-12'], undefined); // der Eintrag liegt wieder im November
   assert.equal(m['2026-11'][0].id, a.id);
 });
 

@@ -24,7 +24,7 @@ const WHAT: { id: keyof Remind; label: string; hint: string }[] = [
   { id: 'eve', label: 'Termine am Abend vorher', hint: 'Um 18 Uhr, zum Beispiel „Morgen: Fahrschule um 16:30 Uhr“' },
   { id: 'hour', label: 'Termine 1 Stunde vorher', hint: 'Nur, wenn eine Uhrzeit dabeisteht' },
   { id: 'work', label: 'Ausbildung', hint: 'Wann Berufsschule und Arbeit anfangen und enden, Seminare und Prüfungen auch eine Woche vorher' },
-  { id: 'tasks', label: 'Aufgaben', hint: 'Zur Uhrzeit, sonst um 9 Uhr am selben Tag' },
+  { id: 'tasks', label: 'To-Dos', hint: 'Zur Uhrzeit, sonst um 9 Uhr am selben Tag' },
   { id: 'bills', label: 'Rechnungen und Raten', hint: 'Um 9 Uhr, wenn sie fällig sind' },
 ];
 
@@ -122,7 +122,7 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
         </>
       ) : (
         <Card title="Ohne Dienst: iPhone-Kalender">
-          {p('Du kannst Termine, Aufgaben und Rechnungen auch an deinen iPhone-Kalender übergeben. Er erinnert dich dann, aber neue Einträge musst du jedes Mal wieder übergeben.')}
+          {p('Du kannst Termine, To-Dos und Rechnungen auch an deinen iPhone-Kalender übergeben. Er erinnert dich dann, aber neue Einträge musst du jedes Mal wieder übergeben.')}
           <TintButton label="An den Kalender übergeben" onPress={onCalendar} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
         </Card>
       )}

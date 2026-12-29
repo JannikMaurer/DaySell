@@ -15,7 +15,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
     { id: 'week', label: 'Wochenplaner', title: 'Wochenplaner', sub: 'Deine Woche auf einer Doppelseite', icon: 'week', short: 'Woche' },
     { id: 'month', label: 'Monatskalender', title: 'Monatskalender', sub: 'Termine, Schule, Arbeit und Feiertage', icon: 'calendar', short: 'Monat' },
     { id: 'year', label: 'Jahresübersicht', title: 'Jahresübersicht', sub: 'Zwölf Monate auf einen Blick', icon: 'grid', short: 'Jahr' },
-    { id: 'tasks', label: 'Aufgaben', title: 'Aufgaben', sub: 'Abhaken und Kopf frei bekommen', icon: 'tasks', short: 'Aufgaben' },
+    { id: 'tasks', label: 'To-Dos', title: 'To-Dos', sub: 'Abhaken und Kopf frei bekommen', icon: 'tasks', short: 'To-Dos' },
     { id: 'timer', label: 'Fokus-Timer', title: 'Fokus-Timer', sub: 'Zeit nur für dich oder für eine Sache', icon: 'timer', short: 'Fokus' },
   ] },
   { id: 'geld', label: 'Finanzen', items: [

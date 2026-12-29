@@ -1,4 +1,4 @@
-// Inhalt der Sicherungsdatei: erzeugen, prüfen, zusammenführen. Ohne React Native.
+// Inhalt der Sicherungsdatei: erzeugen und prüfen. Ohne React Native.
 import { MAX_CENTS, iso, listing, plural, type Entry, type Row, type Settings } from './logic';
 import { cleanHabits, type HabitData } from './habits';
 import { cleanGoals, type Goal } from './goals';
@@ -61,26 +61,12 @@ export function parseBackup(text: string): Backup {
   };
 }
 
-/**
- * Führt die Ausgaben zusammen. Gleiche Einträge (gleiche id) gibt es danach nur einmal, auch wenn
- * sie nach der Sicherung durch ein neues Datum in einen anderen Monat gewandert sind.
- */
-export function mergeMonths(current: Record<string, Entry[]>, incoming: Record<string, Entry[]>): Record<string, Entry[]> {
-  const byId = new Map<string, Entry>();
-  for (const e of Object.values(current).flat()) byId.set(e.id, e);
-  for (const e of Object.values(incoming).flat()) byId.set(e.id, e);
-  const out: Record<string, Entry[]> = {};
-  for (const k of Object.keys(current)) out[k] = [];
-  for (const e of byId.values()) (out[e.date.slice(0, 7)] ??= []).push(e);
-  return out;
-}
-
 /** „12 Ausgaben, 4 Termine, 3 Gewohnheiten und 1 Sparziel“ */
 export function describeBackup(b: AppData): string {
   const n = Object.values(b.months).reduce((a, l) => a + l.length, 0);
   const of = (l: Item['list']) => b.items.filter((i) => i.list === l).length;
   const parts: [number, string, string][] = [
-    [b.calendar.events.length, 'Termin', 'Termine'], [b.tasks.length, 'Aufgabe', 'Aufgaben'], [b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'], [b.goals.length, 'Sparziel', 'Sparziele'],
+    [b.calendar.events.length, 'Termin', 'Termine'], [b.tasks.length, 'To-Do', 'To-Dos'], [b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'], [b.goals.length, 'Sparziel', 'Sparziele'],
     [b.plans.length, 'Plan', 'Pläne'], [b.vision.length, 'Bild im Vision Board', 'Bilder im Vision Board'], [of('buch'), 'Buch', 'Bücher'], [of('wunsch'), 'Wunsch', 'Wünsche'], [of('bucket'), 'Eintrag der Bucketlist', 'Einträge der Bucketlist'], [b.money.debts.length, 'Schuld', 'Schulden'],
   ];
   return listing([plural(n, 'Ausgabe', 'Ausgaben'), ...parts.filter((x) => x[0]).map(([c, one, many]) => plural(c, one, many))]);

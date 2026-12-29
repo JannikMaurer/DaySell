@@ -7,7 +7,7 @@ import { type as T } from './theme';
 import type { Trouble } from './syncEngine';
 import type { SyncInfo } from './useSync';
 import { CAN_SHARE, copyText, shareText } from './syncStore';
-import { Card, DangerButton, Field, GlassButton, PrimaryButton, Screen, Segments, Sheet, TintButton, TopBar, useStyles } from './ui';
+import { Card, DangerButton, Field, GlassButton, PrimaryButton, Screen, Segments, Sheet, Step, TintButton, TopBar, useStyles } from './ui';
 
 const TOKEN_PAGE = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({ name: 'Mein Planer', description: 'Abgleich der Planer-App', expires_in: 'none', gists: 'write' })}`;
 const HELP: Record<Trouble | 'leer', string> = {
@@ -39,12 +39,7 @@ export function SyncScreen({ sync, notice, onBack }: { sync: SyncInfo; notice?: 
   };
   const small = { fontSize: 14, lineHeight: 20 };
   const p = (s: string) => <Text style={[T.small, muted, small, { marginTop: 4 }]}>{s}</Text>;
-  const step = (n: number, title: string, children: React.ReactNode) => (
-    <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.btn }}><Text style={[T.num, { color: t.btnText, fontSize: 14, fontWeight: '800' }]}>{n}</Text></View>
-      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, ink, { fontWeight: '700', lineHeight: 26 }]}>{title}</Text>{children}</View>
-    </View>
-  );
+  const step = (n: number, title: string, children: React.ReactNode) => <Step n={n} title={title}>{children}</Step>;
   const field = (label: string, placeholder: string) => (
     <>
       <View style={{ marginTop: 8 }}><Field first label="" name={label} value={text} onChange={(v) => { setText(v); setMsg(null); }} placeholder={placeholder} maxLength={2000} onSubmit={() => text.trim() && !wait && connect()} /></View>

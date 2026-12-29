@@ -3,15 +3,15 @@ import { ActivityIndicator, AppState, BackHandler, Platform, View, useWindowDime
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
-import { text, type Shared } from './src/sync';
+import { calc, emptySettings, euro, fmtDate, iso, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
+import { budgetSet, text, type Shared } from './src/sync';
 import { syncLine, useSync } from './src/useSync';
 import { watchStore } from './src/syncStore';
 import { SyncScreen } from './src/syncScreen';
-import { doneDays, emptyHabits, isDue, mergeHabits, newHabit, putHabit, removeHabit, streak, todayState, toggleDay, type HabitData } from './src/habits';
-import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
+import { doneDays, emptyHabits, isDue, newHabit, putHabit, removeHabit, streak, todayState, toggleDay, type HabitData } from './src/habits';
+import { addMove, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
 import {
-  addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, mergeCalendar, newEvent, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
+  addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, newEvent, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
   type CalData, type Draft, type Occ,
 } from './src/calendar';
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
@@ -22,7 +22,7 @@ import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData 
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
 import { LISTS, newItem, seriesOf, split as splitItem, takeOver, tick, type Item, type ListId } from './src/collection';
-import { emptyDays, mergeDays, type DayData } from './src/days';
+import { emptyDays, type DayData } from './src/days';
 import { emptyPrefs, type Prefs } from './src/prefs';
 import { groupOf, type SectionId } from './src/sections';
 import type { Target } from './src/search';
@@ -30,9 +30,11 @@ import { CAN_LOAD, dropPhoto, loadJson, loadPhotos, loadPicture, pickPhoto, save
 import { choices, coverless, findCovers, readHits, coverUrl, searchUrl } from './src/covers';
 import { keepAwake, playChime, prepareChime } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
-import { backupFileName, describeBackup, makeBackup, mergeMonths, parseBackup } from './src/backupData';
+import { backupFileName, describeBackup, makeBackup, parseBackup } from './src/backupData';
 import * as store from './src/storage';
 import { confirm, exportFile, pickFile } from './src/backup';
+import { combine, unwrap, wrap } from './src/carry';
+import { MoveScreen } from './src/moveScreen';
 import { LookContext, useTheme } from './src/theme';
 import { ShellContext, formOf } from './src/shellContext';
 import { Drawer, MENU_WIDTH, Menu, RAIL_WIDTH, Rail } from './src/menu';
@@ -75,7 +77,7 @@ type Route =
   | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
-  | { n: 'habits' } | { n: 'goals' } | { n: 'sync' } | { n: 'push' }
+  | { n: 'habits' } | { n: 'goals' } | { n: 'sync' } | { n: 'move' } | { n: 'push' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
   | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
   | { n: 'event'; id: string; at: string }
@@ -406,10 +408,10 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
 
   /* ---------- Sicherung ---------- */
   // Ohne Warten aufrufen: Safari öffnet das Teilen-Menü nur direkt nach dem Tippen.
+  const packed = () => JSON.stringify(makeBackup({ settings: settings ?? emptySettings(), months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision, items).length)) }));
   const doExport = () => {
     if (!settings) return;
-    const json = JSON.stringify(makeBackup({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision, items).length)) }));
-    exportFile(json, backupFileName())
+    exportFile(packed(), backupFileName())
       .then((ok) => {
         if (!ok) return;
         const d = new Date().toISOString();
@@ -420,48 +422,45 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       .catch(() => setBackupMsg({ text: 'Die Sicherung hat nicht geklappt.', error: true }));
   };
 
+  /** Hier steht noch nichts, etwa weil die App gerade neu auf dem Home-Bildschirm liegt. */
+  const blank = !!settings && !budgetSet(settings) && ![calendar.events, habits.habits, goals, tasks, plans, vision, items, money.debts, Object.keys(days.days), ...Object.values(months)].some((l) => l.length);
+  /** Nimmt den Inhalt einer Sicherung oder eines Ausbildungsplans auf. */
+  const takeIn = async (text: string) => {
+    let json: unknown = null;
+    try { json = JSON.parse(text); } catch {}
+    if (isPlanFile(json)) {
+      setBackupMsg(null);
+      setPlan(parsePlanFile(json));
+      return;
+    }
+    const b = parseBackup(text), what = describeBackup(b);
+    if (!blank && !(await confirm(
+      'Daten übernehmen?',
+      `Vom ${fmtDate(b.exported)}: ${what}. ` +
+        `${budgetSet(b.settings) ? 'Dein Budget wird durch das von dort ersetzt. Alles andere' : 'Alles'} kommt zu dem dazu, was hier schon steht. Doppelt gibt es danach nichts.`,
+      'Übernehmen',
+    ))) return;
+    const done = [await keepPhotos(b.photos), await take(combine(shared(), b))];
+    if (!done.every(Boolean)) throw new Error(FULL);
+    if (live.current.name == null) await writeName('');
+    setBackupMsg({ text: `Übernommen: ${what}.` });
+  };
+  const failed = (e: unknown) => setBackupMsg({ text: e instanceof Error ? e.message : 'Die Daten ließen sich nicht einlesen.', error: true });
   const doImport = async () => {
     try {
       const text = await pickFile();
-      if (text == null) return;
-      let json: unknown = null;
-      try { json = JSON.parse(text); } catch {}
-      if (isPlanFile(json)) {
-        setBackupMsg(null);
-        setPlan(parsePlanFile(json));
-        return;
-      }
-      const b = parseBackup(text);
-      const what = describeBackup(b);
-      const ok = await confirm(
-        'Sicherung einlesen?',
-        `Die Sicherung vom ${fmtDate(b.exported)} enthält ${what}. ` +
-          'Dein Budget wird durch das aus der Sicherung ersetzt. Alles andere kommt zu deinen Daten dazu, doppelt gibt es danach nichts.',
-        'Einlesen',
-      );
-      if (!ok) return;
-      const done = [
-        await writeMonths(mergeMonths(live.current.months, b.months)),
-        await writeHabits((h) => mergeHabits(h, b.habits)),
-        await writeGoals((g) => mergeGoals(g, b.goals)),
-        await writeCalendar((c) => mergeCalendar(c, b.calendar)),
-        await store.saveSettings(b.settings),
-        await writeTasks((l) => mergeById(l, b.tasks)),
-        await writePlans((l) => mergeById(l, b.plans)),
-        await writeVision((l) => mergeById(l, b.vision)),
-        await writeMoney((m) => ({ paid: [...new Set([...m.paid, ...b.money.paid])].sort(), debts: mergeById(m.debts, b.money.debts) })),
-        await writeTimer((d) => ({ ...d, goal: b.version > 3 ? b.timer.goal : d.goal, things: [...new Set([...d.things, ...b.timer.things])], log: mergeById(d.log, b.timer.log) })),
-        await writeItems((l) => mergeById(l, b.items)),
-        await writeDays((d) => mergeDays(d, b.days)),
-        await keepPhotos(b.photos),
-        !b.name || name ? true : await writeName(b.name),
-      ];
-      if (!done.every(Boolean)) throw new Error(FULL);
-      setSettings(b.settings);
-      setBackupMsg({ text: `Sicherung eingelesen: ${what}.` });
-    } catch (e) {
-      setBackupMsg({ text: e instanceof Error ? e.message : 'Die Sicherung ließ sich nicht einlesen.', error: true });
-    }
+      if (text != null) await takeIn((await unwrap(text)) ?? text);
+    } catch (e) { failed(e); }
+  };
+  /** Text aus der Zwischenablage. false: Es ist nichts aus dieser App. */
+  const doPaste = async (text: string): Promise<boolean> => {
+    setBackupMsg(null);
+    try {
+      const json = await unwrap(text);
+      if (json == null) return false;
+      await takeIn(json);
+    } catch (e) { failed(e); }
+    return true;
   };
 
   const savePlan = async (f: PlanFile) => {
@@ -651,7 +650,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             notes={notes()}
             onName={writeName}
             onSettings={() => push({ n: 'settings' })}
-            onSync={sync.can && !sync.on ? () => push({ n: 'sync' }) : undefined}
+            onMove={blank && !sync.on ? () => push({ n: 'move' }) : undefined}
             onOpen={openEvent}
             onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpenTask={(id) => push({ n: 'task', id })}
@@ -758,12 +757,26 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onBack={() => pop()}
           />
         );
+      case 'move':
+        return (
+          <MoveScreen
+            blank={blank}
+            notice={noticeEl}
+            backup={{ last: lastBackup, msg: backupMsg, onExport: doExport, onImport: doImport }}
+            pack={() => wrap(packed())}
+            onText={doPaste}
+            onSync={sync.can && !sync.on ? () => push({ n: 'sync' }) : undefined}
+            onBack={() => pop()}
+            onHome={() => openTab('home')}
+          />
+        );
       case 'sync': return <SyncScreen sync={sync} notice={noticeEl} onBack={() => pop()} />;
       case 'settings':
         return (
           <SettingsScreen
             sync={sync.can ? { on: sync.on, line: state, bad: !!sync.trouble && !['offline', 'busy', 'other'].includes(sync.trouble) } : null}
             onSync={() => push({ n: 'sync' })}
+            onMove={() => push({ n: 'move' })}
             name={name ?? ''}
             land={calendar.land}
             notice={noticeEl}
@@ -846,7 +859,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
               if (top.draft) say.current = '';
               pop();
             }}
-            onDelete={old ? () => remove('Aufgabe löschen?', `„${old.title}“ wird gelöscht.`, () => writeTasks((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
+            onDelete={old ? () => remove('To-Do löschen?', `„${old.title}“ wird gelöscht.`, () => writeTasks((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
           />
         );
       }
@@ -1310,7 +1323,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       {sheet === 'search' ? <SearchSheet pool={{ events: calendar.events, tasks, plans, vision, items, habits, goals, settings, money, entries, today }} onOpen={openTarget} onClose={() => setSheet(null)} /> : null}
       {sheet === 'new' ? (
         <Sheet title="Was kommt dazu?" onClose={() => setSheet(null)}>
-          {([['Termin', { n: 'eventEdit', date: today }], ['Aufgabe', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
+          {([['Termin', { n: 'eventEdit', date: today }], ['To-Do', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
             <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
           ))}
           {stages.length ? <GlassButton label="Urlaub" small={false} onPress={() => setSheet('vacation')} /> : null}
@@ -1345,7 +1358,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           settings={settings}
           list={months[mkey(now.getFullYear(), now.getMonth())] ?? []}
           name={name ?? ''}
-          lines={[...change.map((c) => c + '.'), greet ?? '', openTasks.length ? `${plural(openTasks.length, 'Aufgabe', 'Aufgaben')} für heute.` : '', habitsNow.open ? `${plural(habitsNow.open, 'Gewohnheit', 'Gewohnheiten')} noch offen.` : ''].filter(Boolean)}
+          lines={[...change.map((c) => c + '.'), greet ?? '', openTasks.length ? `${plural(openTasks.length, 'To-Do', 'To-Dos')} für heute.` : '', habitsNow.open ? `${plural(habitsNow.open, 'Gewohnheit', 'Gewohnheiten')} noch offen.` : ''].filter(Boolean)}
           firstRun={firstRun}
           onDone={() => { setWelcome(false); setFirstRun(false); }}
         />

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Bouquet } from './pictures';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MONTHS, backupDue, calc, cents as toCents, dayLabel, envName, euro, fmtDate, iso, longDay, parseIso, perMonth, pushDigits, sorted, totals, uid,
@@ -54,7 +55,7 @@ export function Welcome(p: { name: string; settings: Settings; list: Entry[]; /*
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, zIndex: 10 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Begrüßung überspringen" onPress={close} style={[StyleSheet.absoluteFill, s.welcome, { backgroundColor: t.bg }]}>
         <Animated.View style={{ alignItems: 'center', transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
-          <Image source={require('../assets/icon.png')} style={s.welcomeIcon} accessibilityIgnoresInvertColors />
+          <Bouquet of="strauss" height={190} />
           <View style={{ marginTop: 16, width: width - 40 }}><Greeting name={p.name} width={width - 56} max={44} /></View>
           <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
           {p.lines.slice(0, 3).map((l, i) => <Text key={l} style={[T.body, i ? muted : ink, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23, fontWeight: i ? '400' : '600' }]}>{l}</Text>)}
@@ -552,7 +553,6 @@ export function SetupScreen(p: {
 
 const s = StyleSheet.create({
   welcome: { alignItems: 'center', justifyContent: 'center', padding: 32 },
-  welcomeIcon: { width: 96, height: 96, borderRadius: 22 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 10, rowGap: 2 },
   itemMain: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },

@@ -104,6 +104,7 @@ test('Reden wie im Alltag: Füllwörter, Verbessern, ohne Komma', () => {
   say('Am 5.2. schreiben wir Mathe', 'pruefung|Klausur Mathe|2027-02-05');
   say('Am Samstag lernen für die Klausur am 5.2.', 'aufgabe|Lernen für die Klausur|2027-01-02');
   say('Berichtsheft nächste Woche Samstag als Aufgabe', 'aufgabe|Berichtsheft|2027-01-09');
+  say('Berichtsheft nächste Woche Samstag als To-Do', 'aufgabe|Berichtsheft|2027-01-09'); say('To-Do: Berichtsheft nächste Woche Samstag', 'aufgabe|Berichtsheft|2027-01-09'); say('Todo Berichtsheft nächste Woche Samstag', 'aufgabe|Berichtsheft|2027-01-09');
   say('Lade Mia am Samstag ein', 'privat|Lade Mia ein|2027-01-02');
 });
 

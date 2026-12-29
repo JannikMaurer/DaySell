@@ -22,9 +22,6 @@ export const setWeek = (d: DayData, mon: string, l: Top[]): DayData => ({ ...d, 
 export const writeTop = (l: Top[], i: number, text: string): Top[] => tops(l).map((x, n) => (n === i ? { text, done: x.done && !!text.trim() } : x));
 export const tickTop = (l: Top[], i: number): Top[] => tops(l).map((x, n) => (n === i && x.text.trim() ? { ...x, done: !x.done } : x));
 
-/** Beim Einlesen einer Sicherung kommt Fehlendes dazu, bei gleichen Tagen gilt wie überall der Stand aus der Datei. */
-export const mergeDays = (a: DayData, b: DayData): DayData => ({ days: { ...a.days, ...b.days }, weeks: { ...a.weeks, ...b.weeks } });
-
 /** Zeit bis zu einem Tag um Mitternacht, zerlegt. */
 export function until(day: string, now: number): { d: number; h: number; m: number; s: number } | null {
   const [y, m, d] = day.split('-').map(Number), left = Math.floor((new Date(y, m - 1, d).getTime() - now) / 1000);

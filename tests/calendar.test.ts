@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  byDay, cleanCalendar, columns, dayNum, editEvent, emptyCalendar, holiday, isBanner, isoWeek, lanes, lastDay, mergeCalendar, monday, monthWeeks,
+  byDay, cleanCalendar, columns, dayNum, editEvent, emptyCalendar, holiday, isBanner, isoWeek, lanes, lastDay, monday, monthWeeks,
   nearest, newEvent, numDay, occAt, occurrences, paidKeys, plannedCost, plusDays, plusMonths, removeEvent, ruleText, searchEvents, timeOn, weekday, whenText,
   dayNotes, NATIONWIDE, type CalEvent, type Draft, type Rule,
 } from '../src/calendar';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
-import { REST } from './rest';
+import { REST, load } from './rest';
 import { emptyHabits } from '../src/habits';
 import { emptySettings, parseIso, iso } from '../src/logic';
 
@@ -241,8 +241,8 @@ test('Sicherung enthält Termine, ältere Dateien bleiben lesbar', () => {
   const { calendar, ...old } = JSON.parse(JSON.stringify(makeBackup(data)));
   assert.deepEqual(parseBackup(JSON.stringify({ ...old, version: 2 })).calendar.events, []);
   assert.throws(() => parseBackup(JSON.stringify({ ...old, version: 6 })), /neueren Version/);
-  const m = mergeCalendar({ ...emptyCalendar(), events: [make({ title: 'Alt' }), make({}, 'z')] }, b.calendar);
-  assert.deepEqual(m.events.map((e) => e.id + e.title), ['zTest', 'aTest']);
+  const m = load({ calendar: { ...emptyCalendar(), events: [make({ title: 'Alt' }), make({ title: 'Neu' }, 'z')] } }, { calendar: b.calendar }).calendar;
+  assert.deepEqual(m.events.map((e) => e.id + e.title), ['aTest', 'zNeu']);
 });
 
 test('Schnell genug: 1.000 Termine und 200 lange Serien in einem Monat', () => {

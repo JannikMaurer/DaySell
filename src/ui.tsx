@@ -537,10 +537,10 @@ export type Tab = 'home' | 'calendar' | 'tasks' | 'overview';
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Start', icon: 'home' },
   { id: 'calendar', label: 'Kalender', icon: 'calendar' },
-  { id: 'tasks', label: 'Aufgaben', icon: 'tasks' },
+  { id: 'tasks', label: 'To-Dos', icon: 'tasks' },
   { id: 'overview', label: 'Finanzen', icon: 'wallet' },
 ];
-const NEW: Record<Tab, string> = { home: 'Neu eintragen', calendar: 'Termin anlegen', tasks: 'Aufgabe anlegen', overview: 'Ausgabe erfassen' };
+const NEW: Record<Tab, string> = { home: 'Neu eintragen', calendar: 'Termin anlegen', tasks: 'To-Do anlegen', overview: 'Ausgabe erfassen' };
 
 /** Leiste unten aus weinrotem Glas. In der Mitte das Plus, passend zum Bereich. */
 export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: number; onTab: (t: Tab) => void; onNew: () => void }) {
@@ -673,6 +673,17 @@ export function Ring({ size, part, children, width = 12 }: { size: number; part:
 }
 
 /** Karte mit Überschrift. */
+/** Ein Schritt einer Anleitung, mit Nummer davor. */
+export function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  const { t, ink } = useStyles();
+  return (
+    <View style={{ flexDirection: 'row', gap: 12, marginTop: 16 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: t.btn }}><Text style={[T.num, { color: t.btnText, fontSize: 14, fontWeight: '800' }]}>{n}</Text></View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, ink, { fontWeight: '700', lineHeight: 26 }]}>{title}</Text>{children}</View>
+    </View>
+  );
+}
+
 export function Card({ title, right, children, style }: { title?: string; right?: React.ReactNode; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const { ink } = useStyles();
   return (

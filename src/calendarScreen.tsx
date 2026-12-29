@@ -164,7 +164,7 @@ export function CalendarScreen(p: DayActions & {
       {sheet === 'show' ? (
         <Sheet title="Was soll der Kalender zeigen?" onClose={() => setSheet(null)}>
           <Switch label="Feiertage" hint={land ? undefined : 'Dein Bundesland wählst du in den Einstellungen.'} on={data.show.holidays} onChange={(v) => p.onShow({ ...data.show, holidays: v })} />
-          <Switch label="Aufgaben" on={data.show.tasks} onChange={(v) => p.onShow({ ...data.show, tasks: v })} />
+          <Switch label="To-Dos" on={data.show.tasks} onChange={(v) => p.onShow({ ...data.show, tasks: v })} />
           <Switch label="Rechnungen und Raten" on={data.show.bills} onChange={(v) => p.onShow({ ...data.show, bills: v })} />
           <Switch label="Reisen und Ziele" on={data.show.plans} onChange={(v) => p.onShow({ ...data.show, plans: v })} />
           <Switch label="Gewohnheiten" on={data.show.habits} onChange={(v) => p.onShow({ ...data.show, habits: v })} />
@@ -474,13 +474,13 @@ function Agenda(p: DayActions & {
       {kind?.kind === 'arbeit' ? <Text style={[T.body, muted, { fontWeight: '600', marginTop: 2 }]}>{kind.text}</Text> : null}
       {occs.map((o) => <View key={o.key} style={[s.line, { borderTopColor: t.edge }]}><EventRow o={o} day={date} today={today} onPress={() => p.onOpen(o)} /></View>)}
       {!occs.length ? <Text style={[T.body, muted, { marginTop: 6 }]}>Keine Termine.</Text> : null}
-      {tasks.length ? <Text style={[T.small, muted, s.section]}>Aufgaben</Text> : null}
+      {tasks.length ? <Text style={[T.small, muted, s.section]}>To-Dos</Text> : null}
       {tasks.map((i) => <CheckRow key={i.task.id} on={i.done} label={i.task.title} star={i.task.prio} sub={i.task.at != null ? `${clock(i.task.at)} Uhr` : undefined} onCheck={() => p.onTask(i.task.id, i.day)} onPress={() => p.onOpenTask(i.task.id)} />)}
       {bills.length ? <Text style={[T.small, muted, s.section]}>Rechnungen</Text> : null}
       {bills.map((b) => <CheckRow key={b.key} on={b.paid} label={b.name} sub={b.kind === 'debt' ? 'Rate' : undefined} right={euro(b.amount)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpenBill(b)} />)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         <TintButton label="Termin anlegen" icon="+" onPress={() => p.onNew(date)} style={{ flexGrow: 1 }} />
-        {own ? <TintButton label="Aufgabe anlegen" icon="+" onPress={() => p.onNewTask(date)} style={{ flexGrow: 1 }} /> : null}
+        {own ? <TintButton label="To-Do anlegen" icon="+" onPress={() => p.onNewTask(date)} style={{ flexGrow: 1 }} /> : null}
       </View>
 
       {habits.length ? <Text style={[T.small, muted, s.section]}>Gewohnheiten</Text> : null}

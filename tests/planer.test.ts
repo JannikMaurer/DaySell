@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { emptySettings, greeting, listing, minutes, perMonth, totals, type Settings } from '../src/logic';
-import { NATIONWIDE, cleanCalendar, daysOf, emptyCalendar, holiday, mergeCalendar, newEvent, occurrences, type Rule } from '../src/calendar';
+import { NATIONWIDE, cleanCalendar, daysOf, emptyCalendar, holiday, newEvent, occurrences, type Rule } from '../src/calendar';
 import { board, catchUp, cleanTasks, clearDone, newTask, openNext, openNow, tasksOn, toggleTask, type Task } from '../src/tasks';
 import { cleanPlans, cleanVision, countdown, isPhoto, isReached, newPlan, progress, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type PlanDraft } from '../src/plans';
 import { billsIn, cleanMoney, dueSoon, emptyMoney, isDueIn, leftOn, ratesPerMonth, schedule, togglePaid, type Debt } from '../src/money';
@@ -10,7 +10,7 @@ import { derive } from '../src/derived';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { newItem } from '../src/collection';
 import { emptyDays, setWeek } from '../src/days';
-import { REST } from './rest';
+import { REST, load } from './rest';
 
 const T = '2026-12-28'; // Montag
 const daily: Rule = { freq: 'day', every: 1, days: [], nth: false, until: null };
@@ -112,7 +112,7 @@ test('Im Kalender stehen auch Aufgaben, Rechnungen, Raten, Reisen und Fristen', 
   const input = { tasks: [task('Bad', { date: '2027-02-10', at: 600 }), task('täglich', { date: '2027-02-27', rule: daily, done: ['2027-02-27'] }), task('ohne')], plans, settings, money: { paid: [], debts: [debt({ day: 31 })] }, today: T };
   const show = emptyCalendar().show;
   const l = occurrences(derive({ ...input, show }), '2027-02-01', '2027-02-28').map((o) => `${o.start} ${o.ev.tag}: ${o.ev.title}`);
-  assert.deepEqual(l, ['2027-02-01 Rechnung: Miete', '2027-02-10 Reise: Rom', '2027-02-10 Aufgabe: Bad', '2027-02-11 Ziel: Offen', '2027-02-28 Rechnung: Kfz-Versicherung', '2027-02-28 Rate: Kredit', '2027-02-28 Aufgabe: täglich']);
+  assert.deepEqual(l, ['2027-02-01 Rechnung: Miete', '2027-02-10 Reise: Rom', '2027-02-10 To-Do: Bad', '2027-02-11 Ziel: Offen', '2027-02-28 Rechnung: Kfz-Versicherung', '2027-02-28 Rate: Kredit', '2027-02-28 To-Do: täglich']);
   assert.equal(derive({ ...input, show: { ...show, tasks: false, bills: false, plans: false } }).length, 0);
   // Vor dem laufenden Monat war die App noch nicht so weit: keine Rechnungen in der Vergangenheit.
   assert.equal(occurrences(derive({ ...input, tasks: [], plans: [], show }), '2026-01-01', '2026-11-30').length, 0);
@@ -138,7 +138,7 @@ test('Monatsfokus und Bundesland bleiben erhalten, Kaputtes fällt weg', () => {
   const c = cleanCalendar({ events: [], show: { tasks: false }, focus: { '2027-01': 'Ankommen', x: 'nein', '2027-02': ' ' }, land: 'NW' });
   assert.deepEqual([c.focus, c.land, c.show.tasks, c.show.bills], [{ '2027-01': 'Ankommen' }, 'NW', false, true]);
   assert.equal(cleanCalendar({ land: 'XX' }).land, null);
-  assert.deepEqual(mergeCalendar({ ...emptyCalendar(), focus: { '2027-03': 'Sport' } }, c).focus, { '2027-03': 'Sport', '2027-01': 'Ankommen' });
+  assert.deepEqual(load({ calendar: { ...emptyCalendar(), focus: { '2027-03': 'Sport' } } }, { calendar: c }).calendar.focus, { '2027-03': 'Sport', '2027-01': 'Ankommen' });
 });
 
 /* ---------- Zeit für mich ---------- */
@@ -186,7 +186,7 @@ test('Sicherung enthält alles Neue, Version 3 lässt sich weiter einlesen', () 
   const d = { settings, months: {}, habits: { habits: [], log: {} }, goals: [], calendar: { ...emptyCalendar(), land: 'NW' }, ...REST, tasks: [task('a')], plans: [plan('reise', { img: 'f' })], vision: [{ id: 'v', text: 'Meer', img: 'f', t: '' }], money: { paid: [], debts: [debt()] }, name: 'Lena', photos: { f: img }, items: [newItem({ list: 'buch', title: 'Momo' })], days: setWeek(emptyDays(), T, [{ text: 'Ruhe', done: true }, { text: '', done: false }, { text: '', done: false }]) };
   const b = parseBackup(JSON.stringify(makeBackup(d)));
   assert.deepEqual({ ...b, app: 0, version: 0, exported: 0 }, { ...d, app: 0, version: 0, exported: 0 });
-  assert.equal(describeBackup(b), '0 Ausgaben, 1 Aufgabe, 1 Plan, 1 Bild im Vision Board, 1 Buch und 1 Schuld');
+  assert.equal(describeBackup(b), '0 Ausgaben, 1 To-Do, 1 Plan, 1 Bild im Vision Board, 1 Buch und 1 Schuld');
   const old = parseBackup(JSON.stringify({ app: 'ausgaben', version: 3, exported: '', settings, months: {}, habits: null, goals: [], calendar: emptyCalendar() }));
   assert.deepEqual([old.tasks, old.plans, old.money, old.name, old.photos, old.items, old.days], [[], [], emptyMoney(), '', {}, [], emptyDays()]);
   assert.deepEqual(parseBackup(JSON.stringify({ ...makeBackup(d), photos: { f: 'data:text/html;base64,AAAA' } })).photos, {});

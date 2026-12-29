@@ -83,9 +83,9 @@ export function markHanded(cal: CalData, items: Item[], all: Item[]): CalData {
   for (const i of items) handed[i.id] = i.sig;
   return { ...cal, handed };
 }
-/** „Ein Termin hat“, „3 Aufgaben haben“, gemischt „5 Einträge haben“. */
+/** „Ein Termin hat“, „3 To-Dos haben“, gemischt „5 Einträge haben“. */
 export function countText(l: Item[]): string {
   const kind = l.every((i) => i.kind === l[0].kind) ? l[0].kind : 'mix';
-  const [one, many] = { termin: ['Ein Termin', 'Termine'], aufgabe: ['Eine Aufgabe', 'Aufgaben'], rechnung: ['Eine Rechnung', 'Rechnungen'], mix: ['', 'Einträge'] }[kind];
+  const [one, many] = { termin: ['Ein Termin', 'Termine'], aufgabe: ['Ein To-Do', 'To-Dos'], rechnung: ['Eine Rechnung', 'Rechnungen'], mix: ['', 'Einträge'] }[kind];
   return l.length === 1 ? `${one} hat` : `${l.length} ${many} haben`;
 }

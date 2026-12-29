@@ -49,3 +49,17 @@ export function pickFile(): Promise<string | null> {
 export function confirm(title: string, message: string, _ok: string): Promise<boolean> {
   return Promise.resolve(window.confirm(`${title}\n\n${message}`));
 }
+
+export const CAN_COPY = typeof navigator !== 'undefined' && !!navigator.clipboard;
+/** Kopiert einen Text, der erst noch entsteht. Direkt beim Tippen aufrufen: Safari erlaubt das Kopieren nur dann. */
+export async function copyLater(text: Promise<string>): Promise<boolean> {
+  try {
+    if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then((s) => new Blob([s], { type: 'text/plain' })) })]);
+      return true;
+    }
+  } catch { /* unten auf die alte Art */ }
+  try { await navigator.clipboard.writeText(await text); return true; } catch { return false; }
+}
+/** Liest die Zwischenablage. Das iPhone fragt vorher mit „Einsetzen“. null: nicht erlaubt oder nicht möglich. */
+export const readCopied = (): Promise<string | null> => Promise.resolve().then(() => navigator.clipboard.readText()).catch(() => null);

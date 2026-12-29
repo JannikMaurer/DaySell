@@ -43,13 +43,3 @@ export function cleanGoals(v: any): Goal[] {
   }
   return out;
 }
-
-export function mergeGoals(current: Goal[], incoming: Goal[]): Goal[] {
-  let out = current;
-  for (const g of incoming) {
-    const byId = new Map((current.find((x) => x.id === g.id)?.moves ?? []).map((m) => [m.id, m]));
-    for (const m of g.moves) byId.set(m.id, m);
-    out = putGoal(out, { ...g, moves: [...byId.values()] });
-  }
-  return out;
-}

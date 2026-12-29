@@ -65,7 +65,7 @@ test('Ausbildung: Wechsel mit Ende, Seminare eine Woche, Prüfungen auch zwei Wo
 test('Aufgaben und Rechnungen: an ihrem Tag, Erledigtes nicht', () => {
   const c = cal([]), t = [newTask({ title: 'Paket', date: '2027-01-05', at: 1020 }), newTask({ title: 'Heft', date: '2027-01-05' }), { ...newTask({ title: 'Müll', date: '2027-01-05' }), done: ['*'] }, newTask({ title: 'Brot', date: '2027-01-07' }), newTask({ title: 'Eier', date: '2027-01-07' }), newTask({ title: 'Irgendwann' })];
   const l = messages(c, due(c, t, [{ id: 'miete', name: 'Miete', amount: '500', day: 6 }]), new Date('2027-01-04T10:00')).filter((m) => m.at < at('2027-01-20T00:00'));
-  assert.deepEqual(show(l).filter((x) => !/fällig/.test(x)), ['2027-01-05T09:00 Heute zu erledigen: Heft', '2027-01-05T17:00 Aufgabe: Paket / Heute um 17:00 Uhr', '2027-01-07T09:00 Heute sind 2 Aufgaben dran / Brot | Eier']);
+  assert.deepEqual(show(l).filter((x) => !/fällig/.test(x)), ['2027-01-05T09:00 Heute zu erledigen: Heft', '2027-01-05T17:00 To-Do: Paket / Heute um 17:00 Uhr', '2027-01-07T09:00 Heute sind 2 To-Dos dran / Brot | Eier']);
   assert.ok(!JSON.stringify(l).includes('500'), 'Beträge stehen nicht auf dem Sperrbildschirm');
 });
 test('Vorschau und Grenzen', () => {

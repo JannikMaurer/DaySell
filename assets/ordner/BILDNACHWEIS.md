@@ -46,37 +46,25 @@ Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und ver
 | `assets/bilder/bali.webp` | Bali | [1537996194471-e657df975ab4](https://images.unsplash.com/photo-1537996194471-e657df975ab4) |
 | `assets/bilder/italien.webp` | Italien | [1516483638261-f4dbaf036963](https://images.unsplash.com/photo-1516483638261-f4dbaf036963) |
 | `assets/bilder/paris.webp` | Paris | [1502602898657-3e91760cbb34](https://images.unsplash.com/photo-1502602898657-3e91760cbb34) |
-| `assets/bilder/rosen.webp` | Rosen | [1582794543139-8ac9cb0f7b11](https://images.unsplash.com/photo-1582794543139-8ac9cb0f7b11) |
 | `assets/bilder/kirsche.webp` | Kirschblüten | [1522383225653-ed111181a951](https://images.unsplash.com/photo-1522383225653-ed111181a951) |
-| `assets/bilder/lilie.webp` | Lilie | [1502977249166-824b3a8a4d6d](https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d) |
-| `assets/bilder/pfingstrose.webp` | Pfingstrose | [1527061011665-3652c757a4d4](https://images.unsplash.com/photo-1527061011665-3652c757a4d4) |
-| `assets/bilder/rosenrot.webp` | Rote Rosen | [1494972308805-463bc619d34e](https://images.unsplash.com/photo-1494972308805-463bc619d34e) |
 | `assets/bilder/ballon.webp` | Ballons | [1507608616759-54f48f0af0ee](https://images.unsplash.com/photo-1507608616759-54f48f0af0ee) |
 | `assets/bilder/buecher.webp` | Bücher | [1481627834876-b7833e8f5570](https://images.unsplash.com/photo-1481627834876-b7833e8f5570) |
 | `assets/bilder/bibliothek.webp` | Bibliothek | [1524995997946-a1c2e315a42f](https://images.unsplash.com/photo-1524995997946-a1c2e315a42f) |
 | `assets/bilder/geschenk.webp` | Geschenk | [1549465220-1a8b9238cd48](https://images.unsplash.com/photo-1549465220-1a8b9238cd48) |
 | `assets/bilder/sparen.webp` | Sparglas | [1579621970795-87facc2f976d](https://images.unsplash.com/photo-1579621970795-87facc2f976d) |
 
-## Rote Spinnenlilien von iNaturalist
+## Freigestellte Blumen und App-Logo
 
-Aus dem [offenen Bildarchiv von iNaturalist](https://github.com/inaturalist/inaturalist-open-data). Beide stehen unter der Lizenz
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Sie wurden zugeschnitten und in Licht, Farbe und Schärfe angepasst.
+`assets/bilder/frei/*.webp`, `assets/icon.png`, `assets/favicon.png` und `public/rosa-*.png` sind aus echten Fotos zusammengesetzt. Die Blüten wurden
+freigestellt, in Helligkeit und Farbe angepasst und neu angeordnet. Beim Logo liegen sie in einer selbst gerechneten Glasfläche.
 
-| Datei | Foto | Von |
-|---|---|---|
-| `assets/bilder/spinnenlilie.webp` | [Lycoris radiata](https://www.inaturalist.org/photos/5086096) | [Kathy Richardson](https://www.inaturalist.org/people/28651) |
-| `assets/bilder/spinnenlilien.webp` | [Lycoris radiata](https://www.inaturalist.org/photos/62843567) | [Will Bennett](https://www.inaturalist.org/people/2561413) |
-
-## App-Logo
-
-`assets/icon.png`, `assets/favicon.png` und `public/glas-*.png` sind aus echten Fotos zusammengesetzt. Die Blüten wurden freigestellt, in Helligkeit und Farbe angepasst und in eine selbst gerechnete Glasfläche gesetzt.
-
-| Blume | Foto | Lizenz |
-| --- | --- | --- |
-| Rote Spinnenlilie | Will Bennett, https://www.inaturalist.org/photos/62843567 | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
-| Stängel der Spinnenlilie | https://www.inaturalist.org/photos/53002178 | CC0 |
-| Lilie | https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d | Unsplash |
-| Pfingstrose | https://images.unsplash.com/photo-1527061011665-3652c757a4d4 | Unsplash |
-| Rote Rose | https://images.unsplash.com/photo-1496062031456-07b8f162a322 | Unsplash |
-| Rosen im Hintergrund | https://images.unsplash.com/photo-1464982326199-86f32f81b211 | Unsplash |
-| Kirschblüten | https://images.unsplash.com/photo-1462275646964-a0e3386b89fa | Unsplash |
+| Blume | Foto | Lizenz | In |
+|---|---|---|---|
+| Rote Spinnenlilie | [Lycoris radiata](https://www.inaturalist.org/photos/62843567) von [Will Bennett](https://www.inaturalist.org/people/2561413) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `spinnenlilien`, `strauss`, Logo |
+| Stängel der Spinnenlilie | [iNaturalist 53002178](https://www.inaturalist.org/photos/53002178) | CC0 | `spinnenlilien`, `strauss`, Logo |
+| Lilie | [1502977249166](https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d) | Unsplash | `lilie`, `strauss`, Logo |
+| Pfingstrose | [1527061011665](https://images.unsplash.com/photo-1527061011665-3652c757a4d4) | Unsplash | `pfingstrosen`, `strauss`, Logo |
+| Rote Rose | [1496062031456](https://images.unsplash.com/photo-1496062031456-07b8f162a322) | Unsplash | `strauss`, Logo |
+| Rosarote Rosen | [1464982326199](https://images.unsplash.com/photo-1464982326199-86f32f81b211) | Unsplash | `pfingstrosen`, `strauss`, Logo |
+| Kirschblüten | [1462275646964](https://images.unsplash.com/photo-1462275646964-a0e3386b89fa) | Unsplash | `pfingstrosen`, `strauss`, Logo |
+| Rosenstrauß und einzelne Blätter | [1559779080](https://images.unsplash.com/photo-1559779080-6970e0186790) | Unsplash | `rosen`, `pfingstrosen`, `strauss` |

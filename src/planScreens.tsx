@@ -5,7 +5,7 @@ import { MAX_CENTS, cents, eur, euro, plural } from './logic';
 import { shortDay } from './calendar';
 import { AREAS as LIFE, COVERS, KINDS, countdown, coverFor, isReached, progress, sortPlans, type Kind, type Plan, type PlanDraft, type Vision } from './plans';
 import { Folder } from './areas';
-import { COVER_IMG, COVER_SMALL, PICS, Picture, WHITE } from './pictures';
+import { Bouquet, type Flower, COVER_IMG, COVER_SMALL, PICS, Picture, WHITE } from './pictures';
 import { useShell } from './shellContext';
 import { SCRIPT, SERIF, gradient, type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, PrimaryButton, Screen, Sheet, TintButton, TopBar, useStyles } from './ui';
@@ -23,11 +23,13 @@ const SOFT = ['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135d
 
 /* ---------------- Alle eines Bereichs ---------------- */
 /** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
-const HERO: Record<Kind, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, projekt: PICS.rosenrot, lernen: PICS.bibliothek, challenge: PICS.spinnenlilie, liste: PICS.lilie };
+const HERO: Record<Exclude<Kind, 'projekt' | 'challenge' | 'liste'>, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, lernen: PICS.bibliothek };
+/** Hier stehen Blumen frei neben der Überschrift. */
+const BLOOM: Partial<Record<Kind, Flower>> = { projekt: 'rosen', challenge: 'spinnenlilien', liste: 'lilie' };
 const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.kirsche, Gesundheit: COVER_IMG.meer, Beruf: COVER_IMG.stadt, Finanzen: PICS.sparen, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.bibliothek };
 
 export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode; onBack: () => void; onOpen: (id: string) => void; onNew: () => void }) {
-  const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640;
+  const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640, bloom = BLOOM[p.kind];
   const k = KINDS[p.kind], list = sortPlans(p.plans, p.kind, p.today), open = list.filter((x) => !isReached(x)), steps = open.flatMap((x) => x.steps), left = steps.filter((x) => !x.done).length;
   const many: Record<Kind, [string, string]> = { ziel: ['Ziel', 'Ziele'], reise: ['Reise', 'Reisen'], projekt: ['Projekt', 'Projekte'], lernen: ['Thema', 'Themen'], challenge: ['Challenge', 'Challenges'], liste: ['Liste', 'Listen'] };
   const head = !list.length ? k.empty : p.kind === 'liste' ? `${plural(list.length, ...many.liste)}.` : open.length ? `${plural(open.length, ...many[p.kind])} in Arbeit.` : 'Alles geschafft!';
@@ -37,10 +39,20 @@ export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<strin
       <Screen bottomSpace={92}>
         <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={k.title} action={{ label: k.add, onPress: p.onNew }} />
         {p.notice}
-        <Picture source={HERO[p.kind]} height={big ? 230 : list.length ? 170 : 220} style={{ marginTop: 10, borderRadius: 32 }}>
-          <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: big ? 36 : 27, lineHeight: big ? 45 : 34 }]}>{head}</Text>
-          {sub ? <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginTop: 2, maxWidth: 520 }]}>{sub}</Text> : null}
-        </Picture>
+        {bloom ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: big ? 36 : 14, marginTop: 10, paddingHorizontal: 4 }}>
+            <View style={{ flex: big ? undefined : 1, flexShrink: 1, minWidth: 0 }}>
+              <Text accessibilityRole="header" style={[ink, { fontFamily: SERIF, fontSize: big ? 36 : 26, lineHeight: big ? 45 : 33 }]}>{head}</Text>
+              {sub ? <Text style={[T.body, muted, T.num, { fontWeight: '600', marginTop: 4, maxWidth: 520 }]}>{sub}</Text> : null}
+            </View>
+            <Bouquet of={bloom} height={big ? 220 : 158} />
+          </View>
+        ) : (
+          <Picture source={HERO[p.kind as keyof typeof HERO]} height={big ? 230 : list.length ? 170 : 220} style={{ marginTop: 10, borderRadius: 32 }}>
+            <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: big ? 36 : 27, lineHeight: big ? 45 : 34 }]}>{head}</Text>
+            {sub ? <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginTop: 2, maxWidth: 520 }]}>{sub}</Text> : null}
+          </Picture>
+        )}
         {!list.length ? <View style={{ alignItems: 'center', paddingTop: 26 }}><Folder id={p.kind} width={150} /></View> : null}
         <Grid max={3} min={290}>{list.map((x) => {
           const s = progress(x), img = x.img ? p.photos[x.img] : undefined, info = [countdown(x, p.today), x.kind === 'ziel' ? x.area : '', status(x)].filter(Boolean).join(', ');
