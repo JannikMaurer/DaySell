@@ -1,27 +1,30 @@
 // Hält den Dienst für die Mitteilungen auf dem Stand der App: kurz nach jeder Änderung und beim Öffnen.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Message } from './messages';
-import { PushError, connect, plan, release, remove, sendNow, type PushData, type PushTrouble, type Report, type Sub } from './push';
-import { ability, askPermission, homeUrl, loadMe, permission, saveMe, subscribe, unsubscribe, type Ability, type Me } from './pushStore';
+import { timerMessages, timerNote, type Message } from './messages';
+import { PushError, connect, plan, planTimer, release, remove, sendNow, type PushData, type PushTrouble, type Report, type Sub } from './push';
+import { ability, askPermission, clearNote, homeUrl, loadMe, permission, saveMe, showNote, subscribe, unsubscribe, type Ability, type Me } from './pushStore';
 import { deviceName, isVisible, watch } from './syncStore';
+import type { Run } from './timer';
 
 /** So lange wartet die App nach einer Änderung, ob noch etwas kommt. Spätestens nach einem halben Tag wird nachgesehen. */
 const SOON = 2_500, AGAIN = 60_000, HALF_DAY = 12 * 3_600_000;
+/** Ein Gerät, das man weglegt und das dann den Bildschirm ausmacht. */
+export const isPocket = () => /iPhone|iPad|Handy|Tablet/.test(deviceName());
 export type PushInfo = {
-  can: Ability; data: PushData | null; /** Auf diesem Gerät eingeschaltet. */ on: boolean; /** Vom Gerät gesperrt. */ blocked: boolean; mine: string; trouble: PushTrouble | null; report: Report;
+  can: Ability; data: PushData | null; /** Auf diesem Gerät eingeschaltet. */ on: boolean; /** Vom Gerät gesperrt. */ blocked: boolean; mine: string; trouble: PushTrouble | null; report: Report; /** Der laufende Timer meldet sich von selbst. */ armed: boolean;
   connect: (text: string) => Promise<'ok' | PushTrouble>; enable: () => Promise<'ok' | 'nein' | PushTrouble>; disable: () => Promise<void>; test: () => Promise<'ok' | PushTrouble>; end: () => Promise<'ok' | PushTrouble>;
 };
 const kind = (e: unknown): PushTrouble => (e instanceof PushError ? e.kind : 'fehler');
 
-/** settled: Der Abgleich hat schon einmal nachgesehen. Vorher könnte hier ein alter Stand liegen. */
-export function usePush(ready: boolean, settled: boolean, data: PushData | null, write: (fn: (d: PushData | null) => PushData | null) => unknown, list: Message[]): PushInfo {
+/** settled: Der Abgleich hat schon einmal nachgesehen. Vorher könnte hier ein alter Stand liegen. run: der Timer auf diesem Gerät, null auch, wenn er sich nicht melden soll. */
+export function usePush(ready: boolean, settled: boolean, data: PushData | null, write: (fn: (d: PushData | null) => PushData | null) => unknown, list: Message[], run: Run | null): PushInfo {
   const [me, setMe] = useState<Me>(loadMe);
   const [can] = useState(ability);
   const [state, setState] = useState<{ trouble: PushTrouble | null; report: Report }>({ trouble: null, report: {} });
   const [allowed, setAllowed] = useState(permission);
   const [turn, setTurn] = useState(0);
-  const live = useRef({ me, data, list, running: false, due: false, renewed: '' });
-  live.current.me = me; live.current.data = data; live.current.list = list;
+  const live = useRef({ me, data, list, running: false, due: false, renewed: '', run, want: '', timing: false });
+  live.current.me = me; live.current.data = data; live.current.list = list; live.current.run = run;
   const keep = (x: Partial<Me>) => { const n = { ...live.current.me, ...x }; live.current.me = n; saveMe(n); setMe(n); };
   const without = (d: PushData) => d.subs.filter((s) => s.id !== live.current.me.id);
   const join = async (d: PushData, fresh = false) => {
@@ -38,6 +41,7 @@ export function usePush(ready: boolean, settled: boolean, data: PushData | null,
     if (can === 'ja' && allowed === 'granted') join(data).catch(() => {});
   }, [ready, settled, me.on, pub, !own, allowed]);
   useEffect(() => watch((what) => { if (what === 'back') { setAllowed(permission()); setTurn((n) => n + 1); } else if (live.current.due) go(); }), []);
+  const on = me.on && !!own && allowed === 'granted';
 
   const sum = useMemo(() => (data ? digest(JSON.stringify([data.url, data.pub, data.subs, list])) : ''), [data, list]);
   const latest = useRef(sum); latest.current = sum;
@@ -67,8 +71,32 @@ export function usePush(ready: boolean, settled: boolean, data: PushData | null,
     return () => clearTimeout(t);
   }, [ready, settled, sum, turn]);
 
+  // Timer: Die Kennung beginnt mit dem Ende. So ist später klar, ob beim Dienst noch etwas liegt.
+  const want = ready && on && run?.end != null ? `${run.end} ${run.len} ${own!.endpoint} ${run.what}` : '';
+  live.current.want = want;
+  const goTimer = async () => {
+    const l = live.current, goal = l.want, d = l.data, s = d?.subs.find((x) => x.id === l.me.id);
+    if (l.timing || goal === l.me.timer) return;
+    l.timing = true;
+    try {
+      if (d && s && (goal || parseFloat(l.me.timer) > Date.now())) await planTimer(fetch, d, s, timerMessages(goal ? l.run : null), homeUrl());
+      keep({ timer: goal });
+    } catch { setTimeout(() => { if (isVisible()) setTurn((n) => n + 1); }, AGAIN); }
+    finally { l.timing = false; if (l.want !== goal) setTurn((n) => n + 1); }
+  };
+  useEffect(() => { if (ready) goTimer(); }, [ready, want, turn]);
+  // Beim Weglegen steht auf dem Sperrbildschirm, wie lange der Timer läuft. Am Laptop hieße jeder Wechsel zu einer anderen Seite schon „weggelegt“.
+  useEffect(() => {
+    if (!on || !isPocket()) return;
+    if (isVisible()) clearNote('timer');
+    return watch(() => {
+      const l = live.current;
+      if (isVisible()) clearNote('timer'); else if (l.want && l.run!.end! - Date.now() > 60_000) showNote(timerNote(l.run!));
+    });
+  }, [on]);
+
   return {
-    can, data, on: me.on && !!own && allowed === 'granted', blocked: allowed === 'denied', mine: me.id, trouble: state.trouble, report: state.report,
+    can, data, on, armed: !!want && me.timer === want, blocked: allowed === 'denied', mine: me.id, trouble: state.trouble, report: state.report,
     connect: async (text) => {
       try { const d = await connect(fetch, text, live.current.data); write(() => d); setState({ trouble: null, report: {} }); return 'ok'; } catch (e) { return kind(e); }
     },

@@ -53,15 +53,15 @@ export type Draft = Omit<CalEvent, 'id' | 'skip' | 'kind' | 'tag' | 'first'>;
 export type Show = { holidays: boolean; habits: boolean; spending: boolean; tasks: boolean; bills: boolean; plans: boolean };
 /** focus: worum es in einem Monat geht („2027-01“). land: Kürzel des Bundeslands für die Feiertage.
  *  remind: woran außer den Terminen noch erinnert wird. handed: Erinnerungen, die schon im Kalender des iPhones stehen, mit ihrem damaligen Stand (siehe reminders.ts). */
-/** eve: Termine am Abend vorher, hour: 1 Stunde vorher, work: Berufsschule, Arbeit, Seminare und Prüfungen. */
-export type Remind = { tasks: boolean; bills: boolean; eve: boolean; hour: boolean; work: boolean };
+/** eve: Termine am Abend vorher, hour: 1 Stunde vorher, work: Berufsschule, Arbeit, Seminare und Prüfungen, timer: Ende des Timers. */
+export type Remind = { tasks: boolean; bills: boolean; eve: boolean; hour: boolean; work: boolean; timer: boolean };
 export type CalData = { events: CalEvent[]; show: Show; focus: Record<string, string>; land: string | null; remind: Remind; handed: Record<string, string> };
 /** Ein Vorkommen: bei Serien gibt es je Termin viele, sonst genau eins. */
 export type Occ = { ev: CalEvent; start: string; end: string; key: string };
 export type Scope = 'one' | 'following' | 'all';
 
 export const emptyCalendar = (): CalData => ({
-  events: [], show: { holidays: true, habits: true, spending: true, tasks: true, bills: true, plans: true }, focus: {}, land: null, remind: { tasks: true, bills: true, eve: true, hour: true, work: true }, handed: {},
+  events: [], show: { holidays: true, habits: true, spending: true, tasks: true, bills: true, plans: true }, focus: {}, land: null, remind: { tasks: true, bills: true, eve: true, hour: true, work: true, timer: true }, handed: {},
 });
 
 /* ---------- Tage ---------- */

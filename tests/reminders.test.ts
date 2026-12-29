@@ -9,7 +9,7 @@ import { countText, dues, markHanded, pending, reminders, toReminders } from '..
 import { toIcsAll } from '../src/ics';
 import { load } from './rest';
 
-const TODAY = '2026-12-28', NOON = 720, ON = { tasks: true, bills: true, eve: true, hour: true, work: true };
+const TODAY = '2026-12-28', NOON = 720, ON = { tasks: true, bills: true, eve: true, hour: true, work: true, timer: true };
 const task = (title: string, d: Partial<TaskDraft> = {}): Task => ({ ...newTask({ title, ...d }), id: title });
 const rule = (freq: 'day' | 'week' | 'month', every = 1, days: number[] = [], until: string | null = null) => ({ freq, every, days, nth: false, until });
 const settings = (fixed: object[]): Settings => ({ ...emptySettings(), fixed: fixed as Settings['fixed'] });

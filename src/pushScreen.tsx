@@ -26,6 +26,7 @@ const WHAT: { id: keyof Remind; label: string; hint: string }[] = [
   { id: 'work', label: 'Ausbildung', hint: 'Wann Berufsschule und Arbeit anfangen und enden, Seminare und Prüfungen auch eine Woche vorher' },
   { id: 'tasks', label: 'To-Dos', hint: 'Zur Uhrzeit, sonst um 9 Uhr am selben Tag' },
   { id: 'bills', label: 'Rechnungen und Raten', hint: 'Um 9 Uhr, wenn sie fällig sind' },
+  { id: 'timer', label: 'Timer', hint: '5 Minuten vorher und wenn die Zeit um ist, auf dem Gerät, auf dem er läuft' },
 ];
 
 export function PushScreen({ push, next, remind, today, synced, handed, notice, onRemind, onCalendar, onSync, onBack }: {
@@ -51,6 +52,13 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
   const note = msg ? <Text accessibilityLiveRegion="polite" style={[T.small, msg.ok ? ink : red, small, { fontWeight: '600', marginTop: 12 }]}>{msg.text}</Text> : null;
   const { data } = push, others = data?.subs.filter((s) => s.id !== push.mine).map((s) => s.name) ?? [], names = [...new Set(others)];
   const trouble = push.trouble ? <Text accessibilityLiveRegion="polite" style={[T.small, LATER[push.trouble] ? muted : red, small, { marginTop: 8, fontWeight: '600' }]}>{HELP[push.trouble]}{push.trouble === 'offline' ? ' Was schon geplant ist, kommt trotzdem.' : ''}</Text> : null;
+
+  const calendar = (
+    <Card title="Auch ohne Internet: iPhone-Kalender">
+      {p(`Übergib Termine, To-Dos und Rechnungen an deinen iPhone-Kalender. Er erinnert dich auch ohne Internet, zum Beispiel im Flugzeug. Neue Einträge musst du jedes Mal wieder übergeben.${push.on ? ' Hast du Internet, meldet sich beides.' : ''}`)}
+      <TintButton label="An den Kalender übergeben" onPress={onCalendar} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
+    </Card>
+  );
 
   return (
     <Screen>
@@ -117,15 +125,11 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
               </>
             )}
           </Card>
+          {calendar}
           {push.on ? <DangerButton label="Auf diesem Gerät ausschalten" onPress={() => { setMsg(null); push.disable(); }} /> : null}
           <DangerButton label="Dienst trennen" onPress={() => setAsk(true)} />
         </>
-      ) : (
-        <Card title="Ohne Dienst: iPhone-Kalender">
-          {p('Du kannst Termine, To-Dos und Rechnungen auch an deinen iPhone-Kalender übergeben. Er erinnert dich dann, aber neue Einträge musst du jedes Mal wieder übergeben.')}
-          <TintButton label="An den Kalender übergeben" onPress={onCalendar} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
-        </Card>
-      )}
+      ) : calendar}
       {ask ? (
         <Sheet title="Dienst trennen?" text="Dann kommt auf keinem deiner Geräte mehr eine Mitteilung. Deine Einträge bleiben. Mit der Adresse des Dienstes kannst du ihn jederzeit wieder verbinden." onClose={() => setAsk(false)}>
           <PrimaryButton label="Trennen" onPress={() => { setAsk(false); run(push.end, 'Getrennt.'); }} />

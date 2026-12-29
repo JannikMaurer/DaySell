@@ -83,6 +83,13 @@ export async function sendNow(f: Fetch, d: PushData, s: Sub, m: Message, home: s
   const [id] = await marks(d.key, [`jetzt ${s.id} ${m.at}`]);
   await call(f, d, '/add', { subs: [{ id: s.id, endpoint: s.endpoint }], msgs: [{ id, s: s.id, at: m.at, ttl: m.ttl, g: [], once: true, b: await seal(s.p256dh, s.auth, payload(m, home)) }] });
 }
+/** Der Timer läuft nur auf diesem Gerät. Im gemeinsamen Plan nähme ihn das nächste Gerät wieder heraus, deshalb liegt er mit festen Kennungen daneben.
+ *  Ein leerer Platz ersetzt, was dort noch lag, durch etwas längst Abgelaufenes: Der Dienst wirft es sofort weg. */
+export async function planTimer(f: Fetch, d: PushData, s: Sub, list: (Message | null)[], home: string): Promise<void> {
+  const ids = await marks(d.key, list.map((_, i) => `timer ${i} ${s.id}`));
+  const msgs = await Promise.all(list.map(async (m, i) => ({ id: ids[i], s: s.id, at: m?.at ?? 0, ttl: m?.ttl ?? 60, g: [], once: true, b: m ? await seal(s.p256dh, s.auth, payload(m, home)) : '' })));
+  await call(f, d, '/add', { subs: [{ id: s.id, endpoint: s.endpoint }], msgs });
+}
 /** Gibt den Dienst frei: Danach reicht zum Verbinden wieder die Adresse. */
 export const release = (f: Fetch, d: PushData) => call(f, d, '/end', {});
 export const remove = (f: Fetch, d: PushData, id: string) => call(f, d, '/remove', { id });

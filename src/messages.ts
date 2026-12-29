@@ -1,8 +1,9 @@
 // Welche Mitteilungen wann kommen: Termine am Abend vorher und kurz davor, Wechsel zwischen Schule und Arbeit, Seminare und Prüfungen,
 // Aufgaben und Rechnungen. Ohne React Native.
 import { clock, dayNum, occurrences, plusDays, type CalData, type CalEvent, type Occ } from './calendar';
-import { longDay } from './logic';
+import { longDay, plural } from './logic';
 import { DUE } from './reminders';
+import type { Run } from './timer';
 import { notices, phases } from './training';
 
 /** at: wann (Millisekunden). ttl: wie viele Sekunden danach sie noch etwas nützt. about: worum es geht. Dazu kommt nie eine zweite. */
@@ -74,6 +75,20 @@ export function messages(cal: CalData, due: CalEvent[], now: Date): Message[] {
   }
   return out.sort((a, b) => a.at - b.at || (a.tag < b.tag ? -1 : 1)).slice(0, MOST);
 }
+const oclock = (ms: number) => { const d = new Date(ms); return `${clock(d.getHours() * 60 + d.getMinutes())} Uhr`; };
+/** Kurze Timer melden sich nur am Ende. */
+export const early = (r: Run, now = Date.now()) => r.len >= 900 && r.end != null && r.end - now > 300_000;
+/** Der laufende Timer: 5 Minuten vorher und am Ende. Die Plätze sind fest, ein neuer Stand ersetzt so den alten. Alle teilen sich ein tag, es steht also immer nur die neueste da. */
+export function timerMessages(r: Run | null, now = Date.now()): (Message | null)[] {
+  if (r?.end == null || r.end <= now) return [null, null];
+  const m = { tag: 'timer', about: [] }, until = `bis ${oclock(r.end)}`;
+  return [
+    early(r, now) ? { ...m, at: r.end - 300_000, title: 'Noch 5 Minuten', body: r.what ? `${r.what}, ${until}` : `Deine Zeit läuft ${until}`, ttl: 240 } : null,
+    { ...m, at: r.end, title: r.what ? `Die Zeit ist um: ${r.what}` : 'Deine Zeit ist um', body: `${plural(Math.round(r.len / 60), 'Minute', 'Minuten')} geschafft.`, ttl: 1800 },
+  ];
+}
+/** Steht auf dem Sperrbildschirm, solange der Timer läuft. */
+export const timerNote = (r: Run) => ({ tag: 'timer', title: `Timer läuft bis ${oclock(r.end!)}`, body: r.what });
 /** „Heute, 18:00 Uhr“ für die Vorschau. */
 export function whenText(ms: number, today: string): string {
   const d = new Date(ms), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, n = dayNum(day) - dayNum(today);

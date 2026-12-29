@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { dayLabel, minutes } from './logic';
 import { clock } from './calendar';
+import { early } from './messages';
 import { LENGTHS, THINGS, mmss, secondsLeft, weekMinutes, type Advice, type TimerData } from './timer';
 import { type as T } from './theme';
 import { Bar, Card, Chip, Choice, DeleteButton, Field, GlassButton, Headline, Split, PrimaryButton, Ring, Screen, TintButton, TopBar, useStyles } from './ui';
@@ -19,6 +20,7 @@ export function TimerScreen(p: {
   data: TimerData; today: string; advice: Advice; notice?: React.ReactNode; onBack: () => void;
   onStart: (what: string, min: number) => void; onPause: () => void; onResume: () => void; onEnd: () => void;
   onReserve: (what: string, min: number, at: number) => void; onChange: (d: TimerData) => void;
+  /** Meldet sich der Timer auch bei ausgeschaltetem Bildschirm? pocket: Handy oder iPad. */ alert: { on: boolean; pocket: boolean; onSetup?: () => void };
 }) {
   const { ink, muted } = useStyles();
   const { data } = p, run = data.run;
@@ -47,7 +49,10 @@ export function TimerScreen(p: {
             <PrimaryButton label={run.end == null ? 'Weiter' : 'Pause'} onPress={run.end == null ? p.onResume : p.onPause} style={{ flex: 1 }} />
             <GlassButton label="Beenden" small={false} onPress={p.onEnd} style={{ flex: 1 }} />
           </View>
-          <Text style={[T.small, muted, { textAlign: 'center', marginTop: 16, maxWidth: 330 }]}>Lass die App offen, dann hörst du am Ende einen Klang. Ist sie zu, läuft die Zeit trotzdem richtig weiter, nur ohne Klang.</Text>
+          <Text style={[T.small, muted, { textAlign: 'center', marginTop: 16, maxWidth: 330 }]}>{run.end == null ? 'Die Zeit steht still, bis du auf „Weiter“ tippst.'
+            : p.alert.on ? `Du kannst ${p.alert.pocket ? 'den Bildschirm ausmachen' : 'die App schließen'}. Ich melde mich${early(run) ? ' 5 Minuten vorher und' : ','} wenn die Zeit um ist.`
+            : 'Lass die App offen, dann hörst du am Ende einen Klang. Ist sie zu, läuft die Zeit trotzdem richtig weiter, nur ohne Klang.'}</Text>
+          {run.end != null && !p.alert.on && p.alert.onSetup ? <TintButton label="Mitteilung am Ende einschalten" onPress={p.alert.onSetup} style={{ marginTop: 14 }} /> : null}
         </View>
       </Screen>
     );

@@ -25,12 +25,14 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   sich als Datei einlesen und mit einem Tipp komplett eintragen, ein neuer Stand ersetzt den alten.
 - **Mitteilungen:** Der Planer meldet sich auf iPhone, iPad und Laptop, auch wenn er zu ist: Termine am Abend vorher und
   eine Stunde vorher, Aufgaben, Rechnungen, Seminare und Prüfungen, und wenn Berufsschule oder Arbeit anfängt und endet.
-  Einmal einrichten, siehe unten. Ohne Einrichten geht weiter die Übergabe an den iPhone-Kalender.
+  Auch der Timer meldet sich, 5 Minuten vorher und am Ende. Einmal einrichten, siehe unten. Ohne Internet erinnert der
+  iPhone-Kalender, wenn du ihm die Einträge übergibst.
   **Urlaub** trägst du über das Plus ein, er ersetzt an diesen Tagen die Arbeit.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
   Sparziele und Rückblick.
-- **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist.
+- **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist. Mit Mitteilungen darf der Bildschirm
+  dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft.
 - **Reisen:** mit Titelbild, Countdown, Packliste, eigenen Fotos und Reisebudget. Die Kosten einer Reise zählen nur
   dort, nicht im Monatsbudget.
 - **Bucketlist, Wunschliste, Buchliste:** Einträge abhaken, mit Bild, Link und Notiz, Wünsche mit Preis, Bücher mit
@@ -108,7 +110,10 @@ iPhone und iPad geht das nur in der App vom Home-Bildschirm und ab iOS 16.4. Der
 verschlüsselte Texte, lesen kann sie nur das Gerät. Geplant sind immer die nächsten 120 Tage, der Plan wird bei jedem Öffnen
 und nach jeder Änderung erneuert. Was unterwegs ohne Internet eingetragen wird, kommt beim nächsten Mal mit.
 
-**iPhone-Kalender statt Dienst:** Auf derselben Seite unter **An den Kalender übergeben**: Termine, Aufgaben mit einem Tag,
+Der Timer liegt neben dem Plan und meldet sich nur auf dem Gerät, auf dem er läuft. „Timer läuft bis …“ zeigt das Gerät beim
+Weglegen selbst an, auch ohne Internet.
+
+**iPhone-Kalender, auch ohne Internet:** Auf derselben Seite unter **An den Kalender übergeben**: Termine, Aufgaben mit einem Tag,
 Rechnungen und Raten gehen über Safari in den iPhone-Kalender, der dann erinnert. Aufgaben und Rechnungen
 lassen sich dort ausschalten. Was danach neu ist oder sich ändert, zeigt die App mit einem Hinweis an.
 Was in der App abgehakt, bezahlt oder gelöscht wird, bleibt im iPhone-Kalender stehen.

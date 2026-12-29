@@ -222,3 +222,8 @@ test('Dienst für Mitteilungen: geht mit auf alle Geräte, jedes trägt sich sel
   // Getrennt: überall weg.
   assert.equal(build(merge(onB, stamp(first, base, flatten(empty()), 9, 'A').cells).cells, prev).push, undefined);
 });
+test('Ein Gerät mit älterem Stand kennt den Timer-Schalter nicht: Er bleibt an, die anderen gelten', () => {
+  const v = { tasks: false, bills: true, eve: true, hour: false, work: true };
+  assert.deepEqual(build({ 'x/remind': { t: 1, d: 'a', c: 1, v } }, { timer: emptyTimer(), name: null }).calendar.remind, { ...v, timer: true });
+  assert.equal(build({ 'x/remind': { t: 1, d: 'a', c: 1, v: { ...v, timer: false } } }, { timer: emptyTimer(), name: null }).calendar.remind.timer, false);
+});

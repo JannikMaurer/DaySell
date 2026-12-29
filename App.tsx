@@ -60,7 +60,7 @@ import { TrainingScreen } from './src/trainingScreen';
 import { SettingsScreen } from './src/settingsScreen';
 import { ReminderHint, ReminderSheet } from './src/reminderSheet';
 import { PushScreen } from './src/pushScreen';
-import { usePush } from './src/usePush';
+import { isPocket, usePush } from './src/usePush';
 import { loadPush, savePush } from './src/pushStore';
 import { messages } from './src/messages';
 import type { PushData } from './src/push';
@@ -329,7 +329,6 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   };
   const runEnd = timer.run?.end ?? null;
   useEffect(() => {
-    keepAwake(runEnd != null);
     if (runEnd == null) return;
     const id = setInterval(() => { if (isOverdue(live.current.timer.run)) finishTimer(false); }, 500);
     return () => clearInterval(id);
@@ -502,7 +501,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const unhanded = useMemo(() => pending(reminders(calendar, today, nowMinute(), 'abend', due), calendar), [calendar, due, today, Math.floor(minute / 15)]);
   // Mitteilungen: Der Plan wird jede Stunde weitergeschoben, solange die App offen ist.
   const next = useMemo(() => (pushData && settings ? messages(calendar, due, new Date()) : []), [!!pushData, calendar, due, today, Math.floor(minute / 60)]);
-  const push_ = usePush(!!settings, synced, pushData, writePush, next);
+  const push_ = usePush(!!settings, synced, pushData, writePush, next, calendar.remind.timer ? timer.run : null);
+  // Meldet sich der Timer von selbst, darf das Handy den Bildschirm ausmachen.
+  useEffect(() => { keepAwake(runEnd != null && !(push_.armed && isPocket())); }, [runEnd, push_.armed]);
   // Auch was gerade ausgeschaltet ist, bleibt als übergeben gemerkt.
   const handed = (is: (id: string) => boolean) => writeCalendar((c) => { const all = reminders(c, today, minute, 'abend', settings ? dues({ tasks, settings, money, remind: { tasks: true, bills: true }, today }) : []); return markHanded(c, all.filter((i) => is(i.id)), all); });
   const advice = advise(todays, today, minute);
@@ -836,6 +837,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onEnd={() => finishTimer(true)}
             onReserve={reserve}
             onChange={(d) => writeTimer(() => d)}
+            alert={{ on: push_.armed, pocket: isPocket(), onSetup: push_.can === 'nein' || (push_.on && calendar.remind.timer) ? undefined : () => push({ n: 'push' }) }}
           />
         );
       case 'tasks':

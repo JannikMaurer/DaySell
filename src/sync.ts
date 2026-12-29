@@ -80,7 +80,7 @@ export function build(cells: Cells, prev: Pick<Shared, 'timer' | 'name'>): Share
     app: 'ausgaben', version: 5, settings, months,
     habits: { habits: all('h'), log: sub('hl', second) },
     goals: all('g').map((g) => ({ ...g, moves: moves[g.id] ?? [] })),
-    calendar: { ...emptyCalendar(), events: all('c'), focus: map('cf'), handed: map('ch'), land: x.land ?? null, ...(x.show ? { show: x.show } : {}), ...(x.remind ? { remind: x.remind } : {}) },
+    calendar: { ...emptyCalendar(), events: all('c'), focus: map('cf'), handed: map('ch'), land: x.land ?? null, ...(x.show ? { show: x.show } : {}), ...(x.remind ? { remind: { ...emptyCalendar().remind, ...x.remind } } : {}) },
     tasks: all('t').map((t) => ({ ...t, done: done[t.id] ?? [] })),
     plans: all('p').map((p) => ({ ...p, steps: steps[p.id] ?? [], ticks: ticks[p.id] ?? [], costs: costs[p.id] ?? [], pics: pics[p.id] ?? [] })),
     vision: all('v'), money: { paid: (of.mp ?? []).map((y) => y.k[0]), debts: all('md').map((d) => ({ ...d, extra: extra[d.id] ?? [] })) },

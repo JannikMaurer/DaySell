@@ -3,8 +3,8 @@ import { cleanPush, type PushData, type Sub } from './push';
 import { uid } from './logic';
 import { unurl64, url64 } from './webpush';
 
-/** Nur für dieses Gerät. on: hier eingeschaltet, sum und at: welcher Stand wann zuletzt beim Dienst ankam. */
-export type Me = { id: string; on: boolean; sum: string; at: number };
+/** Nur für dieses Gerät. on: hier eingeschaltet, sum und at: welcher Stand wann zuletzt beim Dienst ankam, timer: welcher Timer dort liegt. */
+export type Me = { id: string; on: boolean; sum: string; at: number; timer: string };
 /** home: erst auf den Home-Bildschirm legen, alt: iOS ist zu alt, nein: geht in diesem Browser nicht. */
 export type Ability = 'ja' | 'home' | 'alt' | 'nein';
 const DATA = 'ausgaben:dienst', ME = 'ausgaben:mitteilungen';
@@ -13,7 +13,7 @@ const save = (k: string, v: unknown) => { try { if (v == null) localStorage.remo
 
 export const loadPush = (): PushData | null => cleanPush(read(DATA));
 export const savePush = async (v: PushData | null) => save(DATA, v);
-export const loadMe = (): Me => { const v = read(ME); return v && typeof v.id === 'string' && v.id ? { id: v.id, on: v.on === true, sum: String(v.sum ?? ''), at: Number(v.at) || 0 } : { id: uid(), on: false, sum: '', at: 0 }; };
+export const loadMe = (): Me => { const v = read(ME); return v && typeof v.id === 'string' && v.id ? { id: v.id, on: v.on === true, sum: String(v.sum ?? ''), at: Number(v.at) || 0, timer: String(v.timer ?? '') } : { id: uid(), on: false, sum: '', at: 0, timer: '' }; };
 export const saveMe = (v: Me) => save(ME, v);
 
 export const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -41,3 +41,15 @@ export async function subscribe(pub: string, fresh = false): Promise<Address> {
   return { endpoint: s.endpoint, p256dh: key('p256dh'), auth: key('auth'), pub };
 }
 export const unsubscribe = async () => { await (await (await worker()).pushManager.getSubscription())?.unsubscribe(); };
+
+/** Eine Mitteilung vom Gerät selbst, ohne Dienst und ohne Internet. Der Reihe nach, damit sie beim schnellen Zurückkommen nicht stehen bleibt. */
+let notes: Promise<unknown> = Promise.resolve();
+export function showNote(n: { tag: string; title: string; body: string }): void {
+  notes = notes.then(async () => {
+    if (document.visibilityState === 'visible') return;
+    await (await worker()).showNotification(n.title, { body: n.body, tag: n.tag, lang: 'de', silent: true, icon: `${homeUrl()}schwan-192.png`, badge: `${homeUrl()}schwan-192.png` });
+  }).catch(() => {});
+}
+export function clearNote(tag: string): void {
+  notes = notes.then(async () => { for (const n of await (await worker()).getNotifications({ tag })) n.close(); }).catch(() => {});
+}

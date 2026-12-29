@@ -7,8 +7,9 @@ import { emptySettings } from '../src/logic';
 import { emptyMoney } from '../src/money';
 import { newTask, type Task } from '../src/tasks';
 import { dues } from '../src/reminders';
-import { messages, whenText } from '../src/messages';
-import { address, cleanPush, connect, fromPushCode, plan, pushCode, release, remove, sendNow, type PushData, type Sub } from '../src/push';
+import { messages, timerMessages, timerNote, whenText } from '../src/messages';
+import { address, cleanPush, connect, fromPushCode, plan, planTimer, pushCode, release, remove, sendNow, type PushData, type Sub } from '../src/push';
+import { pauseRun, resumeRun, startRun, emptyTimer } from '../src/timer';
 import { seal, unurl64, url64 } from '../src/webpush';
 import dienst, { Dienst } from '../mitteilungen/dienst';
 
@@ -191,5 +192,32 @@ test('Dienst: gehört nur einem Planer, nimmt keine fremden Empfänger, Probe un
     // Freigegeben: Danach reicht die Adresse, und alles Alte ist weg.
     await release(x.f, d); await bad(plan(x.f, d, [], HOME), 'fremd'); const neu = await connect(x.f, D, null); assert.notEqual(neu.key, d.key); assert.notEqual(neu.pub, d.pub);
     const html = await dienst.fetch(new Request(D + '/'), {} as any); assert.match(await html.text(), /planer\.lena\.workers\.dev/); assert.equal((await dienst.fetch(new Request(D + '/plan', { method: 'OPTIONS' }), {} as any)).headers.get('access-control-allow-origin'), '*');
+  } finally { x.end(); }
+});
+test('Timer: 5 Minuten vorher und am Ende, kurze nur am Ende', () => {
+  const now = at('2027-01-04T15:20'), l = (what: string, min: number, t = now) => show(timerMessages(startRun(emptyTimer(), what, min, now).run, t).filter((m) => !!m) as any);
+  assert.deepEqual(l('Lesen', 25), ['2027-01-04T15:40 Noch 5 Minuten / Lesen, bis 15:45 Uhr', '2027-01-04T15:45 Die Zeit ist um: Lesen / 25 Minuten geschafft.']);
+  assert.deepEqual(l('', 60), ['2027-01-04T16:15 Noch 5 Minuten / Deine Zeit läuft bis 16:20 Uhr', '2027-01-04T16:20 Deine Zeit ist um / 60 Minuten geschafft.']);
+  assert.deepEqual(l('Kaffee', 10), ['2027-01-04T15:30 Die Zeit ist um: Kaffee / 10 Minuten geschafft.']);
+  assert.deepEqual(l('Lesen', 25, now + 21 * 60_000), ['2027-01-04T15:45 Die Zeit ist um: Lesen / 25 Minuten geschafft.'], 'in den letzten 5 Minuten nur noch das Ende');
+  assert.deepEqual(timerMessages(null), [null, null]); assert.deepEqual(timerMessages(pauseRun(startRun(emptyTimer(), 'x', 25, now), now).run, now), [null, null]); assert.deepEqual(l('x', 25, now + 26 * 60_000), []);
+  assert.deepEqual(timerNote(startRun(emptyTimer(), 'Lesen', 25, now).run!), { tag: 'timer', title: 'Timer läuft bis 15:45 Uhr', body: 'Lesen' });
+});
+test('Dienst: Timer meldet sich nur auf seinem Gerät, Pause und Neustart ersetzen den alten Stand', async () => {
+  const x = service('2027-01-04T10:00');
+  try {
+    let d = await connect(x.f, D, null); const phone = await device('handy', d.pub), pad = await device('ipad', d.pub); d = { ...d, subs: [phone, pad] };
+    const c = cal([E({ title: 'Kino', start: '2027-01-06' })]), all = () => plan(x.f, d, messages(c, [], new Date(x.s.now)), HOME), set = (t: ReturnType<typeof emptyTimer>) => planTimer(x.f, d, phone, timerMessages(t.run, x.s.now), HOME);
+    const got = async () => Promise.all(x.got.splice(0).map(async (g) => `${g.to} ${new Date(g.at).toTimeString().slice(0, 5)} ${(await phone.open(g.body)).notification.title}`));
+    await all(); let t = startRun(emptyTimer(), 'Lesen', 25, x.s.now); await set(t);
+    assert.ok(!JSON.stringify(x.db.prepare('SELECT * FROM msgs').all()).includes('Lesen'), 'nicht lesbar');
+    // Das iPad gleicht seinen Plan ab und kennt den Timer nicht: Er bleibt.
+    await x.until('2027-01-04T10:05'); await all(); await x.until('2027-01-04T10:22'); assert.deepEqual(await got(), ['handy 10:20 Noch 5 Minuten']);
+    // Pause drei Minuten vor dem Ende, zehn Minuten später weiter.
+    t = pauseRun(t, x.s.now); await set(t); await x.until('2027-01-04T10:32'); assert.deepEqual(await got(), []);
+    t = resumeRun(t, x.s.now); await set(t); await x.until('2027-01-04T11:00'); assert.deepEqual(await got(), ['handy 10:35 Die Zeit ist um: Lesen']);
+    // Neu gestartet, bevor der alte um ist, dann in der letzten halben Minute beendet.
+    await set(startRun(emptyTimer(), 'Alt', 25, x.s.now)); await x.until('2027-01-04T11:10'); t = startRun(emptyTimer(), 'Neu', 10, x.s.now); await set(t); await x.until('2027-01-04T11:19'); x.s.now += 40_000; await set(emptyTimer());
+    await x.until('2027-01-04T12:00'); assert.deepEqual(await got(), []); await x.until('2027-01-05T18:30'); assert.equal(x.got.length, 2, 'der Plan läuft weiter'); assert.equal(x.s.alarm, null);
   } finally { x.end(); }
 });
