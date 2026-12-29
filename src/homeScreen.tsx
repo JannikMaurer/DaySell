@@ -21,6 +21,7 @@ import { Picture, QuoteFlowers, WHITE, planImage } from './pictures';
 import type { Item } from './collection';
 import { BookCover } from './itemScreens';
 import { useTicking } from './timerScreen';
+import { ShopPart, shopCount, type ShopActions } from './shopScreen';
 
 /** Begrüßung in Schreibschrift, immer auf einer Zeile. */
 export function Greeting({ name, width, max, left }: { name: string; width: number; max?: number; left?: boolean }) {
@@ -29,16 +30,16 @@ export function Greeting({ name, width, max, left }: { name: string; width: numb
   return <Text accessibilityRole="header" numberOfLines={1} style={[T.script, ink, { fontSize: size, lineHeight: Math.round(size * 1.5), textAlign: left ? 'left' : 'center' }]}>{text}</Text>;
 }
 
-export type Add = 'termin' | 'aufgabe' | 'ausgabe' | 'ziel' | 'wunsch' | 'buch';
-const ADDS: { id: Add; label: string; icon: IconName }[] = [{ id: 'termin', label: 'Termin', icon: 'calendar' }, { id: 'aufgabe', label: 'To-Do', icon: 'tasks' }, { id: 'ausgabe', label: 'Ausgabe', icon: 'wallet' }, { id: 'ziel', label: 'Ziel', icon: 'goal' }, { id: 'wunsch', label: 'Wunsch', icon: 'gift' }, { id: 'buch', label: 'Buch', icon: 'book' }];
-const HQ: SectionId[] = ['today', 'week', 'month', 'year', 'tasks', 'timer'];
+export type Add = 'termin' | 'aufgabe' | 'einkauf' | 'ausgabe' | 'ziel' | 'wunsch' | 'buch';
+const ADDS: { id: Add; label: string; icon: IconName }[] = [{ id: 'termin', label: 'Termin', icon: 'calendar' }, { id: 'aufgabe', label: 'To-Do', icon: 'tasks' }, { id: 'einkauf', label: 'Einkauf', icon: 'cart' }, { id: 'ausgabe', label: 'Ausgabe', icon: 'wallet' }, { id: 'ziel', label: 'Ziel', icon: 'goal' }, { id: 'wunsch', label: 'Wunsch', icon: 'gift' }, { id: 'buch', label: 'Buch', icon: 'book' }];
+const HQ: SectionId[] = ['today', 'week', 'month', 'year', 'tasks', 'einkauf', 'timer'];
 
 export function HomeScreen(p: {
   name: string | null; today: string; minute: number; notice?: React.ReactNode; hint?: React.ReactNode; /** Feld zum Ansagen. */ assistant: React.ReactNode;
   /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ work: WorkDay | null; change: string[]; holiday?: string;
   events: Occ[]; tasks: TaskItem[]; /** Aufgaben ab morgen und ohne Tag. */ later: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
-  advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
+  /** Einkaufsliste, sobald etwas daraufsteht. */ shop?: Plan; shopping: ShopActions; advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
   /** Nur solange hier noch nichts steht. */ onMove?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
   onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
@@ -141,6 +142,8 @@ export function HomeScreen(p: {
   ));
   const tasksPart = part('tasks', 'To-Dos', 'tasks', () => p.onTasks('own'), add(hasJob ? 'Neues privates To-Do' : 'Neues To-Do', () => p.onNewTask()), taskRows('own', own, p.later.filter((i) => !isWorkTask(i.task))), hasJob ? 'Private To-Dos öffnen' : 'To-Dos öffnen');
   const jobTasks = part('jobs', 'To-Dos', 'tasks', () => p.onTasks('job'), add('Neues To-Do für die Ausbildung', () => p.onNewTask(p.work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit')), taskRows('job', jobs, p.later.filter((i) => isWorkTask(i.task))), 'To-Dos für die Ausbildung öffnen');
+  const missing = shopCount(p.shop);
+  const shopPart = part('shop', 'Einkaufsliste', 'cart', () => p.onGo('einkauf'), missing ? <Text style={[T.small, T.num, ink, { fontWeight: '700' }]}>{missing} offen</Text> : null, <ShopPart shop={p.shop} max={6} onOpen={() => p.onGo('einkauf')} {...p.shopping} />);
   const m = p.budget, over = m.todayLeft < 0;
   const moneyPart = part('money', 'Finanzen', 'wallet', () => p.onArea('overview'), add('Neue Ausgabe', () => p.onAdd('ausgabe')), (
     <>
@@ -173,7 +176,7 @@ export function HomeScreen(p: {
     </>
   ));
   // Am Handy bleiben Finanzen und Gewohnheiten weg, solange es dort noch nichts gibt.
-  const parts = [eventsPart, tasksPart, page || m.budget || p.bills.length ? moneyPart : null, page || h.any ? habitsPart : null];
+  const parts = [eventsPart, tasksPart, shopPart, page || m.budget || p.bills.length ? moneyPart : null, page || h.any ? habitsPart : null];
   /** Abteilung mit Überschrift. */
   const section = (title: string, children: React.ReactNode) => (
     <View role="region" aria-label={title}>
@@ -181,12 +184,12 @@ export function HomeScreen(p: {
       {children}
     </View>
   );
-  /** Gleich hohe Spalten nebeneinander. */
+  /** Gleich hohe Spalten nebeneinander. Bleibt in der letzten Reihe Platz, werden die Karten dort breiter. */
   const columns = (list: React.ReactNode[], n: number) => {
     const all = list.filter(Boolean);
     return Array.from({ length: Math.ceil(all.length / n) }, (_, r) => (
       <View key={r} style={{ flexDirection: 'row', gap: 14 }}>
-        {Array.from({ length: Math.min(n, all.length) }, (_, c) => <View key={c} style={{ flex: 1, minWidth: 0 }}>{all[r * n + c]}</View>)}
+        {all.slice(r * n, r * n + n).map((x, c) => <View key={c} style={{ flex: 1, minWidth: 0 }}>{x}</View>)}
       </View>
     ));
   };
@@ -238,7 +241,7 @@ export function HomeScreen(p: {
   ) : null;
 
   if (page) {
-    const col = two ? (width - 16) * 0.6 : width;
+    const col = two ? (width - 16) * (width >= 1100 ? 0.67 : 0.6) : width;
     return (
       <Screen>
         <PageHead />
@@ -255,7 +258,7 @@ export function HomeScreen(p: {
         </View>
         {p.hint}
         {hasJob ? section('Ausbildung', columns([workCard, jobTasks, workSoon], width >= 900 ? 3 : two ? 2 : 1)) : null}
-        {section(hasJob ? 'Privat' : 'Heute', columns(parts, width >= 1040 ? 4 : two ? 2 : 1))}
+        {section(hasJob ? 'Privat' : 'Heute', columns(parts, width >= 900 ? 3 : two ? 2 : 1))}
         <View style={{ height: 2 }} />
         <Grid>{[timerCard, tripCard, bookCard]}</Grid>
         {areas}

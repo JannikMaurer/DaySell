@@ -35,6 +35,8 @@ import * as store from './src/storage';
 import { confirm, exportFile, pickFile } from './src/backup';
 import { combine, unwrap, wrap } from './src/carry';
 import { MoveScreen } from './src/moveScreen';
+import { ShopScreen, type ShopActions } from './src/shopScreen';
+import { SHOP, addThings, clearThings, shopOf } from './src/shopping';
 import { LookContext, useTheme } from './src/theme';
 import { ShellContext, formOf } from './src/shellContext';
 import { Drawer, MENU_WIDTH, Menu, RAIL_WIDTH, Rail } from './src/menu';
@@ -73,7 +75,7 @@ import { nowMinute, scrollFor } from './src/timeline';
 type Route =
   | { n: Tab }
   | { n: 'today' } | { n: 'items'; list: ListId } | { n: 'item'; list: ListId; id?: string }
-  | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'vision' }
+  | { n: 'settings' } | { n: 'training' } | { n: 'timer' } | { n: 'shop' } | { n: 'vision' }
   | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
@@ -94,6 +96,7 @@ function sectionOf(r: Route, view: CalPos['view']): SectionId | null {
     case 'calendar': return view === 'year' || view === 'week' ? view : 'month';
     case 'plans': return r.kind;
     case 'items': return r.list;
+    case 'shop': return 'einkauf';
     case 'home': case 'today': case 'tasks': case 'timer': case 'overview': case 'setup': case 'list': case 'bills': case 'goals': case 'debts': case 'review': case 'vision': case 'habits': case 'training': case 'settings': return r.n;
     default: return null;
   }
@@ -380,7 +383,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     if (id === 'bills') showMonth(new Date().getFullYear(), new Date().getMonth());
     if (id === 'today') setDay(todayIso());
     if (id === 'list') setQuery('');
-    const next: Route = id === 'ziel' || id === 'projekt' || id === 'lernen' || id === 'challenge' || id === 'liste' || id === 'reise' ? { n: 'plans', kind: id } : id === 'bucket' || id === 'wunsch' || id === 'buch' ? { n: 'items', list: id } : { n: id };
+    const next: Route = id === 'ziel' || id === 'projekt' || id === 'lernen' || id === 'challenge' || id === 'liste' || id === 'reise' ? { n: 'plans', kind: id } : id === 'bucket' || id === 'wunsch' || id === 'buch' ? { n: 'items', list: id } : id === 'einkauf' ? { n: 'shop' } : { n: id };
     nav(() => [{ n: 'home' }, next]);
   };
   // Die Abteilung, in der man gerade ist, ist im Menü aufgeklappt.
@@ -528,7 +531,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     if (x.to === 'item') { const i = items.find((y) => y.id === x.id); return i && push({ n: 'item', list: i.list, id: i.id }); }
     push(x.to === 'bill' ? { n: 'billEdit', id: x.id } : { n: x.to, id: x.id });
   };
-  const addNew = (what: Add) => push(what === 'termin' ? { n: 'eventEdit', date: today } : what === 'aufgabe' ? { n: 'task', date: today } : what === 'ausgabe' ? { n: 'entry' } : what === 'ziel' ? { n: 'planEdit', kind: 'ziel' } : { n: 'item', list: what });
+  const addNew = (what: Add) => push(what === 'termin' ? { n: 'eventEdit', date: today } : what === 'aufgabe' ? { n: 'task', date: today } : what === 'einkauf' ? { n: 'shop' } : what === 'ausgabe' ? { n: 'entry' } : what === 'ziel' ? { n: 'planEdit', kind: 'ziel' } : { n: 'item', list: what });
 
   if (!settings || !(fonts || fontError || late)) {
     return (
@@ -596,6 +599,10 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     if (old || e.ev || stack[0].n === 'calendar') pop(); else { setLast(e); replace({ n: 'saved' }); }
   };
 
+  const shop = shopOf(plans), inShop = (fn: (y: Plan) => Plan) => writePlans((l) => { const x = shopOf(l); return x ? l.map((y) => (y.id === x.id ? fn(y) : y)) : l; });
+  const shopping: ShopActions = { onAdd: (list) => { writePlans((l) => addThings(l, list)); }, onStep: (id) => { inShop((y) => toggleStep(y, id)); }, onClear: () => { inShop(clearThings); } };
+  const shopScreen = () => <ShopScreen shop={shop} notice={noticeEl} {...shopping} onRemove={(id) => inShop((y) => ({ ...y, steps: y.steps.filter((z) => z.id !== id) }))} onBack={() => pop()} />;
+
   const screen = (): React.ReactNode => {
     switch (top.n) {
       case 'setup':
@@ -621,6 +628,11 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
                 today={today}
                 minute={minute}
                 memo={say}
+                onShop={(list) => {
+                  const old = shopOf(live.current.plans), had = new Map(old?.steps.map((x) => [x.id, x.done]));
+                  shopping.onAdd(list);
+                  return () => { if (old) inShop((y) => ({ ...y, steps: y.steps.filter((x) => had.has(x.id) || !list.includes(x.text)).map((x) => (had.get(x.id) && list.some((z) => z.toLowerCase() === x.text.toLowerCase()) ? { ...x, done: true } : x)) })); else writePlans((l) => l.filter((x) => x.id !== SHOP)); };
+                }}
                 onSave={(list) => {
                   const events = list.filter((x) => x.said.what !== 'aufgabe' && x.start).map((x) => newEvent(toDraft(x.said, x.start!))), added = list.filter((x) => x.said.what === 'aufgabe').map((x) => newTask(toTask(x.said, x.start)));
                   const ids = new Set([...events, ...added].map((x) => x.id));
@@ -641,6 +653,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             tasks={openTasks}
             later={openNext(tasks, today)}
             bills={bills.filter((b) => !b.paid && b.date && b.date <= today)}
+            shop={shop}
+            shopping={shopping}
             habits={{ any: habits.habits.length > 0, due: habitsNow.due, done: habitsNow.done, list: habits.habits.filter((h) => isDue(h, today)).map((h) => { const d = doneDays(habits, h.id); return { id: h.id, name: h.name, icon: h.icon, on: d.has(today), row: streak(h, d, today) }; }) }}
             onHabit={(id) => writeHabits((d) => toggleDay(d, id, today))}
             budget={thisMonth}
@@ -863,12 +877,14 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           />
         );
       }
+      case 'shop': return shopScreen();
       case 'plans':
         if (top.kind === 'reise') return <TripsScreen plans={plans} photos={photos} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'plan', id })} onNew={() => push({ n: 'planEdit', kind: 'reise' })} />;
         return <PlansScreen kind={top.kind} plans={plans} photos={photos} today={today} notice={noticeEl} onBack={() => pop()} onOpen={(id) => push({ n: 'plan', id })} onNew={() => push({ n: 'planEdit', kind: top.kind })} />;
       case 'plan': {
         const x = plans.find((y) => y.id === top.id);
         if (!x) return null;
+        if (x.id === shop?.id) return shopScreen();
         const change = (fn: (y: Plan) => Plan) => writePlans((l) => l.map((y) => (y.id === x.id ? fn(y) : y)));
         if (x.kind === 'reise') {
           return (
@@ -1323,7 +1339,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       {sheet === 'search' ? <SearchSheet pool={{ events: calendar.events, tasks, plans, vision, items, habits, goals, settings, money, entries, today }} onOpen={openTarget} onClose={() => setSheet(null)} /> : null}
       {sheet === 'new' ? (
         <Sheet title="Was kommt dazu?" onClose={() => setSheet(null)}>
-          {([['Termin', { n: 'eventEdit', date: today }], ['To-Do', { n: 'task', date: today }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
+          {([['Termin', { n: 'eventEdit', date: today }], ['To-Do', { n: 'task', date: today }], ['Einkauf', { n: 'shop' }], ['Ausgabe', { n: 'entry' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
             <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
           ))}
           {stages.length ? <GlassButton label="Urlaub" small={false} onPress={() => setSheet('vacation')} /> : null}

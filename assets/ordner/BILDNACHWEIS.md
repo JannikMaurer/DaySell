@@ -53,18 +53,22 @@ Nutzung, auch bearbeitet und ohne Namensangabe. Sie wurden zugeschnitten und ver
 | `assets/bilder/geschenk.webp` | Geschenk | [1549465220-1a8b9238cd48](https://images.unsplash.com/photo-1549465220-1a8b9238cd48) |
 | `assets/bilder/sparen.webp` | Sparglas | [1579621970795-87facc2f976d](https://images.unsplash.com/photo-1579621970795-87facc2f976d) |
 
-## Freigestellte Blumen und App-Logo
+## Freigestellte Blumen
 
-`assets/bilder/frei/*.webp`, `assets/icon.png`, `assets/favicon.png` und `public/rosa-*.png` sind aus echten Fotos zusammengesetzt. Die Blüten wurden
-freigestellt, in Helligkeit und Farbe angepasst und neu angeordnet. Beim Logo liegen sie in einer selbst gerechneten Glasfläche.
+`assets/bilder/frei/*.webp` sind aus echten Fotos zusammengesetzt. Die Blüten wurden freigestellt, in Helligkeit und Farbe angepasst und neu angeordnet.
 
 | Blume | Foto | Lizenz | In |
 |---|---|---|---|
-| Rote Spinnenlilie | [Lycoris radiata](https://www.inaturalist.org/photos/62843567) von [Will Bennett](https://www.inaturalist.org/people/2561413) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `spinnenlilien`, `strauss`, Logo |
-| Stängel der Spinnenlilie | [iNaturalist 53002178](https://www.inaturalist.org/photos/53002178) | CC0 | `spinnenlilien`, `strauss`, Logo |
-| Lilie | [1502977249166](https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d) | Unsplash | `lilie`, `strauss`, Logo |
-| Pfingstrose | [1527061011665](https://images.unsplash.com/photo-1527061011665-3652c757a4d4) | Unsplash | `pfingstrosen`, `strauss`, Logo |
-| Rote Rose | [1496062031456](https://images.unsplash.com/photo-1496062031456-07b8f162a322) | Unsplash | `strauss`, Logo |
-| Rosarote Rosen | [1464982326199](https://images.unsplash.com/photo-1464982326199-86f32f81b211) | Unsplash | `pfingstrosen`, `strauss`, Logo |
-| Kirschblüten | [1462275646964](https://images.unsplash.com/photo-1462275646964-a0e3386b89fa) | Unsplash | `pfingstrosen`, `strauss`, Logo |
+| Rote Spinnenlilie | [Lycoris radiata](https://www.inaturalist.org/photos/62843567) von [Will Bennett](https://www.inaturalist.org/people/2561413) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `spinnenlilien`, `strauss` |
+| Stängel der Spinnenlilie | [iNaturalist 53002178](https://www.inaturalist.org/photos/53002178) | CC0 | `spinnenlilien`, `strauss` |
+| Lilie | [1502977249166](https://images.unsplash.com/photo-1502977249166-824b3a8a4d6d) | Unsplash | `lilie`, `strauss` |
+| Pfingstrose | [1527061011665](https://images.unsplash.com/photo-1527061011665-3652c757a4d4) | Unsplash | `pfingstrosen`, `strauss` |
+| Rote Rose | [1496062031456](https://images.unsplash.com/photo-1496062031456-07b8f162a322) | Unsplash | `strauss` |
+| Rosarote Rosen | [1464982326199](https://images.unsplash.com/photo-1464982326199-86f32f81b211) | Unsplash | `pfingstrosen`, `strauss` |
+| Kirschblüten | [1462275646964](https://images.unsplash.com/photo-1462275646964-a0e3386b89fa) | Unsplash | `pfingstrosen`, `strauss` |
 | Rosenstrauß und einzelne Blätter | [1559779080](https://images.unsplash.com/photo-1559779080-6970e0186790) | Unsplash | `rosen`, `pfingstrosen`, `strauss` |
+
+## App-Logo
+
+`assets/icon.png`, `assets/favicon.png` und `public/herz-*.png` sind selbst gezeichnet, ohne fremde Vorlage: ein Herz aus Leopardenflecken, dessen Spitze ein
+Häkchen ist.

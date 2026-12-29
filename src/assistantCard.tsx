@@ -3,12 +3,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputKeyPressEvent } from 'react-native';
 import { clock, labelOf, relDay, ruleText, type CalEvent } from './calendar';
 import { toDraft, toTask, understand, type Said, type What } from './assistant';
+import { shopping } from './shopping';
+import { listing } from './logic';
 import { colorOf, type as T } from './theme';
 import { Glass, GlassButton, Icon, PrimaryButton, Segments, TintButton, useStyles } from './ui';
 import { DateField, WeekField, dayText } from './when';
 
 export type Ready = { said: Said; start: string | null };
-const EXAMPLES = ['Klausur Mathe am 5.2. um 9 Uhr', 'Berichtsheft nächste Woche Samstag', 'Zahnarzt morgen um halb drei'];
+const EXAMPLES = ['Klausur Mathe am 5.2. um 9 Uhr', 'Berichtsheft nächste Woche Samstag', 'Zahnarzt morgen um halb drei', 'Milch und Eier auf die Einkaufsliste'];
 const KINDS: { id: What; label: string }[] = [{ id: 'privat', label: 'Privat' }, { id: 'ausbildung', label: 'Ausbildung' }, { id: 'aufgabe', label: 'To-Do' }];
 
 const day = (d: string, today: string) => [relDay(d, today), dayText(d, today)].filter(Boolean).join(', ');
@@ -25,7 +27,7 @@ export function AssistantCard(p: {
   today: string; minute: number;
   /** Bleibt stehen, während ein Eintrag im großen Formular offen ist. */ memo: React.MutableRefObject<string>;
   /** Trägt alles ein und gibt zurück, wie es sich zurücknehmen lässt. */ onSave: (l: Ready[]) => () => void;
-  onDetail: (r: Ready) => void;
+  onDetail: (r: Ready) => void; /** Schreibt auf die Einkaufsliste, ebenso mit Rücknahme. */ onShop: (list: string[]) => () => void;
 }) {
   const { t, ink, muted } = useStyles();
   const [text, setText] = useState(p.memo.current);
@@ -35,7 +37,8 @@ export function AssistantCard(p: {
   const [fix, setFix] = useState<Record<number, { what?: What; start?: string | null; of?: string }>>({});
   const [done, setDone] = useState<{ text: string; undo: () => void } | null>(null);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const list = useMemo(() => understand(text, p.today, p.minute), [text, p.today, p.minute]);
+  const buy = useMemo(() => shopping(text), [text]);
+  const list = useMemo(() => (buy ? [] : understand(text, p.today, p.minute)), [text, buy, p.today, p.minute]);
   const about = (x: Said) => x.week ?? x.month ?? '';
   const items: Ready[] = list.map((x, i) => {
     const own = fix[i]?.of === about(x) ? fix[i]?.start ?? null : null;
@@ -43,12 +46,17 @@ export function AssistantCard(p: {
   });
   const pick = (i: number, d: string | null) => { input.current?.blur(); setFix((f) => ({ ...f, [i]: { ...f[i], start: d, of: about(list[i]) } })); };
   const named = items.filter((i) => i.said.title);
-  const ready = !!items.length && items.every((i) => i.said.title && (i.start || i.said.what === 'aufgabe'));
+  const ready = !!buy || !!items.length && items.every((i) => i.said.title && (i.start || i.said.what === 'aufgabe'));
 
   const write = (v: string) => { setText(v); p.memo.current = v; if (v) setDone(null); if (!v.trim()) setFix({}); };
   // Ein neues Feld: Was das Diktat nach dem Tippen noch nachreicht, landet so nicht ein zweites Mal im Text.
   const clear = () => { input.current?.blur(); setRound((n) => n + 1); setFocus(false); write(''); };
   const save = () => {
+    if (buy) {
+      const undo = p.onShop(buy);
+      clear();
+      return setDone({ text: `Auf der Einkaufsliste: ${listing(buy)}.`, undo });
+    }
     if (!ready) return;
     const undo = p.onSave(items), one = items[0];
     clear();
@@ -89,7 +97,16 @@ export function AssistantCard(p: {
         </View>
       ) : null}
 
-      {text.trim() && !named.length ? <View style={s.body}><Text style={[T.body, muted]}>Sag dazu, was ansteht und wann, zum Beispiel „{EXAMPLES[0]}“.</Text></View> : null}
+      {buy ? (
+        <View style={s.body}>
+          <View accessible accessibilityLabel={`Verstanden: Einkaufsliste, ${listing(buy)}`} style={{ flexDirection: 'row', gap: 12 }}>
+            <Icon name="cart" size={24} color={t.accent} />
+            <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.h2, ink]}>Einkaufsliste</Text>{buy.map((x) => <Text key={x} style={[T.body, muted]}>{x}</Text>)}</View>
+          </View>
+          <PrimaryButton label="Auf die Einkaufsliste" onPress={save} style={{ marginTop: 14 }} />
+        </View>
+      ) : null}
+      {text.trim() && !buy && !named.length ? <View style={s.body}><Text style={[T.body, muted]}>Sag dazu, was ansteht und wann, zum Beispiel „{EXAMPLES[0]}“.</Text></View> : null}
       {named.length ? (
         <View style={s.body}>
           {items.map((r, i) => (

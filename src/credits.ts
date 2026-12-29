@@ -11,8 +11,8 @@ export const FURS: { area: string; title: string; by: string; url: string }[] = 
   { area: 'Lernen', title: 'Cherry @ Sydney, Australia', by: 'Tim Parkinson', url: 'https://www.flickr.com/photos/timparkinson/104222040' },
   { area: 'Listen', title: 'Snow Leopard', by: 'Dawn Huczek', url: 'https://www.flickr.com/photos/31064702@N05/21392583365' },
 ];
-/** Die Spinnenlilie in den Blumen und im App-Logo, aus dem offenen Bildarchiv von iNaturalist. */
+/** Die Spinnenlilie in den Sträußen, aus dem offenen Bildarchiv von iNaturalist. */
 export const CC_BY_4 = 'https://creativecommons.org/licenses/by/4.0/';
-export const LILY = { title: 'Rote Spinnenlilie, freigestellt in den Sträußen und im App-Logo', by: 'Will Bennett', url: 'https://www.inaturalist.org/photos/62843567' };
+export const LILY = { title: 'Rote Spinnenlilie, freigestellt in den Sträußen', by: 'Will Bennett', url: 'https://www.inaturalist.org/photos/62843567' };
 /** Alle anderen Fotos sind von Unsplash. Dort sind Namensangaben freiwillig, die Lizenz erlaubt die freie Nutzung. */
 export const UNSPLASH = 'https://unsplash.com/license';

@@ -1,6 +1,6 @@
 // Das Menü: alle Abteilungen und ihre Seiten. Ohne React Native.
 export type SectionId =
-  | 'home' | 'today' | 'week' | 'month' | 'year' | 'tasks' | 'timer'
+  | 'home' | 'today' | 'week' | 'month' | 'year' | 'tasks' | 'einkauf' | 'timer'
   | 'overview' | 'setup' | 'list' | 'bills' | 'goals' | 'debts' | 'review'
   | 'ziel' | 'vision' | 'habits' | 'training' | 'lernen'
   | 'bucket' | 'wunsch' | 'buch' | 'liste' | 'reise' | 'projekt' | 'challenge' | 'settings';
@@ -16,6 +16,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
     { id: 'month', label: 'Monatskalender', title: 'Monatskalender', sub: 'Termine, Schule, Arbeit und Feiertage', icon: 'calendar', short: 'Monat' },
     { id: 'year', label: 'Jahresübersicht', title: 'Jahresübersicht', sub: 'Zwölf Monate auf einen Blick', icon: 'grid', short: 'Jahr' },
     { id: 'tasks', label: 'To-Dos', title: 'To-Dos', sub: 'Abhaken und Kopf frei bekommen', icon: 'tasks', short: 'To-Dos' },
+    { id: 'einkauf', label: 'Einkaufsliste', title: 'Einkaufsliste', sub: 'Was noch fehlt, zum Abhaken im Laden', icon: 'cart', short: 'Einkauf' },
     { id: 'timer', label: 'Fokus-Timer', title: 'Fokus-Timer', sub: 'Zeit nur für dich oder für eine Sache', icon: 'timer', short: 'Fokus' },
   ] },
   { id: 'geld', label: 'Finanzen', items: [
@@ -36,7 +37,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
     { id: 'bucket', label: 'Bucketlist', title: 'Bucketlist', sub: 'Was du einmal erleben willst', icon: 'star' },
     { id: 'wunsch', label: 'Wunschliste', title: 'Wunschliste', sub: 'Was du dir gönnen willst', icon: 'gift', short: 'Wünsche' },
     { id: 'buch', label: 'Buchliste', title: 'Buchliste', sub: 'Gelesen, angefangen, vorgemerkt', icon: 'book', short: 'Bücher' },
-    { id: 'liste', label: 'Listen', title: 'Listen', sub: 'Einkauf, Geschenke und alles andere', icon: 'list' },
+    { id: 'liste', label: 'Listen', title: 'Listen', sub: 'Geschenke, Filme und alles andere', icon: 'list' },
   ] },
   { id: 'ziele', label: 'Ziele & Wachstum', items: [
     { id: 'ziel', label: 'Meine Ziele', title: 'Meine Ziele', sub: 'Schritt für Schritt', icon: 'goal', short: 'Ziele' },
