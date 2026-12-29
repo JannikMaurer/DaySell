@@ -1,4 +1,5 @@
 // Hält die Geräte im Hintergrund gleich: kurz nach jeder Änderung, beim Öffnen und alle paar Sekunden, solange die App offen ist.
+import { healed, hurt } from './storage';
 import { useEffect, useRef, useState } from 'react';
 import { uid } from './logic';
 import { SyncError, begin, check, createSync, type Device, type Host, type Sync, type Trouble } from './syncEngine';
@@ -24,7 +25,7 @@ export function useSync(ready: boolean, parts: Parts, changes: unknown[]): SyncI
   const me = useRef({ sync: null as Sync | null, running: false, again: false, dirty: true, last: 0, sent: [] as number[], used: Date.now(), timer: undefined as ReturnType<typeof setTimeout> | undefined, link });
   me.current.link = link;
   const host: Host = {
-    fetch: (...a) => fetch(...a), now: Date.now, load: loadSaved, save: writeSaved,
+    fetch: (...a) => fetch(...a), now: Date.now, load: loadSaved, save: writeSaved, hurt: () => hurt.size > 0, healed,
     read: () => live.current.read(), write: (s) => live.current.write(s), settle: () => live.current.settle(), photo: (id) => live.current.photo(id), keepPhotos: (p) => live.current.keepPhotos(p),
   };
   const plan = (ms: number) => { const m = me.current; clearTimeout(m.timer); m.timer = setTimeout(() => go(), ms); };

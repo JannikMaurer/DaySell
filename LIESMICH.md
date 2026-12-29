@@ -97,6 +97,10 @@ Wiederherstellen (z. B. auf einem neuen iPhone) dort **Datei einlesen** und die
 Datei auswählen. Alles kommt zu deinen vorhandenen Daten dazu, nichts wird doppelt. Sicherungen aus älteren Versionen der App funktionieren weiter. Das Budget wird durch das aus der Sicherung ersetzt. Ist die letzte
 Sicherung länger als 30 Tage her, erinnert dich die Übersicht daran.
 
+**Schutz vor Datenverlust:** Die App bittet den Browser, die Einträge dauerhaft zu behalten. Lässt sich ein gespeicherter Teil
+einmal nicht lesen, gilt er nicht als gelöscht: Mit Abgleich kommt er von selbst zurück, sonst weist die App auf die Sicherung hin.
+Fotos bleiben so lange liegen, und der alte Text wird aufgehoben (`src/storage.ts`).
+
 **Mitteilungen:** Eine Web-App kann sich nicht selbst melden, wenn sie zu ist. Deshalb schaut ein kleiner Dienst
 (`mitteilungen/dienst.ts`) auf die Uhr. Er läuft kostenlos im eigenen Konto bei Cloudflare. Einrichten in der App unter
 **Einstellungen → Mitteilungen einrichten**:

@@ -190,6 +190,24 @@ test('Beschädigter Speicher löscht nichts auf den anderen Geräten', async () 
   assert.equal(a.data.items.length, 60); assert.equal(b.data.items.length, 60); assert.equal(b.data.calendar.events.length, 2);
 });
 
+test('Lässt sich nur ein Teil nicht lesen, gilt er nicht als gelöscht', async () => {
+  const was = full(), run = async (hurt: boolean) => {
+    const h = hub(), a = device(h, was), b = device(h), link = (await begin(a.host, TOKEN, false))!, sb = createSync(link, 'bbb', 'iPad', b.host);
+    a.data = { ...a.data, timer: { ...a.data.timer, goal: 45 } };
+    await createSync(link, 'aaa', 'iPhone', a.host)({ changed: true }); await sb({ changed: true });
+    // Neustart: Listen, Timer und Budget sind unlesbar. Die Aufgaben sind in Ordnung, dort ist inzwischen eine dazugekommen und eine weg.
+    const [gone, ...rest] = a.data.tasks; let healed = 0;
+    a.data = { ...a.data, items: [], timer: emptyTimer(), settings: { income: [], fixed: [], env: [] }, tasks: [...rest, newTask({ title: 'Neu' } as never)] };
+    a.host.hurt = () => hurt; a.host.healed = () => { healed++; };
+    await createSync(link, 'aaa', 'iPhone', a.host)({ changed: true }); await sb({ changed: false });
+    assert.equal(view(a.data), view(b.data)); assert.equal(healed, 1); assert.ok(gone && b.data.tasks.some((t) => t.title === 'Neu'));
+    return b.data;
+  };
+  const r = await run(true);
+  assert.equal(r.items.length, was.items.length); assert.equal(r.timer.goal, 45); assert.deepEqual(r.settings, was.settings);
+  assert.equal((await run(false)).items.length, 0, 'ohne den Vermerk ist es ein normales Löschen');
+});
+
 test('Störungen: falscher Zugang, zu viele Anfragen, voller Speicher, gelöschter Abgleich, neuere Version', async () => {
   const h = hub(), a = device(h, full()), kind = async (p: Promise<unknown>) => p.then(() => 'ok', (e: SyncError) => e.kind);
   assert.equal(await kind(begin(a.host, 'github_pat_falsch', false)), 'key');

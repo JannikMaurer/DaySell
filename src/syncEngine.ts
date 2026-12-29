@@ -13,6 +13,7 @@ export type Host = {
   load: () => Promise<Saved | null>; save: (s: Saved) => Promise<unknown>;
   read: () => Shared; /** false, wenn der Speicher voll ist. */ write: (s: Shared) => Promise<boolean>;
   /** Alles bis hierher Eingetragene ist sicher auf dem Gerät. */ settle: () => Promise<boolean>;
+  /** Etwas auf dem Gerät ließ sich beim Start nicht lesen. */ hurt?: () => boolean; /** Alles ist wieder da. */ healed?: () => void;
   photo: (id: string) => string | undefined; keepPhotos: (p: Record<string, string>) => Promise<boolean>;
 };
 
@@ -128,7 +129,7 @@ export function createSync(link: Link, device: string, deviceName: string, host:
     } else {
       const now = flatten(mine), base = Object.keys(saved.base), lost = base.filter((k) => !(k in now)).length;
       // Fehlt beim Start plötzlich fast alles, war der Speicher des Geräts beschädigt. Dann wird nichts gelöscht, sondern wiederhergestellt.
-      const r = stamp(saved.cells, saved.base, now, clock, device, first && lost > 20 && lost > base.length / 2);
+      const r = stamp(saved.cells, saved.base, now, clock, device, first && (!!host.hurt?.() || (lost > 20 && lost > base.length / 2)));
       cells = merge(r.cells, remote).cells; tick = r.clock;
     }
     const next = build(cells, mine), before = texts(flatten(mine)), after = texts(flatten(next));
@@ -137,6 +138,7 @@ export function createSync(link: Link, device: string, deviceName: string, host:
     // Erst die Daten, dann der Vermerk: Bricht es dazwischen ab, wird höchstens etwas noch einmal übertragen.
     const ok = (same || (await host.write(next))) && (await host.settle());
     if (!ok) throw new SyncError('full');
+    if (first) host.healed?.();
     saved = state; first = false;
     await host.save(saved);
   }

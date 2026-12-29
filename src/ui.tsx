@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useDeferredValue, useEffect, useRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
@@ -171,13 +171,15 @@ export function IconButton({ onPress, accessibilityLabel, disabled, children }: 
 }
 
 /** Kleine Aktion: zart rosa hinterlegt. */
-export function TintButton({ label, onPress, style, icon }: BtnProps) {
+export function TintButton({ label, onPress, disabled, style, icon }: BtnProps) {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
+      aria-disabled={!!disabled}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed: p }) => [styles.btn, { height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, p && pressed, style]}
+      style={({ pressed: p }) => [styles.btn, { height: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, p && pressed, disabled && { opacity: 0.45 }, style]}
     >
       <Text numberOfLines={1} style={{ color: t.accent, fontSize: 15, fontWeight: '600' }}>
         {icon ? icon + ' ' : ''}
@@ -277,6 +279,9 @@ export function PageHead({ title, action }: { /** Statt des Namens aus dem Menü
     </View>
   );
 }
+
+/** Lange Listen: Die ersten Zeilen stehen sofort da, der Rest kommt gleich danach, ohne dass das Tippen hakt. */
+export const useRoom = (first: number) => useDeferredValue(Infinity, first);
 
 /** Karten nebeneinander, soweit Platz ist. Jede Karte rückt in die nächste Spalte, so bleiben keine Löcher. */
 export function Grid({ min = 300, max = 3, gap = 14, width, children }: { min?: number; max?: number; gap?: number; /** Verfügbare Breite, sonst die der Seite. */ width?: number; children: React.ReactNode }) {

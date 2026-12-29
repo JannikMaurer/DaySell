@@ -6,7 +6,7 @@ import { clock, relDay, ruleText, shortDay, weekday, type Rule } from './calenda
 import { sortDays } from './habits';
 import { GROUPS, GROUPS_OF, board, isWorkTask, onSide, openNow, type Side, type Task, type TaskDraft, type TaskItem } from './tasks';
 import { type as T } from './theme';
-import { BottomAction, Card, CheckRow, Chip, Choice, DangerButton, Field, Glass, GlassButton, Grid, Headline, Icon, PageHead, PrimaryButton, Screen, Segments, Switch, TAB_SPACE, TintButton, TopBar, useStyles } from './ui';
+import { BottomAction, Card, CheckRow, Chip, Choice, DangerButton, Field, Glass, GlassButton, Grid, Headline, Icon, PageHead, PrimaryButton, Screen, Segments, Switch, TAB_SPACE, TintButton, TopBar, useStyles, useRoom } from './ui';
 import { useShell } from './shellContext';
 import { DateField, RuleFields, TimeGrid } from './when';
 
@@ -35,9 +35,10 @@ function TaskList(p: ListProps & { side: Side | null; group?: string; column?: b
   const used = GROUPS.filter((g) => all.some((x) => x.group === g));
   const filter = group && used.includes(group) ? group : null;
   const b = board(filter ? all.filter((x) => x.group === filter) : all, p.today);
+  const room = useRoom(12);
   const add = () => { if (!text.trim()) return; p.onQuick(text.trim(), filter ?? p.group); setText(''); };
   const hint = about?.hint ?? 'Neues To-Do für heute';
-  const rows = (list: TaskItem[], withDay: boolean) => list.map((i, n) => (
+  const rows = (list: TaskItem[], withDay: boolean) => list.slice(0, room).map((i, n) => (
     <CheckRow key={i.task.id + (i.day ?? '')} line={n > 0} on={i.done} label={i.task.title} star={i.task.prio} sub={taskInfo(i, p.today, withDay)} onCheck={() => p.onToggle(i.task.id, i.day)} onPress={() => p.onOpen(i.task.id)} />
   ));
   const cards = [

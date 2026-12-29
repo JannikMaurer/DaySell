@@ -15,12 +15,12 @@ export type ShopActions = { onAdd: (list: string[]) => void; onStep: (id: string
 function ShopField({ onAdd }: { onAdd: (list: string[]) => void }) {
   const { t } = useStyles();
   const [text, setText] = useState('');
-  const add = () => { const l = things(text); if (!l.length) return; onAdd(l); setText(''); };
+  const none = !things(text).length, add = () => { if (none) return; onAdd(things(text)); setText(''); };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 4 }}>
       <View style={{ flex: 1, minWidth: 0 }}><Field first label="" name="Was fehlt?" value={text} onChange={setText} placeholder="Milch, Eier, Brot" onSubmit={add} maxLength={1000} /></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Auf die Einkaufsliste" onPress={add} style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.btn }, pressed && { opacity: 0.6 }]}>
-        <Icon name="plus" size={21} color={t.btnText} width={2.5} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Auf die Einkaufsliste" aria-disabled={none} disabled={none} onPress={add} style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: none ? t.track : t.btn }, pressed && { opacity: 0.6 }]}>
+        <Icon name="plus" size={21} color={none ? t.muted : t.btnText} width={2.5} />
       </Pressable>
     </View>
   );

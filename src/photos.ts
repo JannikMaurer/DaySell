@@ -21,6 +21,9 @@ export async function dropPhoto(id: string): Promise<boolean> {
   try { const f = file(id); if (f.exists) f.delete(); return true; } catch { return false; }
 }
 
+/** In der App bleibt ohnehin alles. */
+export async function keepStorage(): Promise<void> {}
+
 /** Lässt ein Foto aussuchen. null bei Abbruch, Fehler mit verständlichem Text, wenn es sich nicht öffnen lässt. */
 export async function pickPhoto(): Promise<string | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true });

@@ -7,7 +7,7 @@ import type { Plan } from './plans';
 import { PICS, Picture, WHITE } from './pictures';
 import { SERIF, gradient, type as T } from './theme';
 import { Folder } from './areas';
-import { Bar, BottomAction, Card, Check, Choice, DangerButton, Field, Glass, GlassButton, Grid, Icon, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles } from './ui';
+import { Bar, BottomAction, Card, Check, Choice, DangerButton, Field, Glass, GlassButton, Grid, Icon, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles, useRoom } from './ui';
 import { QuickAdd } from './book';
 import { DateField, dayText } from './when';
 import { useShell } from './shellContext';
@@ -95,6 +95,7 @@ export function ItemsScreen(p: {
       </Glass>
     );
   };
+  const room = useRoom(12);
   // Gelesene Bücher im Regal.
   const per = Math.max(3, Math.floor((inner - 24) / 104)), w = Math.min(92, (inner - 32) / per - 14), shelves = Array.from({ length: Math.ceil(done.length / per) }, (_, r) => done.slice(r * per, r * per + per));
   return (
@@ -121,15 +122,15 @@ export function ItemsScreen(p: {
           </Glass>
         ) : null}
         {!n.all ? <View style={{ alignItems: 'center', paddingTop: 26 }}><Folder id={p.list} width={150} /></View> : null}
-        {now.length ? <>{h2('Lese ich gerade')}<Grid min={300} max={3}>{now.map(row)}</Grid></> : null}
+        {now.length ? <>{h2('Lese ich gerade')}<Grid min={300} max={3}>{now.slice(0, room).map(row)}</Grid></> : null}
         {series.length ? <>{h2('Meine Reihen')}<Grid min={300} max={3}>{series.map((s) => <SeriesCard key={s.key} s={s} photos={p.photos} onOpen={p.onOpen} onTick={p.onTick} />)}</Grid></> : null}
-        {single.length ? <>{h2(p.list === 'buch' ? (series.length ? 'Einzelne Bücher' : 'Will ich lesen') : p.list === 'wunsch' ? 'Das hätte ich gern' : 'Das will ich erleben')}{p.list === 'wunsch' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>{single.map(wish)}</View> : <Grid min={300} max={3}>{single.map(row)}</Grid>}</> : null}
+        {single.length ? <>{h2(p.list === 'buch' ? (series.length ? 'Einzelne Bücher' : 'Will ich lesen') : p.list === 'wunsch' ? 'Das hätte ich gern' : 'Das will ich erleben')}{p.list === 'wunsch' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>{single.slice(0, room).map(wish)}</View> : <Grid min={300} max={3}>{single.slice(0, room).map(row)}</Grid>}</> : null}
         {done.length ? (
           <>
             {h2(L.done)}
             {p.list === 'buch' ? (
               <View style={{ marginTop: 10 }}>
-                {shelves.map((s, r) => (
+                {shelves.slice(0, room).map((s, r) => (
                   <View key={r} style={{ marginBottom: 14 }}>
                     <View style={{ flexDirection: 'row', gap: 14, paddingHorizontal: 12, alignItems: 'flex-end' }}>
                       {s.map((i) => (
@@ -144,7 +145,7 @@ export function ItemsScreen(p: {
                   </View>
                 ))}
               </View>
-            ) : <Grid min={300} max={3}>{done.map(row)}</Grid>}
+            ) : <Grid min={300} max={3}>{done.slice(0, room).map(row)}</Grid>}
           </>
         ) : null}
       </Screen>

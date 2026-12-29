@@ -26,6 +26,11 @@ export async function loadPhotos(): Promise<Record<string, string>> {
 export const savePhoto = (id: string, data: string): Promise<boolean> => run('readwrite', (s) => s.put(data, id)).then(() => true, () => false);
 export const dropPhoto = (id: string): Promise<boolean> => run('readwrite', (s) => s.delete(id)).then(() => true, () => false);
 
+/** Bittet den Browser, die Einträge zu behalten, auch wenn der Platz knapp wird oder die App lange zu war. */
+export async function keepStorage(): Promise<void> {
+  try { if (!(await navigator.storage.persisted())) await navigator.storage.persist(); } catch {}
+}
+
 /** Verkleinert auf höchstens 1200 Punkte Kantenlänge, damit viele Fotos hineinpassen. */
 async function shrink(file: Blob, max = 1200): Promise<string> {
   const url = URL.createObjectURL(file);

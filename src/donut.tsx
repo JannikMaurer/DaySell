@@ -25,8 +25,9 @@ function arc(c: number, r: number, inner: number, a: number, b: number) {
 
 export function Donut({ data, label, size = 176 }: { data: Slice[]; /** Was die Zahl in der Mitte ist. */ label: string; size?: number }) {
   const { t, ink, muted } = useStyles();
-  const [pick, setPick] = useState<string | null>(null);
-  const sum = data.reduce((a, x) => a + x.value, 0), on = data.find((x) => x.id === pick), c = size / 2, r = c - 2, inner = r * 0.66;
+  // Mit der Maus zeigt schon das Darüberfahren einen Teil, ein Klick hält ihn fest.
+  const [pick, setPick] = useState<string | null>(null), [over, setOver] = useState<string | null>(null), shown = over ?? pick;
+  const sum = data.reduce((a, x) => a + x.value, 0), on = data.find((x) => x.id === shown), c = size / 2, r = c - 2, inner = r * 0.66;
   // Schmaler Abstand zwischen den Stücken, bei nur einem ein ganzer Ring.
   const gap = data.length > 1 ? 2.4 / r : 0;
   let at = 0;
@@ -48,7 +49,7 @@ export function Donut({ data, label, size = 176 }: { data: Slice[]; /** Was die 
       </View>
       <View style={{ flexGrow: 1, flexBasis: 260, minWidth: 0 }}>
         {data.map((x) => (
-          <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.name}, ${euro(x.value)}, ${share(x.value)}`} aria-pressed={pick === x.id} onPress={() => setPick(pick === x.id ? null : x.id)} onHoverIn={() => setPick(x.id)} onHoverOut={() => setPick(null)} style={[{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, borderRadius: 12 }, pick === x.id && { backgroundColor: t.tint }]}>
+          <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.name}, ${euro(x.value)}, ${share(x.value)}`} aria-pressed={pick === x.id} onPress={() => setPick(pick === x.id ? null : x.id)} onHoverIn={() => setOver(x.id)} onHoverOut={() => setOver(null)} style={[{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, borderRadius: 12 }, shown === x.id && { backgroundColor: t.tint }]}>
             <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: x.color }} />
             <Text numberOfLines={2} style={[T.body, ink, { flex: 1, minWidth: 0, fontWeight: '600' }]}>{x.name}</Text>
             <Text style={[T.small, muted, T.num]}>{share(x.value)}</Text>

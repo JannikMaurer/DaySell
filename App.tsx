@@ -6,7 +6,7 @@ import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'reac
 import { calc, emptySettings, euro, fmtDate, iso, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
 import { budgetSet, text, type Shared } from './src/sync';
 import { syncLine, useSync } from './src/useSync';
-import { watchStore } from './src/syncStore';
+import { loadLink, watchStore } from './src/syncStore';
 import { SyncScreen } from './src/syncScreen';
 import { doneDays, emptyHabits, isDue, newHabit, putHabit, removeHabit, streak, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
@@ -26,7 +26,7 @@ import { emptyDays, type DayData } from './src/days';
 import { emptyPrefs, type Prefs } from './src/prefs';
 import { groupOf, type SectionId } from './src/sections';
 import type { Target } from './src/search';
-import { CAN_LOAD, dropPhoto, loadJson, loadPhotos, loadPicture, pickPhoto, savePhoto } from './src/photos';
+import { CAN_LOAD, dropPhoto, keepStorage, loadJson, loadPhotos, loadPicture, pickPhoto, savePhoto } from './src/photos';
 import { choices, coverless, findCovers, readHits, coverUrl, searchUrl } from './src/covers';
 import { isRinging, keepAwake, pauseTimer, playChime, playTimer, prepareChime, stopTimer } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
@@ -184,15 +184,17 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     (async () => {
       const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph, it, dy, pr] = await Promise.all([
         store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
-        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(),
+        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(), store.loadHurt(),
       ]);
       live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, name: na, photos: ph, push: live.current.push };
       setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setPrefs(pr);
       setLastBackup(b);
-      if (!s && !na) setFirstRun(true);
-      setSettings(s ?? emptySettings());
+      if (store.broken()) setNotice(loadLink() ? 'Ein Teil deiner Einträge war beschädigt. Der Abgleich holt ihn zurück.' : 'Ein Teil deiner Einträge ließ sich nicht öffnen. Lies bitte unter Einstellungen deine letzte Sicherung ein.');
+      else if (s || na) keepStorage();
+      if (!s && !na && !store.hurt.size) setFirstRun(true);
+      setSettings(s ?? (store.hurt.has('settings') ? { income: [], fixed: [], env: [] } : emptySettings()));
       // Fotos, die zu nichts mehr gehören, belegen nur Platz.
-      for (const id of unusedPhotos(Object.keys(ph), pl, vi, it)) dropPhoto(id);
+      if (!store.hurt.size) for (const id of unusedPhotos(Object.keys(ph), pl, vi, it)) dropPhoto(id);
     })();
   }, []);
 
@@ -285,6 +287,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   // Zweites Fenster derselben App: Der Stand von dort gilt auch hier.
   useEffect(() => watchStore(async () => {
     const [s, m, h, g, c, tk, pl, vi, mo, ti, na, it, dy] = await Promise.all([store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), store.loadItems(), store.loadDays()]);
+    if (store.broken()) return;
     take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy, push: loadPush() ?? undefined });
     const ph = await loadPhotos(); live.current.photos = { ...ph, ...live.current.photos }; setPhotos(live.current.photos);
   }), []);
@@ -464,6 +467,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     ))) return;
     const done = [await keepPhotos(b.photos), await take(combine(shared(), b))];
     if (!done.every(Boolean)) throw new Error(FULL);
+    if (!loadLink()) store.healed();
     if (live.current.name == null) await writeName('');
     setBackupMsg({ text: `Übernommen: ${what}.` });
   };

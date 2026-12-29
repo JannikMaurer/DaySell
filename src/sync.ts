@@ -96,12 +96,15 @@ export function build(cells: Cells, prev: Pick<Shared, 'timer' | 'name'>): Share
 export const wins = (a: Cell, b: Cell | undefined) => !b || a.t > b.t || (a.t === b.t && a.d > b.d);
 export const texts = (f: Flat): Record<string, string> => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, text(v)]));
 
-/** Schreibt auf, was sich seit base geändert hat. Jeder Eintrag bekommt eine eigene Zeit, so bleibt die Reihenfolge erhalten. */
+/** Was auch ohne eigene Einträge da ist. Nach einem Schaden am Speicher zählt es nicht als Änderung. */
+const PLAIN: Record<string, string> = { 'x/show': text(emptyCalendar().show), 'x/remind': text(emptyCalendar().remind), 'x/goal': text(emptyTimer().goal) };
+/** Schreibt auf, was sich seit base geändert hat. Jeder Eintrag bekommt eine eigene Zeit, so bleibt die Reihenfolge erhalten.
+ *  keep: Der Speicher des Geräts war beschädigt. Was fehlt, ist dann nicht gelöscht, sondern kommt zurück. */
 export function stamp(cells: Cells, base: Record<string, string>, now: Flat, clock: number, device: string, keep = false): { cells: Cells; clock: number; count: number } {
   const out = { ...cells };
   let t = clock, count = 0;
   for (const k of Object.keys(now)) {
-    if (text(now[k]) === base[k]) continue;
+    if (text(now[k]) === base[k] || (keep && k in base && text(now[k]) === PLAIN[k])) continue;
     t++; count++;
     out[k] = { t, d: device, c: cells[k]?.c ?? t, v: now[k] };
   }

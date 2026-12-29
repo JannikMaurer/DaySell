@@ -70,7 +70,7 @@ export function TimerScreen(p: {
         <Choice first label="Worauf hast du Lust?" items={data.things.map((x) => ({ id: x, label: x }))} value={what} onChange={setWhat} />
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 10 }}>
           <View style={{ flex: 1 }}><Field first label="" name="Eigene Idee" value={own} onChange={setOwn} placeholder="Eigene Idee" maxLength={40} onSubmit={addOwn} /></View>
-          <TintButton label="Hinzufügen" onPress={addOwn} style={{ height: 46 }} />
+          <TintButton label="Hinzufügen" disabled={!own.trim()} onPress={addOwn} style={{ height: 46 }} />
         </View>
         {what && !THINGS.includes(what) ? <TintButton label={`„${what}“ entfernen`} onPress={() => { p.onChange({ ...data, things: data.things.filter((x) => x !== what) }); setWhat(data.things.find((x) => x !== what) ?? ''); }} style={{ marginTop: 8 }} /> : null}
         <Text style={[muted, { fontSize: 14, fontWeight: '600', marginHorizontal: 4, marginTop: 16, marginBottom: 6 }]}>Wie lange?</Text>
