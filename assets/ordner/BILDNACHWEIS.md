@@ -17,6 +17,7 @@ gelegt und zum Teil rosa eingefärbt.
 | `vision.webp` | Leopard, rosa eingefärbt | [four leopard print coats](https://www.flickr.com/photos/pinkmoose/2924841827) | [Anthony Easton](https://www.flickr.com/people/pinkmoose/) |
 | `lernen.webp` | Dalmatiner | [Cherry @ Sydney, Australia](https://www.flickr.com/photos/timparkinson/104222040) | [Tim Parkinson](https://www.flickr.com/people/timparkinson/) |
 | `listen.webp` | Schneeleopard | [Snow Leopard](https://www.flickr.com/photos/31064702@N05/21392583365) | [Dawn Huczek](https://www.flickr.com/people/31064702@N05/) |
+| `assets/icon.png`, `public/logo-*.png` (App-Logo) | Leopard, rosa eingefärbt | [African leopard, Panthera pardus pardus, near Lake Panic, Kruger National Park, South Africa](https://www.flickr.com/photos/dkeats/19448805970) | [Derek Keats](https://www.flickr.com/people/dkeats/) |
 
 ## Fotos von Unsplash
 
