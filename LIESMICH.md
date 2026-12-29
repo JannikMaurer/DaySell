@@ -32,7 +32,8 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Reisen:** mit Titelbild, Countdown, Packliste, eigenen Fotos und Reisebudget. Die Kosten einer Reise zählen nur
   dort, nicht im Monatsbudget.
 - **Bucketlist, Wunschliste, Buchliste:** Einträge abhaken, mit Bild, Link und Notiz, Wünsche mit Preis, Bücher mit
-  Autor und Sternen. „Mehrere auf einmal“ übernimmt eine eingefügte Liste, zum Beispiel aus den Notizen.
+  Autor, Sternen und Reihe. „Mehrere auf einmal“ übernimmt eine eingefügte Liste, zum Beispiel aus den Notizen,
+  bei Büchern samt Reihen und Haken.
 - **Vision Board, Ziele, Projekte, Lernen, Challenges, Listen und Gewohnheiten.**
 - **Sicherung:** alles zusammen, auch Fotos, als eine Datei speichern und wieder einlesen.
 

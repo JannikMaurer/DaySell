@@ -34,7 +34,7 @@ export function find(query: string, p: Pool): { group: string; hits: Hit[] }[] {
     const step = x.steps.find((s) => is(s.text));
     return is(x.title, x.note, KINDS[x.kind].tag) || step ? [{ key: 'p' + x.id, label: x.title, sub: step && !is(x.title) ? `${KINDS[x.kind].tag}, ${step.text}` : KINDS[x.kind].tag, icon: icon[x.kind], target: { to: 'plan', id: x.id } }] : [];
   }));
-  for (const list of ['buch', 'wunsch', 'bucket'] as const) add(LISTS[list].title, p.items.filter((x) => x.list === list && is(x.title, x.by, x.note)).map((x) => ({ key: 'i' + x.id, label: x.title, sub: [x.by, x.price ? euro(x.price) : '', x.state === 2 ? LISTS[list].done : ''].filter(Boolean).join(', '), icon: list === 'buch' ? 'book' : list === 'wunsch' ? 'gift' : 'star', target: { to: 'item', id: x.id } })));
+  for (const list of ['buch', 'wunsch', 'bucket'] as const) add(LISTS[list].title, p.items.filter((x) => x.list === list && is(x.title, x.by, x.series, x.note)).map((x) => ({ key: 'i' + x.id, label: x.title, sub: [x.by, x.series, x.price ? euro(x.price) : '', x.state === 2 ? LISTS[list].done : ''].filter(Boolean).join(', '), icon: list === 'buch' ? 'book' : list === 'wunsch' ? 'gift' : 'star', target: { to: 'item', id: x.id } })));
   add('Gewohnheiten und Sparziele', [
     ...p.habits.habits.filter((x) => is(x.name)).map((x): Hit => ({ key: 'h' + x.id, label: x.name, sub: 'Gewohnheit', icon: 'habits', target: { to: 'habit', id: x.id } })),
     ...p.goals.filter((x) => is(x.name)).map((x): Hit => ({ key: 'g' + x.id, label: x.name, sub: `Sparziel, ${euro(x.target)}`, icon: 'coin', target: { to: 'goal', id: x.id } })),

@@ -17,7 +17,7 @@ import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, togg
 import { billsIn, emptyMoney, leftOn, ratesPerMonth, togglePaid, type MoneyData } from './src/money';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
-import { LISTS, newItem, split as splitItem, tick, type Item, type ListId } from './src/collection';
+import { LISTS, newItem, seriesOf, split as splitItem, takeOver, tick, type Item, type ListId } from './src/collection';
 import { emptyDays, mergeDays, type DayData } from './src/days';
 import { emptyPrefs, type Prefs } from './src/prefs';
 import { groupOf, type SectionId } from './src/sections';
@@ -604,7 +604,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onNew={() => push({ n: 'item', list: top.list })}
             onQuick={(text) => writeItems((l) => [...l, newItem({ list: top.list, ...splitItem(top.list, text) })])}
             onTick={(id) => writeItems((l) => tick(l, id, today))}
-            onImport={(rows) => writeItems((l) => [...l, ...rows.map(({ done: d, ...x }) => newItem({ list: top.list, ...x, state: d ? 2 : 0 }))])}
+            onImport={(rows) => writeItems((l) => takeOver(l, top.list, rows).items)}
           />
         );
       case 'item': {
@@ -614,6 +614,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           <ItemEditScreen
             list={top.list}
             item={old}
+            series={top.list === 'buch' ? seriesOf(items) : []}
             photos={photos}
             today={today}
             onPhoto={addPhoto}

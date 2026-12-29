@@ -1,13 +1,13 @@
 // Bucketlist, Wunschliste und Buchliste.
 import React, { useMemo, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, cents, eur, euro, plural } from './logic';
-import { LISTS, STATES, asLines, emptyItem, fresh, readLines, setState, sortItems, sums, webLink, type Item, type ItemDraft, type ListId } from './collection';
+import { LISTS, STATES, asLines, emptyItem, readLines, seriesOf, setState, sortItems, sums, takeOver, webLink, type Item, type ItemDraft, type Line, type ListId, type Series } from './collection';
 import type { Plan } from './plans';
 import { PICS, Picture, WHITE } from './pictures';
 import { SERIF, gradient, type as T } from './theme';
 import { Folder } from './areas';
-import { BottomAction, Card, Check, Choice, DangerButton, Field, Glass, GlassButton, Grid, Icon, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles } from './ui';
+import { Bar, BottomAction, Card, Check, Choice, DangerButton, Field, Glass, GlassButton, Grid, Icon, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles } from './ui';
 import { QuickAdd } from './book';
 import { DateField, dayText } from './when';
 import { useShell } from './shellContext';
@@ -36,12 +36,13 @@ const Stars = ({ n, size = 14 }: { n: number; size?: number }) => { const { t } 
 
 export function ItemsScreen(p: {
   list: ListId; items: Item[]; /** Eigene Listen, aus denen sich etwas übernehmen lässt. */ lists: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode;
-  onBack: () => void; onOpen: (id: string) => void; onNew: () => void; onQuick: (text: string) => void; onTick: (id: string) => void; onImport: (rows: ReturnType<typeof readLines>) => void;
+  onBack: () => void; onOpen: (id: string) => void; onNew: () => void; onQuick: (text: string) => void; onTick: (id: string) => void; onImport: (rows: Line[]) => void;
 }) {
   const { t, ink, muted } = useStyles(), { inner } = useShell(), L = LISTS[p.list];
   const [many, setMany] = useState(false);
   const all = useMemo(() => sortItems(p.items, p.list), [p.items, p.list]), n = sums(p.items, p.list, p.today);
   const open = all.filter((i) => i.state === 0), now = all.filter((i) => i.state === 1), done = all.filter((i) => i.state === 2);
+  const series = useMemo(() => (p.list === 'buch' ? seriesOf(p.items) : []), [p.items, p.list]), single = open.filter((i) => !i.series.trim() || p.list !== 'buch');
   const year = p.today.slice(0, 4);
   let head: string, sub: string;
   if (!n.all) { head = L.empty; sub = L.hint; }
@@ -50,7 +51,7 @@ export function ItemsScreen(p: {
   else { head = `${n.done} von ${n.all} erlebt.`; sub = n.open ? 'Was kommt als Nächstes?' : 'Zeit für neue Träume!'; }
 
   const h2 = (text: string) => <Text accessibilityRole="header" style={[T.h1, ink, { fontSize: 22, lineHeight: 28, marginTop: 22, marginBottom: 2, marginHorizontal: 6 }]}>{text}</Text>;
-  const info = (i: Item) => [i.by, i.price ? euro(i.price) : '', i.state === 2 && i.doneAt ? `${L.done} am ${dayText(i.doneAt, p.today)}` : ''].filter(Boolean).join(', ');
+  const info = (i: Item) => [i.by, i.series, i.price ? euro(i.price) : '', i.state === 2 && i.doneAt ? `${L.done} am ${dayText(i.doneAt, p.today)}` : ''].filter(Boolean).join(', ');
   const row = (i: Item) => {
     const photo = i.img ? p.photos[i.img] : undefined, reading = i.state === 1;
     return (
@@ -106,7 +107,8 @@ export function ItemsScreen(p: {
         </View>
         {!n.all ? <View style={{ alignItems: 'center', paddingTop: 26 }}><Folder id={p.list} width={150} /></View> : null}
         {now.length ? <>{h2('Lese ich gerade')}<Grid min={300} max={3}>{now.map(row)}</Grid></> : null}
-        {open.length ? <>{h2(p.list === 'buch' ? 'Will ich lesen' : p.list === 'wunsch' ? 'Das hätte ich gern' : 'Das will ich erleben')}{p.list === 'wunsch' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>{open.map(wish)}</View> : <Grid min={300} max={3}>{open.map(row)}</Grid>}</> : null}
+        {series.length ? <>{h2('Meine Reihen')}<Grid min={300} max={3}>{series.map((s) => <SeriesCard key={s.key} s={s} photos={p.photos} onOpen={p.onOpen} onTick={p.onTick} />)}</Grid></> : null}
+        {single.length ? <>{h2(p.list === 'buch' ? (series.length ? 'Einzelne Bücher' : 'Will ich lesen') : p.list === 'wunsch' ? 'Das hätte ich gern' : 'Das will ich erleben')}{p.list === 'wunsch' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 }}>{single.map(wish)}</View> : <Grid min={300} max={3}>{single.map(row)}</Grid>}</> : null}
         {done.length ? (
           <>
             {h2(L.done)}
@@ -137,33 +139,79 @@ export function ItemsScreen(p: {
   );
 }
 
+// Auf- oder zugeklappt bleibt, solange die App offen ist.
+const folds = new Map<string, boolean>();
+/** Eine Buchreihe zum Aufklappen. Angefangene Reihen sind von selbst offen. */
+function SeriesCard({ s, photos, onOpen, onTick }: { s: Series; photos: Record<string, string>; onOpen: (id: string) => void; onTick: (id: string) => void }) {
+  const { t, ink, muted } = useStyles();
+  const all = s.books.length, next = s.books.find((b) => b.state === 1) ?? s.books.find((b) => b.state === 0) ?? s.books[0];
+  const [open, setOpen] = useState(() => folds.get(s.key) ?? ((s.done > 0 && s.done < all) || s.books.some((b) => b.state === 1)));
+  const state = s.done === all ? (all === 1 ? 'Gelesen' : `Alle ${all} gelesen`) : `${s.done} von ${all} gelesen`;
+  return (
+    <Glass radius={22} style={{ marginTop: 10 }}>
+      <Pressable role="button" aria-expanded={open} accessibilityLabel={[s.name, s.by, state].filter(Boolean).join(', ')} onPress={() => { folds.set(s.key, !open); setOpen(!open); }} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingLeft: 12, paddingRight: 14, paddingVertical: 10 }, pressed && { opacity: 0.6 }]}>
+        <BookCover item={next} photo={next.img ? photos[next.img] : undefined} width={44} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[T.body, ink, { fontSize: 16, fontWeight: '700' }]}>{s.name}</Text>
+          {s.by ? <Text style={[T.small, muted, { fontSize: 14 }]}>{s.by}</Text> : null}
+          <Text style={[T.small, T.num, s.done === all ? { color: t.accent } : ink, { fontWeight: '600', marginBottom: 2 }]}>{state}</Text>
+          <Bar pct={(s.done / all) * 100} />
+        </View>
+        <View style={open && { transform: [{ rotate: '180deg' }] }}><Icon name="down" size={20} color={t.muted} /></View>
+      </Pressable>
+      {open ? s.books.map((b) => (
+        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 16, paddingRight: 6, minHeight: 48, borderTopWidth: 1, borderTopColor: t.track }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${b.title} öffnen`} onPress={() => onOpen(b.id)} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 46, justifyContent: 'center', paddingVertical: 4 }, pressed && { opacity: 0.6 }]}>
+            <Text style={[T.body, ink, b.state === 2 && { opacity: 0.75 }]}>{b.title}</Text>
+            {b.state === 1 ? <Text style={[T.small, { color: t.accent, fontWeight: '700' }]}>Lese ich gerade</Text> : null}
+          </Pressable>
+          <Stars n={b.stars} size={11} />
+          <Check on={b.state === 2} label={`${b.title} gelesen`} onPress={() => onTick(b.id)} />
+        </View>
+      )) : null}
+    </Glass>
+  );
+}
+
 /** Eine Liste aus den Notizen einfügen oder eine eigene Liste übernehmen. */
-function ManySheet(p: { list: ListId; items: Item[]; lists: Plan[]; onImport: (rows: ReturnType<typeof readLines>) => void; onClose: () => void }) {
+function ManySheet(p: { list: ListId; items: Item[]; lists: Plan[]; onImport: (rows: Line[]) => void; onClose: () => void }) {
   const { ink, muted } = useStyles(), L = LISTS[p.list];
-  const [text, setText] = useState('');
-  const rows = useMemo(() => readLines(p.list, text), [p.list, text]), add = fresh(p.items, p.list, rows), done = add.filter((r) => r.done).length, twice = rows.length - add.length;
+  const [text, setText] = useState(''), [note, setNote] = useState('');
+  const rows = useMemo(() => readLines(p.list, text), [p.list, text]), { added: add, filled } = useMemo(() => takeOver(p.items, p.list, rows), [p.items, p.list, rows]);
+  const done = add.filter((r) => r.done).length, twice = rows.length - add.length, names = [...new Set(add.map((r) => r.series).filter(Boolean))], loose = add.filter((r) => !r.series).length;
+  const clip = Platform.OS === 'web' && typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const paste = () => { setNote(''); navigator.clipboard.readText().then((v) => { if (v.trim()) setText(v.slice(0, 20000)); else setNote('In der Zwischenablage steht noch kein Text.'); }, () => setNote('Das hat nicht geklappt. Tippe lange in das Feld und wähle „Einfügen“.')); };
   const own = p.lists.filter((x) => x.kind === 'liste' && x.steps.length);
   return (
-    <Sheet title="Mehrere auf einmal" text={`Kopiere deine Liste zum Beispiel aus den Notizen und füge sie hier ein. Jede Zeile wird ein Eintrag. Was dort abgehakt ist, gilt als ${L.tick}.`} onClose={p.onClose}>
+    <Sheet title="Mehrere auf einmal" text={`Kopiere deine Liste zum Beispiel aus den Notizen und füge sie hier ein. Jede Zeile wird ein Eintrag. Was dort abgehakt ist, gilt als ${L.tick}.${p.list === 'buch' ? ' Steht über den Büchern der Name der Reihe, bleiben sie zusammen.' : ''}`} onClose={p.onClose}>
       <Field first label="" name="Deine Liste" value={text} onChange={setText} multiline maxLength={20000} placeholder={L.paste} />
+      {clip && !text.trim() ? <TintButton label="Kopierte Liste einfügen" onPress={paste} style={{ height: 48 }} /> : null}
+      {note ? <Text accessibilityRole="alert" style={[T.small, ink, { marginHorizontal: 4 }]}>{note}</Text> : null}
       {own.length && !text.trim() ? (
         <View style={{ gap: 8 }}>
           <Text style={[T.small, muted, { fontWeight: '700', marginHorizontal: 4 }]}>Oder aus deinen Listen</Text>
           {own.slice(0, 6).map((x) => <TintButton key={x.id} label={`${x.title} (${x.steps.length})`} onPress={() => setText(asLines(x.steps))} />)}
         </View>
       ) : null}
-      {rows.length ? <Text accessibilityLiveRegion="polite" style={[T.body, ink, { marginHorizontal: 4, fontWeight: '600' }]}>{[`${plural(add.length, 'neuer Eintrag', 'neue Einträge')}`, done ? `${done} davon ${L.tick}` : '', twice ? `${twice} ${twice === 1 ? 'steht' : 'stehen'} schon da` : ''].filter(Boolean).join(', ')}.</Text> : null}
-      <PrimaryButton label={add.length ? `${add.length} übernehmen` : 'Übernehmen'} disabled={!add.length} onPress={() => { p.onImport(add); p.onClose(); }} />
+      {rows.length ? <Text accessibilityLiveRegion="polite" style={[T.body, ink, { marginHorizontal: 4, fontWeight: '600' }]}>{[`${plural(add.length, 'neuer Eintrag', 'neue Einträge')}${names.length ? ` in ${plural(names.length, 'Reihe', 'Reihen')}` : ''}`, done ? `${done} davon ${L.tick}` : '', twice ? `${twice} ${twice === 1 ? 'steht' : 'stehen'} schon da` : '', filled ? `${filled} ${filled === 1 ? 'wird' : 'werden'} ergänzt` : ''].filter(Boolean).join(', ')}.</Text> : null}
+      {names.length ? (
+        <View style={{ marginHorizontal: 4, gap: 3 }}>
+          {names.slice(0, 5).map((s) => { const own = add.filter((r) => r.series === s), n = own.filter((r) => r.done).length; return <Text key={s} numberOfLines={1} style={[T.small, muted]}>{s}: {plural(own.length, 'Buch', 'Bücher')}{n ? `, ${n} gelesen` : ''}</Text>; })}
+          {names.length > 5 || loose ? <Text style={[T.small, muted]}>{[names.length > 5 ? `${plural(names.length - 5, 'weitere Reihe', 'weitere Reihen')}` : '', loose ? `${plural(loose, 'einzelnes Buch', 'einzelne Bücher')}` : ''].filter(Boolean).join(' und ')}</Text> : null}
+        </View>
+      ) : null}
+      <PrimaryButton label={add.length ? `${add.length} übernehmen` : filled ? `${filled} ergänzen` : 'Übernehmen'} disabled={!add.length && !filled} onPress={() => { p.onImport(rows); p.onClose(); }} />
       <GlassButton label="Abbrechen" onPress={p.onClose} />
     </Sheet>
   );
 }
 
-export function ItemEditScreen(p: { list: ListId; item?: Item; photos: Record<string, string>; today: string; onPhoto: () => Promise<string | null>; onCancel: () => void; onSave: (d: ItemDraft) => void; onDelete?: () => void }) {
+export function ItemEditScreen(p: { list: ListId; item?: Item; /** Vorhandene Reihen zum Übernehmen. */ series: Series[]; photos: Record<string, string>; today: string; onPhoto: () => Promise<string | null>; onCancel: () => void; onSave: (d: ItemDraft) => void; onDelete?: () => void }) {
   const { t, ink, muted, red } = useStyles(), L = LISTS[p.list];
   const [d, setD] = useState<ItemDraft>(() => { const { id: _, t: __, ...rest } = p.item ?? { ...emptyItem(p.list), id: '', t: '' }; return rest; });
   const [price, setPrice] = useState(p.item?.price ? eur(p.item.price) : '');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''), [part, setPart] = useState(p.item?.part ? String(p.item.part) : '');
+  const like = d.series.trim().toLowerCase(), offer = like && !p.series.some((s) => s.key === like) ? p.series.filter((s) => s.key.includes(like)).slice(0, 3) : [];
   const set = (x: Partial<ItemDraft>) => setD((o) => ({ ...o, ...x }));
   const c = cents(price), bad = c < 0 || c > MAX_CENTS, url = webLink(d.link), badLink = !!d.link.trim() && !url, ok = !!d.title.trim() && !bad;
   const pick = () => { setErr(''); p.onPhoto().then((img) => { if (img) set({ img }); }).catch((e) => setErr(e instanceof Error ? e.message : 'Das Foto ließ sich nicht laden.')); };
@@ -176,6 +224,9 @@ export function ItemEditScreen(p: { list: ListId; item?: Item; photos: Record<st
         <Card>
           <Field first label={L.ask} name="Titel" value={d.title} onChange={(title) => set({ title })} placeholder={L.sample} />
           {p.list === 'buch' ? <Field label="Von wem?" name="Autor" value={d.by} onChange={(by) => set({ by })} placeholder="Autor oder Autorin" /> : null}
+          {p.list === 'buch' ? <Field label="Reihe" value={d.series} onChange={(series) => set({ series })} placeholder="Nur, wenn es zu einer gehört" /> : null}
+          {offer.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{offer.map((s) => <TintButton key={s.key} label={s.name} onPress={() => set({ series: s.name, ...(d.by.trim() ? {} : { by: s.by }) })} />)}</View> : null}
+          {p.list === 'buch' && like ? <Field label="Platz in der Reihe" value={part} onChange={(v) => setPart(v.replace(/\D/g, '').slice(0, 3))} placeholder="Am Ende" money /> : null}
           {p.list === 'wunsch' ? <Field label="Preis" value={price} onChange={setPrice} placeholder="0 €" money bad={bad} hint={bad ? 'Bitte prüfe den Betrag.' : undefined} /> : null}
           {p.list !== 'buch' ? <Field label="Link" value={d.link} onChange={(link) => set({ link })} placeholder="z. B. Seite des Shops" maxLength={2000} bad={badLink} hint={badLink ? 'Das sieht nicht nach einer Internetadresse aus.' : undefined} /> : null}
           {url && p.list !== 'buch' ? <TintButton label="Link öffnen" onPress={() => { Linking.openURL(url).catch(() => {}); }} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
@@ -208,7 +259,7 @@ export function ItemEditScreen(p: { list: ListId; item?: Item; photos: Record<st
         {p.onDelete ? <DangerButton label={`${L.one} löschen`} onPress={p.onDelete} /> : null}
         {ok ? null : <Text style={[T.small, ink, { margin: 12 }]}>{bad ? '' : 'Es fehlt noch der Titel.'}</Text>}
       </Screen>
-      <BottomAction><PrimaryButton label={p.item ? 'Änderung speichern' : L.add} solid disabled={!ok} onPress={() => ok && p.onSave({ ...d, title: d.title.trim(), by: d.by.trim(), note: d.note.trim(), link: d.link.trim(), price: p.list === 'wunsch' ? c : 0 })} /></BottomAction>
+      <BottomAction><PrimaryButton label={p.item ? 'Änderung speichern' : L.add} solid disabled={!ok} onPress={() => ok && p.onSave({ ...d, title: d.title.trim(), by: d.by.trim(), series: p.list === 'buch' ? d.series.trim() : '', part: p.list === 'buch' && like ? +part || 0 : 0, note: d.note.trim(), link: d.link.trim(), price: p.list === 'wunsch' ? c : 0 })} /></BottomAction>
     </View>
   );
 }

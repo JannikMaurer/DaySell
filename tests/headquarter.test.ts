@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { asLines, cleanItems, fresh, newItem, readLines, setState, sortItems, split, sums, tick, webLink, type Item } from '../src/collection';
+import { asLines, cleanItems, newItem, readLines, seriesOf, setState, sortItems, split, sums, takeOver, tick, webLink, type Item } from '../src/collection';
 import { cleanDays, emptyDays, mergeDays, noteOf, setNote, setWeek, tickTop, tops, until, weekOf, writeTop } from '../src/days';
 import { cleanPrefs, emptyPrefs } from '../src/prefs';
 import { CLOSED, GROUPS, SECTIONS, groupOf, planerName, sectionById } from '../src/sections';
@@ -33,9 +33,40 @@ test('Listen: Text aus den Notizen, mit Haken, Punkten und Doppelten', () => {
   assert.deepEqual(r.map((x) => [x.title, x.done]), [['Momo', true], ['Krabat', true], ['Tintenherz', false], ['Emil', true], ['Ronja', true], ['1984', false], ['Sofies Welt', false]]);
   assert.equal(r[2].by, 'Cornelia Funke');
   const own = [item('buch', 'momo', { by: 'michael ende' })];
-  assert.deepEqual(fresh(own, 'buch', r).map((x) => x.title).slice(0, 2), ['Krabat', 'Tintenherz']);
-  assert.equal(fresh([item('bucket', 'Krabat')], 'buch', r).length, 7);
+  assert.deepEqual(takeOver(own, 'buch', r).added.map((x) => x.title).slice(0, 2), ['Krabat', 'Tintenherz']);
+  assert.equal(takeOver([item('bucket', 'Krabat')], 'buch', r).added.length, 7);
   assert.deepEqual(readLines('buch', asLines([{ text: 'Krabat', done: true }, { text: '1984', done: false }])).map((x) => [x.title, x.done]), [['Krabat', true], ['1984', false]]);
+});
+
+const REIHEN = 'Meine Bücher 📚\nDie Nordsaga (Ida Beispiel)\n\t✓\tErster Sturm\n\t✓\tZweiter Sturm \n\t◦\tLetzter Sturm\n\nMondreihe\n\t◦\tHalbmond (2)\n\t◦\tNeumond (1)\n\n\t◦\tEinzelband (jeder hier liest das)\n\t◦\tletzter sturm\n\t✓\tHalbmond\n\t◦\t(Station 7)\n\t◦\tMomo (Michael Ende)\n\t◦\tAtlas (Illustrierte Ausgabe)';
+test('Bücher: Reihen mit Autor kommen aus den Notizen, Doppeltes wird eins', () => {
+  const r = readLines('buch', REIHEN);
+  assert.deepEqual(r.map((x) => [x.title, x.by, x.series, x.part, x.done]), [
+    ['Erster Sturm', 'Ida Beispiel', 'Die Nordsaga', 1, true], ['Zweiter Sturm', 'Ida Beispiel', 'Die Nordsaga', 2, true], ['Letzter Sturm', 'Ida Beispiel', 'Die Nordsaga', 3, false],
+    ['Halbmond', '', 'Mondreihe', 2, true], ['Neumond', '', 'Mondreihe', 1, false],
+    ['Einzelband', '', '', 0, false], ['Station 7', '', '', 0, false], ['Momo', 'Michael Ende', '', 0, false], ['Atlas (Illustrierte Ausgabe)', '', '', 0, false],
+  ]);
+  assert.equal(r[5].note, 'Jeder hier liest das');
+  // Alles gelesen, aber eingerückt: die Zeile darüber ist trotzdem die Reihe.
+  assert.deepEqual(readLines('buch', 'Trio – Ida Beispiel\n\t✓\tEins\n\t✓\tZwei').map((x) => [x.title, x.by, x.series]), [['Eins', 'Ida Beispiel', 'Trio'], ['Zwei', 'Ida Beispiel', 'Trio']]);
+  // Nur Gelesenes markiert: keine Reihen.
+  assert.deepEqual(readLines('buch', '1984\n✓ Krabat\nMomo').map((x) => [x.title, x.series]), [['1984', ''], ['Krabat', ''], ['Momo', '']]);
+  assert.deepEqual(readLines('wunsch', 'Technik\n- Kopfhörer 89,90').map((x) => [x.title, x.price, x.series]), [['Technik', 0, ''], ['Kopfhörer', 8990, '']]);
+});
+
+test('Bücher: Übernehmen ergänzt Vorhandenes, Reihen sind nach Platz sortiert', () => {
+  const r = readLines('buch', REIHEN), own = [item('buch', 'Neumond', { id: 'n', stars: 4 }), item('buch', 'zweiter sturm', { id: 'z', state: 2, doneAt: '2026-05-01', by: 'Ida Beispiel' })];
+  const x = takeOver(own, 'buch', r);
+  assert.deepEqual([x.items.length, x.added.length, x.filled], [9, 7, 2]);
+  assert.deepEqual([x.items[0].stars, x.items[0].series, x.items[1].doneAt, x.items[1].title], [4, 'Mondreihe', '2026-05-01', 'zweiter sturm']);
+  assert.deepEqual(own[0].series, '');
+  const again = takeOver(x.items, 'buch', r);
+  assert.deepEqual([again.items.length, again.added.length, again.filled], [9, 0, 0]);
+  const s = seriesOf(x.items);
+  assert.deepEqual(s.map((y) => [y.name, y.by, y.done, y.books.map((b) => b.title)]), [['Mondreihe', '', 1, ['Neumond', 'Halbmond']], ['Die Nordsaga', 'Ida Beispiel', 2, ['Erster Sturm', 'zweiter sturm', 'Letzter Sturm']]]);
+  assert.deepEqual(cleanItems(JSON.parse(JSON.stringify(x.items))), x.items);
+  assert.deepEqual(cleanItems([{ id: 'a', list: 'buch', title: 'Alt' }]).map((i) => [i.series, i.part]), [['', 0]]);
+  assert.equal(x.items.find((i) => i.title === 'Halbmond')!.doneAt, null);
 });
 
 test('Listen: Abhaken merkt sich den Tag, Summen und Reihenfolge stimmen', () => {
