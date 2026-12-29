@@ -34,12 +34,17 @@ export function BookCover({ item, width, photo }: { item: Pick<Item, 'title' | '
 }
 const Stars = ({ n, size = 14 }: { n: number; size?: number }) => { const { t } = useStyles(); return n ? <View aria-hidden style={{ flexDirection: 'row', gap: 1 }}>{Array.from({ length: n }, (_, i) => <Icon key={i} name="star" size={size} color={t.accent} width={2.4} />)}</View> : null; };
 
+/** null: nichts zu melden. Sonst der Fortschritt oder das Ergebnis der Cover-Suche. */
+export type CoverState = { all: number; done: number } | { text: string } | null;
+
 export function ItemsScreen(p: {
   list: ListId; items: Item[]; /** Eigene Listen, aus denen sich etwas übernehmen lässt. */ lists: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode;
   onBack: () => void; onOpen: (id: string) => void; onNew: () => void; onQuick: (text: string) => void; onTick: (id: string) => void; onImport: (rows: Line[]) => void;
+  covers: CoverState; onCovers?: () => void; onStopCovers: () => void;
 }) {
   const { t, ink, muted } = useStyles(), { inner } = useShell(), L = LISTS[p.list];
-  const [many, setMany] = useState(false);
+  const [many, setMany] = useState(false), [ask, setAsk] = useState(false);
+  const bare = p.onCovers ? p.items.filter((i) => i.list === p.list && !i.img).length : 0, busy = !!p.covers && 'all' in p.covers;
   const all = useMemo(() => sortItems(p.items, p.list), [p.items, p.list]), n = sums(p.items, p.list, p.today);
   const open = all.filter((i) => i.state === 0), now = all.filter((i) => i.state === 1), done = all.filter((i) => i.state === 2);
   const series = useMemo(() => (p.list === 'buch' ? seriesOf(p.items) : []), [p.items, p.list]), single = open.filter((i) => !i.series.trim() || p.list !== 'buch');
@@ -104,7 +109,17 @@ export function ItemsScreen(p: {
         <View style={{ flexDirection: inner >= 560 ? 'row' : 'column', gap: 8, marginTop: 14 }}>
           <View style={{ flex: inner >= 560 ? 1 : undefined, minWidth: 0 }}><QuickAdd label={L.quick} placeholder={L.quick} onAdd={p.onQuick} /></View>
           <TintButton label="Mehrere auf einmal" onPress={() => setMany(true)} style={{ height: 48 }} />
+          {bare && !busy ? <TintButton label={`Cover holen (${bare})`} onPress={() => setAsk(true)} style={{ height: 48 }} /> : null}
         </View>
+        {p.onCovers && p.covers ? (
+          <Glass radius={22} style={{ marginTop: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Text accessibilityLiveRegion="polite" style={[T.body, ink, T.num, { flex: 1, fontWeight: '600' }]}>{'text' in p.covers ? p.covers.text : `Cover werden geholt: ${p.covers.done} von ${p.covers.all}`}</Text>
+              <TintButton label={busy ? 'Anhalten' : 'Ok'} onPress={p.onStopCovers} />
+            </View>
+            {'all' in p.covers ? <Bar pct={(p.covers.done / p.covers.all) * 100} /> : null}
+          </Glass>
+        ) : null}
         {!n.all ? <View style={{ alignItems: 'center', paddingTop: 26 }}><Folder id={p.list} width={150} /></View> : null}
         {now.length ? <>{h2('Lese ich gerade')}<Grid min={300} max={3}>{now.map(row)}</Grid></> : null}
         {series.length ? <>{h2('Meine Reihen')}<Grid min={300} max={3}>{series.map((s) => <SeriesCard key={s.key} s={s} photos={p.photos} onOpen={p.onOpen} onTick={p.onTick} />)}</Grid></> : null}
@@ -134,6 +149,12 @@ export function ItemsScreen(p: {
         ) : null}
       </Screen>
       <BottomAction><PrimaryButton label={L.add} onPress={p.onNew} /></BottomAction>
+      {ask ? (
+        <Sheet title="Cover holen" text={`Die App sucht für ${plural(bare, 'Buch', 'Bücher')} das Cover bei Open Library, einer freien Bibliothek im Internet. Dafür schickt sie nur Titel und Autor dorthin. Die Bilder werden auf diesem Gerät gespeichert und sind dann auch ohne Internet da.`} onClose={() => setAsk(false)}>
+          <PrimaryButton label={`${bare} suchen`} onPress={() => { setAsk(false); p.onCovers?.(); }} />
+          <GlassButton label="Abbrechen" onPress={() => setAsk(false)} />
+        </Sheet>
+      ) : null}
       {many ? <ManySheet {...p} onClose={() => setMany(false)} /> : null}
     </View>
   );
@@ -144,6 +165,7 @@ const folds = new Map<string, boolean>();
 /** Eine Buchreihe zum Aufklappen. Angefangene Reihen sind von selbst offen. */
 function SeriesCard({ s, photos, onOpen, onTick }: { s: Series; photos: Record<string, string>; onOpen: (id: string) => void; onTick: (id: string) => void }) {
   const { t, ink, muted } = useStyles();
+  const pics = s.books.some((b) => b.img && photos[b.img]);
   const all = s.books.length, next = s.books.find((b) => b.state === 1) ?? s.books.find((b) => b.state === 0) ?? s.books[0];
   const [open, setOpen] = useState(() => folds.get(s.key) ?? ((s.done > 0 && s.done < all) || s.books.some((b) => b.state === 1)));
   const state = s.done === all ? (all === 1 ? 'Gelesen' : `Alle ${all} gelesen`) : `${s.done} von ${all} gelesen`;
@@ -160,10 +182,13 @@ function SeriesCard({ s, photos, onOpen, onTick }: { s: Series; photos: Record<s
         <View style={open && { transform: [{ rotate: '180deg' }] }}><Icon name="down" size={20} color={t.muted} /></View>
       </Pressable>
       {open ? s.books.map((b) => (
-        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 16, paddingRight: 6, minHeight: 48, borderTopWidth: 1, borderTopColor: t.track }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${b.title} öffnen`} onPress={() => onOpen(b.id)} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 46, justifyContent: 'center', paddingVertical: 4 }, pressed && { opacity: 0.6 }]}>
-            <Text style={[T.body, ink, b.state === 2 && { opacity: 0.75 }]}>{b.title}</Text>
-            {b.state === 1 ? <Text style={[T.small, { color: t.accent, fontWeight: '700' }]}>Lese ich gerade</Text> : null}
+        <View key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginLeft: 16, paddingRight: 6, minHeight: 48, borderTopWidth: 1, borderTopColor: t.track }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${b.title} öffnen`} onPress={() => onOpen(b.id)} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: pics ? 7 : 4 }, pressed && { opacity: 0.6 }]}>
+            {pics ? <BookCover item={b} photo={b.img ? photos[b.img] : undefined} width={34} /> : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[T.body, ink, b.state === 2 && { opacity: 0.75 }]}>{b.title}</Text>
+              {b.state === 1 ? <Text style={[T.small, { color: t.accent, fontWeight: '700' }]}>Lese ich gerade</Text> : null}
+            </View>
           </Pressable>
           <Stars n={b.stars} size={11} />
           <Check on={b.state === 2} label={`${b.title} gelesen`} onPress={() => onTick(b.id)} />
@@ -206,7 +231,7 @@ function ManySheet(p: { list: ListId; items: Item[]; lists: Plan[]; onImport: (r
   );
 }
 
-export function ItemEditScreen(p: { list: ListId; item?: Item; /** Vorhandene Reihen zum Übernehmen. */ series: Series[]; photos: Record<string, string>; today: string; onPhoto: () => Promise<string | null>; onCancel: () => void; onSave: (d: ItemDraft) => void; onDelete?: () => void }) {
+export function ItemEditScreen(p: { list: ListId; item?: Item; /** Vorhandene Reihen zum Übernehmen. */ series: Series[]; photos: Record<string, string>; today: string; onPhoto: () => Promise<string | null>; /** Cover zur Auswahl. */ onLook?: (title: string, by: string) => Promise<string[]>; onCover: (data: string) => Promise<string>; onCancel: () => void; onSave: (d: ItemDraft) => void; onDelete?: () => void }) {
   const { t, ink, muted, red } = useStyles(), L = LISTS[p.list];
   const [d, setD] = useState<ItemDraft>(() => { const { id: _, t: __, ...rest } = p.item ?? { ...emptyItem(p.list), id: '', t: '' }; return rest; });
   const [price, setPrice] = useState(p.item?.price ? eur(p.item.price) : '');
@@ -216,6 +241,12 @@ export function ItemEditScreen(p: { list: ListId; item?: Item; /** Vorhandene Re
   const c = cents(price), bad = c < 0 || c > MAX_CENTS, url = webLink(d.link), badLink = !!d.link.trim() && !url, ok = !!d.title.trim() && !bad;
   const pick = () => { setErr(''); p.onPhoto().then((img) => { if (img) set({ img }); }).catch((e) => setErr(e instanceof Error ? e.message : 'Das Foto ließ sich nicht laden.')); };
   const photo = d.img ? p.photos[d.img] : undefined;
+  const [found, setFound] = useState<string[] | 'wait' | null>(null);
+  const look = () => {
+    setErr(''); setFound('wait');
+    p.onLook!(d.title.trim(), d.by.trim()).then((l) => { setFound(l.length ? l : null); if (!l.length) setErr('Dazu war kein Cover dabei. Prüf die Schreibweise oder nimm ein eigenes Bild.'); })
+      .catch(() => { setFound(null); setErr('Open Library antwortet gerade nicht. Prüf dein Internet und versuch es später noch einmal.'); });
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
@@ -250,9 +281,22 @@ export function ItemEditScreen(p: { list: ListId; item?: Item; /** Vorhandene Re
         <Card title={p.list === 'buch' ? 'Foto vom Cover' : 'Bild'}>
           {photo && p.list !== 'buch' ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityLabel="Ausgewähltes Bild" style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: 18, marginTop: 8 }} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {p.onLook && d.title.trim() ? <TintButton label={found === 'wait' ? 'Suche läuft …' : 'Cover suchen'} onPress={() => { if (found !== 'wait') look(); }} /> : null}
             <TintButton label={photo ? 'Anderes Bild' : 'Bild aussuchen'} onPress={pick} />
             {photo ? <TintButton label="Bild entfernen" onPress={() => set({ img: null })} /> : null}
           </View>
+          {Array.isArray(found) ? (
+            <>
+              <Text style={[T.small, muted, { marginTop: 12, marginHorizontal: 4, fontWeight: '600' }]}>Tippe das passende an. Quelle: Open Library</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+                {found.map((x, i) => (
+                  <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Cover ${i + 1} nehmen`} onPress={() => { setFound(null); p.onCover(x).then((img) => set({ img })); }} style={({ pressed }) => pressed && { transform: [{ scale: 0.96 }] }}>
+                    <BookCover item={d} photo={x} width={84} />
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
           {err ? <Text accessibilityRole="alert" style={[T.small, red, { marginTop: 8, fontWeight: '600' }]}>{err}</Text> : null}
         </Card>
         <Card><Field first label="Notiz" value={d.note} onChange={(note) => set({ note })} multiline maxLength={3000} /></Card>

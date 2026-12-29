@@ -33,7 +33,8 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   dort, nicht im Monatsbudget.
 - **Bucketlist, Wunschliste, Buchliste:** Einträge abhaken, mit Bild, Link und Notiz, Wünsche mit Preis, Bücher mit
   Autor, Sternen und Reihe. „Mehrere auf einmal“ übernimmt eine eingefügte Liste, zum Beispiel aus den Notizen,
-  bei Büchern samt Reihen und Haken.
+  bei Büchern samt Reihen und Haken. „Cover holen“ sucht die Buchcover bei Open Library. Nur dabei gehen Titel und
+  Autor ins Internet, und nur auf Knopfdruck. Die Bilder liegen danach auf dem Gerät.
 - **Vision Board, Ziele, Projekte, Lernen, Challenges, Listen und Gewohnheiten.**
 - **Sicherung:** alles zusammen, auch Fotos, als eine Datei speichern und wieder einlesen.
 
@@ -147,6 +148,7 @@ eigenständige App mit eigenem Symbol:
 | `src/todayScreen.tsx`, `src/weekBook.tsx`, `src/book.tsx`, `src/days.ts` | Heute, Wochenplaner, Tages- und Wochennotizen |
 | `src/tripScreens.tsx`, `src/pictures.tsx`, `assets/bilder/` | Reisen und Bilder |
 | `src/collection.ts`, `src/itemScreens.tsx` | Bucketlist, Wunschliste, Buchliste |
+| `src/covers.ts` | Buchcover bei Open Library suchen |
 | `src/search.ts`, `src/searchSheet.tsx` | Suche über alles |
 | `src/donut.tsx`, `src/prefs.ts` | Ringdiagramm, Aussehen und Menü merken |
 | `src/homeScreen.tsx`, `src/areas.tsx`, `src/script.ts` | Start, Ordner, Größe der Schreibschrift |

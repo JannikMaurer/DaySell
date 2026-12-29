@@ -27,13 +27,13 @@ export const savePhoto = (id: string, data: string): Promise<boolean> => run('re
 export const dropPhoto = (id: string): Promise<boolean> => run('readwrite', (s) => s.delete(id)).then(() => true, () => false);
 
 /** Verkleinert auf höchstens 1200 Punkte Kantenlänge, damit viele Fotos hineinpassen. */
-async function shrink(file: File): Promise<string> {
+async function shrink(file: Blob, max = 1200): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const f = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(img.naturalWidth * f));
     c.height = Math.max(1, Math.round(img.naturalHeight * f));
@@ -42,7 +42,8 @@ async function shrink(file: File): Promise<string> {
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(img, 0, 0, c.width, c.height);
     const out = c.toDataURL('image/jpeg', 0.78);
-    if (!isPhoto(out)) throw new Error('leer');
+    // Manche Dienste liefern statt „nicht da“ ein leeres Pünktchen.
+    if (!isPhoto(out) || img.naturalWidth < 20) throw new Error('leer');
     return out;
   } finally { URL.revokeObjectURL(url); }
 }
@@ -64,4 +65,21 @@ export function pickPhoto(): Promise<string | null> {
     document.body.appendChild(input);
     input.click();
   });
+}
+
+/* ---------- Bilder und Suchen aus dem Internet ---------- */
+export const CAN_LOAD = true;
+async function get(url: string, ms: number): Promise<Response> {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
+  try { return await fetch(url, { signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); } finally { clearTimeout(t); }
+}
+export async function loadJson(url: string): Promise<unknown> {
+  const r = await get(url, 20_000);
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+/** Lädt ein Bild und verkleinert es für die Buchliste. null, wenn es das Bild nicht gibt. */
+export async function loadPicture(url: string): Promise<string | null> {
+  const r = await get(url, 20_000);
+  return r.ok ? shrink(await r.blob(), 640) : null;
 }

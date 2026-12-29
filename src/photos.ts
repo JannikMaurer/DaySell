@@ -31,3 +31,8 @@ export async function pickPhoto(): Promise<string | null> {
   if (!isPhoto(data)) throw new Error('Dieses Bild lässt sich nicht öffnen.');
   return data;
 }
+
+/** Cover aus dem Internet gibt es nur in der Web-App. */
+export const CAN_LOAD = false;
+export async function loadJson(_url: string): Promise<unknown> { throw new Error('nicht hier'); }
+export async function loadPicture(_url: string): Promise<string | null> { return null; }

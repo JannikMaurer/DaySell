@@ -22,7 +22,8 @@ import { emptyDays, mergeDays, type DayData } from './src/days';
 import { emptyPrefs, type Prefs } from './src/prefs';
 import { groupOf, type SectionId } from './src/sections';
 import type { Target } from './src/search';
-import { dropPhoto, loadPhotos, pickPhoto, savePhoto } from './src/photos';
+import { CAN_LOAD, dropPhoto, loadJson, loadPhotos, loadPicture, pickPhoto, savePhoto } from './src/photos';
+import { choices, coverless, findCovers, readHits, coverUrl, searchUrl } from './src/covers';
 import { keepAwake, playChime, prepareChime } from './src/chime';
 import { allEntries, replaceEntry, shiftMonth, todayIso, type Months } from './src/stats';
 import { backupFileName, describeBackup, makeBackup, mergeMonths, parseBackup } from './src/backupData';
@@ -41,7 +42,7 @@ import { EventEditScreen, EventScreen } from './src/eventScreens';
 import { HomeScreen, type Add } from './src/homeScreen';
 import { TodayScreen } from './src/todayScreen';
 import { TripScreen, TripsScreen } from './src/tripScreens';
-import { ItemEditScreen, ItemsScreen } from './src/itemScreens';
+import { ItemEditScreen, ItemsScreen, type CoverState } from './src/itemScreens';
 import { SearchSheet } from './src/searchSheet';
 import { TaskEditScreen, TasksScreen } from './src/taskScreens';
 import { PlanEditScreen, PlanScreen, PlansScreen, VisionScreen } from './src/planScreens';
@@ -208,6 +209,42 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     return Promise.all(Object.keys(add).map((id) => savePhoto(id, add[id]))).then((r) => report(r.every(Boolean)));
   };
   const addPhoto = async () => { const data = await pickPhoto(); if (!data) return null; const id = uid(); await keepPhotos({ [id]: data }); return id; };
+
+  /* ---------- Buchcover ---------- */
+  const [covers, setCovers] = useState<CoverState>(null);
+  const coverRun = useRef(0);
+  const getCovers = async () => {
+    const wants = coverless(live.current.items), run = ++coverRun.current;
+    if (!wants.length) return;
+    let n = 0;
+    setCovers({ all: wants.length, done: 0 });
+    const end = (text: string) => { if (coverRun.current === run) setCovers({ text }); };
+    try {
+      const r = await findCovers(wants, {
+        search: loadJson, load: loadPicture, stopped: () => coverRun.current !== run,
+        onStep: (done) => { if (coverRun.current === run) setCovers({ all: wants.length, done }); },
+        onFound: async (id, data) => {
+          const pic = uid();
+          // Erst das Bild sichern, dann im Buch eintragen. Ein inzwischen selbst gewähltes Bild bleibt.
+          if (!(await keepPhotos({ [pic]: data }))) throw new Error(FULL);
+          n++;
+          await writeItems((l) => l.map((i) => (i.id === id && !i.img ? { ...i, img: pic } : i)));
+        },
+      });
+      end(`${plural(r.found, 'Cover', 'Cover')} geholt.${r.missed.length ? ` ${r.missed.length === 1 ? `Für „${r.missed[0].title}“ war keins dabei.` : `Für ${r.missed.length} Bücher war keins dabei.`} Tippe ein Buch an und wähle „Cover suchen“ oder nimm ein eigenes Bild.` : ''}`);
+    } catch (e) {
+      end(`${n ? `${plural(n, 'Cover', 'Cover')} geholt, dann ging es nicht weiter. ` : ''}${e instanceof Error && e.message === FULL ? FULL : 'Open Library antwortet gerade nicht. Prüf dein Internet und versuch es später noch einmal.'}`);
+    }
+  };
+  const stopCovers = () => { coverRun.current++; setCovers(null); };
+  /** Cover zur Auswahl für ein einzelnes Buch. */
+  const lookCovers = async (title: string, by: string): Promise<string[]> => {
+    const ask = async (q: { title?: string; by?: string }) => choices({ title, by }, readHits(await loadJson(searchUrl(q, 30))), 6);
+    let hits = await ask({ title, by });
+    if (!hits.length && by) hits = await ask({ title });
+    return (await Promise.all(hits.map((h) => loadPicture(coverUrl(h.cover)).catch(() => null)))).filter((x): x is string => !!x);
+  };
+  const addCover = async (data: string) => { const id = uid(); await keepPhotos({ [id]: data }); return id; };
 
   /* ---------- Zeit für mich ---------- */
   const startTimer = (what: string, min: number) => { prepareChime(); writeTimer((d) => startRun(d, what, min)); };
@@ -605,6 +642,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onQuick={(text) => writeItems((l) => [...l, newItem({ list: top.list, ...splitItem(top.list, text) })])}
             onTick={(id) => writeItems((l) => tick(l, id, today))}
             onImport={(rows) => writeItems((l) => takeOver(l, top.list, rows).items)}
+            covers={covers}
+            onCovers={CAN_LOAD && top.list === 'buch' ? getCovers : undefined}
+            onStopCovers={stopCovers}
           />
         );
       case 'item': {
@@ -618,6 +658,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             photos={photos}
             today={today}
             onPhoto={addPhoto}
+            onLook={CAN_LOAD && top.list === 'buch' ? lookCovers : undefined}
+            onCover={addCover}
             onCancel={() => pop()}
             onSave={(d) => { writeItems((l) => (old ? l.map((x) => (x.id === old.id ? { ...x, ...d } : x)) : [...l, newItem(d)])); pop(); }}
             onDelete={old ? () => remove(`${LISTS[old.list].one} löschen?`, `„${old.title}“ wird gelöscht.`, () => writeItems((l) => l.filter((x) => x.id !== old.id)), 1) : undefined}
