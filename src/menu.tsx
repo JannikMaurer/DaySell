@@ -12,7 +12,7 @@ const WHITE = '#FFFFFF', SOFT = 'rgba(255,255,255,0.78)', LINE = 'rgba(255,255,2
 const mouse = Platform.OS === 'web' && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 const ROW = mouse ? 36 : 44;
 
-type Props = { name: string; section: SectionId | null; closed: GroupId[]; badges: Partial<Record<SectionId, number>>; onGo: (id: SectionId) => void; onSearch: () => void };
+type Props = { name: string; section: SectionId | null; closed: GroupId[]; badges: Partial<Record<SectionId, number>>; onGo: (id: SectionId) => void; onSearch: () => void; /** Wo die Daten liegen, zum Beispiel „Auf allen Geräten gleich“. */ saved: string };
 const Badge = ({ n }: { n: number }) => <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8E1550', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{n > 99 ? '99+' : n}</Text></View>;
 
 function Wine({ children, style }: { children: React.ReactNode; style: object }) {
@@ -64,7 +64,7 @@ export function Menu(p: Props & { onClosed: (l: GroupId[]) => void; onHide: () =
         {row(SETTINGS, true)}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 28 }}>
           <Icon name="check" size={13} color={SOFT} width={3} />
-          <Text style={{ color: SOFT, fontSize: 12, lineHeight: 16 }}>Auf diesem Gerät gespeichert</Text>
+          <Text style={{ color: SOFT, fontSize: 12, lineHeight: 16 }}>{p.saved}</Text>
         </View>
       </View>
     </Wine>

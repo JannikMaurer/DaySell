@@ -39,7 +39,7 @@ export function HomeScreen(p: {
   events: Occ[]; tasks: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
   advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
-  onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; onVacation: () => void;
+  /** Nur auf einem Gerät ohne Abgleich. */ onSync?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; onVacation: () => void;
   onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
 }) {
@@ -92,6 +92,7 @@ export function HomeScreen(p: {
         <PrimaryButton small label="Speichern" disabled={!name.trim()} onPress={() => p.onName(name.trim())} style={{ flex: 1 }} />
         <GlassButton label="Ohne Namen" onPress={() => p.onName('')} style={{ flex: 1 }} />
       </View>
+      {p.onSync ? <TintButton label="Vom anderen Gerät holen" onPress={p.onSync} style={{ marginTop: 10 }} /> : null}
     </Card>
   ) : null;
   const dateLine = [longDay(p.today), p.holiday].filter(Boolean).join(', ');

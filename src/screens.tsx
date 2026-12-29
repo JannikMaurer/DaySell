@@ -69,7 +69,7 @@ export function Overview(p: {
   settings: Settings; list: Entry[]; vy: number; vm: number;
   onPrev: () => void; onNext: () => void; canNext: boolean;
   onSetup: () => void; onList: () => void; onEdit: (e: Entry) => void; notice?: React.ReactNode;
-  backupHint: boolean; lastBackup: string | null;
+  saved: string; backupHint: boolean; lastBackup: string | null;
   /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
   soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
   /** Rechnungen, Schulden und Sparziele mit einer kurzen Angabe. */
@@ -213,7 +213,7 @@ export function Overview(p: {
             <TintButton label="Jetzt sichern" onPress={p.onBackup} />
           </View>
         ) : (
-          <Text style={[T.small, muted, { margin: 12 }]}>Auf diesem Gerät gespeichert.</Text>
+          <Text style={[T.small, muted, { margin: 12 }]}>{p.saved}.</Text>
         )}
     </>
   );

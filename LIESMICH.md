@@ -67,10 +67,23 @@ Jede Änderung am Code auf GitHub veröffentlicht Netlify automatisch neu. Die A
 holt sich die neue Version beim nächsten Öffnen mit Internet.
 
 **Auf dem Laptop:** Die Adresse im Browser öffnen, am besten als Lesezeichen. In Chrome und Edge lässt sie sich auch
-als App installieren. **Die Geräte gleichen sich nicht ab.** Mit der Sicherung (siehe unten) nimmst du deine Daten
-mit: auf dem Handy speichern, die Datei auf den Laptop holen, dort einlesen.
+als App installieren.
 
-**Wichtig zu deinen Daten:** Sie liegen nur in der Home-Bildschirm-App auf dem
+**Handy, iPad und Laptop gleich halten (Abgleich):** Ohne Einrichtung hat jedes Gerät seine eigenen Daten. So zeigen alle dasselbe:
+1. Auf dem Gerät mit den meisten Einträgen: **Einstellungen → Abgleich einrichten → GitHub öffnen**. Dort anmelden, prüfen,
+   dass unter „Permissions“ die Erlaubnis „Gists“ mit „Read and write“ steht, **Generate token** antippen, den Schlüssel
+   kopieren, in der App einfügen, **Verbinden**.
+2. **Code kopieren** und dir selbst schicken (AirDrop, Notizen). Wer den Code hat, kann alles lesen.
+3. Auf jedem weiteren Gerät: **Einstellungen → Abgleich einrichten → Weiteres Gerät**, Code einfügen, **Verbinden**.
+   Was dort schon steht, bleibt und kommt dazu, doppelte Einträge werden zusammengefasst.
+
+Eine Änderung ist nach wenigen Sekunden auf den anderen Geräten, wenn dort die App offen ist, sonst beim nächsten Öffnen.
+Offline läuft alles weiter und wird nachgeholt. Ändern zwei Geräte dieselbe Stelle, gilt die spätere Änderung.
+Die Daten liegen verschlüsselt (AES-256) in geheimen Gists im eigenen GitHub-Konto, „Mein Planer: Abgleich“ und
+„Mein Planer: Fotos“. Bitte dort nicht löschen. Den Schlüssel zum Lesen kennen nur die verbundenen Geräte. Er steht nicht in der Sicherung.
+Nicht abgeglichen werden Aussehen, Menü und ein gerade laufender Timer.
+
+**Wichtig zu deinen Daten:** Ohne Abgleich liegen sie nur in der Home-Bildschirm-App auf dem
 iPhone. Wenn du das Symbol löschst, sind sie weg. In Safari selbst (ohne Symbol)
 siehst du andere Daten als in der App. Deshalb:
 
@@ -160,6 +173,8 @@ eigenständige App mit eigenem Symbol:
 | `src/ui.tsx`, `src/theme.ts` | Bausteine und Farben für hell und dunkel |
 | `assets/ordner/`, `assets/fonts/` | Ordner mit echten Fellfotos (Fotografen in `assets/ordner/BILDNACHWEIS.md`), Schriften mit Lizenz |
 | `src/storage.ts` | Speichern auf dem Gerät |
+| `src/sync.ts`, `src/syncBox.ts`, `src/syncEngine.ts` | Abgleich: Stände zusammenführen, verschlüsseln, mit GitHub austauschen |
+| `src/useSync.ts`, `src/syncStore*.ts`, `src/syncScreen.tsx` | Abgleich: im Hintergrund laufen lassen, Zugang merken, einrichten |
 | `src/backupData.ts` | Inhalt der Sicherung erzeugen und prüfen |
 | `src/backup.ts`, `src/backup.web.ts` | Sicherungsdatei speichern und öffnen (App bzw. Browser) |
 | `tests/` | Tests der Rechenlogik, `npm run check` prüft alles |

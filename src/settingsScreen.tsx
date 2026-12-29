@@ -11,7 +11,7 @@ import { Card, Chip, Field, GlassButton, Grid, Screen, Segments, TintButton, Top
 const LOOKS: { id: LookMode; label: string }[] = [{ id: 'auto', label: 'Auto' }, { id: 'light', label: 'Hell' }, { id: 'dark', label: 'Dunkel' }];
 export type BackupProps = { last: string | null; msg: { text: string; error?: boolean } | null; onExport: () => void; onImport: () => void };
 
-export function SettingsScreen(p: { name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; look: LookMode; onLook: (l: LookMode) => void }) {
+export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; look: LookMode; onLook: (l: LookMode) => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
   const [furs, setFurs] = useState(false);
@@ -23,6 +23,11 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
       <Grid min={340} max={2}>
       <Card>
         <Field first label="Wie darf ich dich nennen?" name="Dein Name" value={name} onChange={(v) => { setName(v); p.onName(v.trim()); }} placeholder="Dein Name" maxLength={24} />
+      </Card>
+      <Card title="Laptop, iPad und Handy">
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>{p.sync?.on ? 'Alle verbundenen Geräte zeigen dasselbe.' : p.sync ? 'Noch hat jedes Gerät seine eigenen Daten. Mit dem Abgleich zeigen Handy, iPad und Laptop immer dasselbe.' : 'Jedes Gerät hat seine eigenen Daten: Speichere hier eine Sicherung und lies die Datei auf dem anderen Gerät ein.'}</Text>
+        {p.sync?.on ? <Text style={[T.small, p.sync.bad ? red : ink, { marginTop: 8, fontWeight: '600', fontSize: 14 }]}>{p.sync.line}</Text> : null}
+        {p.sync ? <TintButton label={p.sync.on ? 'Abgleich ansehen' : 'Abgleich einrichten'} onPress={p.onSync} style={{ marginTop: 12, alignSelf: 'flex-start' }} /> : null}
       </Card>
       <Card title="Aussehen">
         <View style={{ marginTop: 8 }}><Segments label="Aussehen" items={LOOKS} value={p.look} onChange={p.onLook} /></View>
@@ -41,11 +46,8 @@ export function SettingsScreen(p: { name: string; land: string | null; notice?: 
       <Card title="Budget">
         <TintButton label="Budget einrichten" onPress={p.onBudget} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
       </Card>
-      <Card title="Laptop, iPad und Handy">
-        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die App passt sich jedem Gerät an. Jedes Gerät hat aber seine eigenen Daten: Speichere hier eine Sicherung und lies die Datei auf dem anderen Gerät ein, dann ist dort alles da.</Text>
-      </Card>
       <Card title="Sicherung">
-        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Alles liegt nur auf diesem Gerät. Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.</Text>
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>{p.sync?.on ? 'Auch mit dem Abgleich lohnt sich eine eigene Datei.' : 'Alles liegt nur auf diesem Gerät.'} Speichere ab und zu eine Sicherung, am besten über „In Dateien sichern“ in iCloud Drive.</Text>
         <Text style={[T.small, ink, { marginTop: 8, fontWeight: '600', fontSize: 14 }]}>Letzte Sicherung: {p.backup.last ? fmtDate(p.backup.last) : 'noch nie'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <TintButton label="Sicherung speichern" onPress={p.backup.onExport} />

@@ -4,6 +4,10 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calc, emptySettings, euro, fmtDate, iso, mergeById, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
+import { text, type Shared } from './src/sync';
+import { syncLine, useSync } from './src/useSync';
+import { watchStore } from './src/syncStore';
+import { SyncScreen } from './src/syncScreen';
 import { doneDays, emptyHabits, isDue, mergeHabits, newHabit, putHabit, removeHabit, streak, todayState, toggleDay, type HabitData } from './src/habits';
 import { addMove, mergeGoals, putGoal, removeGoal, removeMove, saved, type Goal } from './src/goals';
 import {
@@ -66,7 +70,7 @@ type Route =
   | { n: 'task'; id?: string; date?: string | null; group?: string; draft?: TaskDraft }
   | { n: 'plans'; kind: Kind } | { n: 'plan'; id: string } | { n: 'planEdit'; kind: Kind; id?: string }
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
-  | { n: 'habits' } | { n: 'goals' }
+  | { n: 'habits' } | { n: 'goals' } | { n: 'sync' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
   | { n: 'entry'; edit?: Entry; draft?: Partial<Entry> }
   | { n: 'event'; id: string; at: string }
@@ -135,7 +139,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   /** Text im Assistenten, solange ein Eintrag daraus im großen Formular offen ist. */
   const say = useRef('');
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, photos });
+  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos });
   const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
@@ -150,6 +154,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const [lastBackup, setLastBackup] = useState<string | null>(null);
   const [backupMsg, setBackupMsg] = useState<{ text: string; error?: boolean } | null>(null);
   live.current.settings = settings;
+  live.current.name = name;
+  /** Speichern hat nicht geklappt, der Speicher ist voll. Dann gleicht die App nichts mehr ab, damit nichts verloren geht. */
+  const full = useRef(false);
 
   // Start: alles vom Gerät laden, dann erst anzeigen.
   useEffect(() => {
@@ -158,7 +165,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
         store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
         store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(),
       ]);
-      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, photos: ph };
+      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, name: na, photos: ph };
       setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setPrefs(pr);
       setLastBackup(b);
       if (!s && !na) setFirstRun(true);
@@ -171,7 +178,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   useEffect(() => { const id = setTimeout(() => setLate(true), 1500); return () => clearTimeout(id); }, []);
 
   /* ---------- Speichern ---------- */
-  const report = (ok: boolean) => { if (!ok) setNotice(FULL); return ok; };
+  const report = (ok: boolean) => { if (!ok) { full.current = true; setNotice(FULL); } return ok; };
   const writeMonths = (changes: Months) => {
     live.current.months = { ...live.current.months, ...changes };
     setMonths(live.current.months);
@@ -209,6 +216,53 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     return Promise.all(Object.keys(add).map((id) => savePhoto(id, add[id]))).then((r) => report(r.every(Boolean)));
   };
   const addPhoto = async () => { const data = await pickPhoto(); if (!data) return null; const id = uid(); await keepPhotos({ [id]: data }); return id; };
+
+  /* ---------- Abgleich mit den anderen Geräten ---------- */
+  const shared = (): Shared => { const { photos: _, settings: s, ...rest } = live.current; return { ...rest, settings: s ?? emptySettings() }; };
+  /** Übernimmt einen neuen Stand. Geschrieben und neu gezeichnet wird nur, was sich geändert hat. */
+  const take = async (n: Shared): Promise<boolean> => {
+    const l = live.current, other = (k: keyof Shared) => text(l[k]) !== text(n[k]), jobs: Promise<boolean>[] = [];
+    if (other('settings')) { l.settings = n.settings; setSettings(n.settings); jobs.push(store.saveSettings(n.settings).then(report)); }
+    const list: Months = {};
+    for (const k of new Set([...Object.keys(l.months), ...Object.keys(n.months)])) if (text(l.months[k] ?? []) !== text(n.months[k] ?? [])) list[k] = n.months[k] ?? [];
+    if (Object.keys(list).length) jobs.push(writeMonths(list));
+    if (other('habits')) jobs.push(writeHabits(() => n.habits));
+    if (other('goals')) jobs.push(writeGoals(() => n.goals));
+    if (other('calendar')) jobs.push(writeCalendar(() => n.calendar));
+    if (other('tasks')) jobs.push(writeTasks(() => n.tasks));
+    if (other('plans')) jobs.push(writePlans(() => n.plans));
+    if (other('vision')) jobs.push(writeVision(() => n.vision));
+    if (other('money')) jobs.push(writeMoney(() => n.money));
+    if (other('timer')) jobs.push(writeTimer(() => n.timer));
+    if (other('items')) jobs.push(writeItems(() => n.items));
+    if (other('days')) jobs.push(writeDays(() => n.days));
+    if (n.name != null && n.name !== l.name) { l.name = n.name; jobs.push(writeName(n.name)); }
+    // Was auf einem anderen Gerät gelöscht wurde, kann hier nicht offen bleiben.
+    const there = (r: Route) => !('id' in r) || !r.id || (r.n === 'item' ? n.items : r.n === 'task' ? n.tasks : r.n === 'plan' || r.n === 'planEdit' ? n.plans : r.n === 'billEdit' ? n.settings.fixed : r.n === 'debt' || r.n === 'debtEdit' ? n.money.debts
+      : r.n === 'event' || r.n === 'eventEdit' ? n.calendar.events : r.n === 'habit' || r.n === 'habitEdit' ? n.habits.habits : n.goals).some((x) => x.id === r.id);
+    setStack((s) => { const i = s.findIndex((r) => !there(r)); return i < 0 ? s : i ? s.slice(0, i) : [{ n: 'home' }]; });
+    return (await Promise.all(jobs)).every(Boolean);
+  };
+  const sync = useSync(!!settings, {
+    read: shared, write: take, photo: (id) => live.current.photos[id], keepPhotos: (p) => keepPhotos(p),
+    settle: async () => {
+      const l = live.current;
+      if (l.settings && !(await store.saveSettings(l.settings))) report(false);
+      // Hat etwas nicht gepasst, zählt es erst wieder, wenn alles zusammen gespeichert ist.
+      if (full.current) full.current = !(await Promise.all([
+        ...Object.keys(l.months).map((k) => store.saveMonth(k, l.months[k])), store.saveHabits(l.habits), store.saveGoals(l.goals), store.saveCalendar(l.calendar), store.saveTasks(l.tasks), store.savePlans(l.plans),
+        store.saveVision(l.vision), store.saveMoney(l.money), store.saveTimer(l.timer), store.saveItems(l.items), store.saveDays(l.days), l.name == null || store.saveName(l.name),
+      ])).every(Boolean);
+      return !full.current;
+    },
+  }, [settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos]);
+  const state = syncLine(sync);
+  // Zweites Fenster derselben App: Der Stand von dort gilt auch hier.
+  useEffect(() => watchStore(async () => {
+    const [s, m, h, g, c, tk, pl, vi, mo, ti, na, it, dy] = await Promise.all([store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), store.loadItems(), store.loadDays()]);
+    take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy });
+    const ph = await loadPhotos(); live.current.photos = { ...ph, ...live.current.photos }; setPhotos(live.current.photos);
+  }), []);
 
   /* ---------- Buchcover ---------- */
   const [covers, setCovers] = useState<CoverState>(null);
@@ -579,6 +633,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             notes={notes()}
             onName={writeName}
             onSettings={() => push({ n: 'settings' })}
+            onSync={sync.can && !sync.on ? () => push({ n: 'sync' }) : undefined}
             onOpen={openEvent}
             onTask={(id, day) => writeTasks((l) => toggleTask(l, id, day))}
             onOpenTask={(id) => push({ n: 'task', id })}
@@ -667,9 +722,12 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           />
         );
       }
+      case 'sync': return <SyncScreen sync={sync} notice={noticeEl} onBack={() => pop()} />;
       case 'settings':
         return (
           <SettingsScreen
+            sync={sync.can ? { on: sync.on, line: state, bad: !!sync.trouble && !['offline', 'busy', 'other'].includes(sync.trouble) } : null}
+            onSync={() => push({ n: 'sync' })}
             name={name ?? ''}
             land={calendar.land}
             notice={noticeEl}
@@ -1172,8 +1230,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             today={today}
             onEvent={openEvent}
             onReview={() => push({ n: 'review' })}
-            backupHint={list.length > 0 || calendar.events.length > 0 || habits.habits.length > 0 || goals.length > 0 || tasks.length > 0 || plans.length > 0}
+            backupHint={!sync.on && (list.length > 0 || calendar.events.length > 0 || habits.habits.length > 0 || goals.length > 0 || tasks.length > 0 || plans.length > 0)}
             lastBackup={lastBackup}
+            saved={state}
           />
         );
     }
@@ -1185,7 +1244,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     onMenu: () => setSheet('menu'), onSearch: () => setSheet('search'), onToday: () => go('today'), onBell: () => setSheet('remind'), onLook: () => setPref({ look: t.dark ? 'light' : 'dark' }),
     onNew: () => (section === 'week' || section === 'month' || section === 'year' ? push({ n: 'eventEdit', date: pos.date, school: pos.cal === 'ausbildung' }) : section === 'today' ? push({ n: 'eventEdit', date: day }) : section === 'overview' || section === 'list' || section === 'review' ? push({ n: 'entry' }) : setSheet('new')),
   };
-  const menu = { name: name ?? '', section: active, closed: prefs.closed, badges: { tasks: openTasks.length }, onGo: go, onSearch: () => setSheet('search') };
+  const menu = { name: name ?? '', section: active, closed: prefs.closed, badges: { tasks: openTasks.length }, onGo: go, onSearch: () => setSheet('search'), saved: state };
   return (
     <ShellContext.Provider value={shell}>
     <View style={{ flex: 1, backgroundColor: t.bg }}>
