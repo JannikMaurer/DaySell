@@ -88,12 +88,16 @@ export function ReminderSheet({ cal, due, today, minute, onRemind, onHanded, onC
 
 /** Hinweis mit Taste, solange etwas noch keine Erinnerung hat oder die Mitteilungen auf diesem Gerät noch aus sind. */
 export function ReminderHint({ items, off, onPress }: { items: Item[]; off?: boolean; onPress: () => void }) {
-  const { t, ink } = useStyles();
   if (!items.length && !off) return null;
+  return <Strip text={off ? 'Mitteilungen sind auf diesem Gerät noch aus.' : `${countText(items)} noch keine Erinnerung.`} action={off ? 'Einschalten' : 'Einrichten'} onPress={onPress} />;
+}
+/** Ein Satz und was man dazu tun kann. */
+export function Strip({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
+  const { t, ink } = useStyles();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ marginTop: 12, minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.tint, borderWidth: 1, borderColor: t.tintEdge }, pressed && { opacity: 0.6 }]}>
-      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{off ? 'Mitteilungen sind auf diesem Gerät noch aus.' : `${countText(items)} noch keine Erinnerung.`}</Text>
-      <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>{off ? 'Einschalten' : 'Einrichten'}</Text>
+      <Text style={[T.small, ink, { flex: 1, fontSize: 14, fontWeight: '600' }]}>{text}</Text>
+      <Text style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>{action}</Text>
     </Pressable>
   );
 }

@@ -6,6 +6,7 @@ import { listing } from './logic';
 import { whenText, type Message } from './messages';
 import { pushCode, type PushTrouble } from './push';
 import { isApple } from './pushStore';
+import type { GuardState } from './guard';
 import type { PushInfo } from './usePush';
 import { CAN_SHARE, copyText, deviceName, shareText } from './syncStore';
 import { type as T } from './theme';
@@ -29,8 +30,8 @@ const WHAT: { id: keyof Remind; label: string; hint: string }[] = [
   { id: 'timer', label: 'Timer', hint: '5 Minuten vorher und wenn die Zeit um ist, auf dem Gerät, auf dem er läuft' },
 ];
 
-export function PushScreen({ push, next, remind, today, synced, handed, notice, onRemind, onCalendar, onSync, onBack }: {
-  push: PushInfo; next: Message[]; remind: Remind; today: string; /** Mit Abgleich kennen die anderen Geräte den Dienst schon. */ synced: boolean; /** Etwas steht schon im iPhone-Kalender. */ handed: boolean; notice?: React.ReactNode;
+export function PushScreen({ push, guard, next, remind, today, synced, handed, notice, onRemind, onCalendar, onSync, onBack }: {
+  push: PushInfo; /** Erinnern ohne Internet, nur an Handy und iPad. */ guard: { state: GuardState; onStart: () => void; onStop: () => void; note: boolean; onNote: (on: boolean) => void } | null; next: Message[]; remind: Remind; today: string; /** Mit Abgleich kennen die anderen Geräte den Dienst schon. */ synced: boolean; /** Etwas steht schon im iPhone-Kalender. */ handed: boolean; notice?: React.ReactNode;
   onRemind: (r: Remind) => void; onCalendar: () => void; onSync?: () => void; onBack: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
@@ -53,8 +54,18 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
   const { data } = push, others = data?.subs.filter((s) => s.id !== push.mine).map((s) => s.name) ?? [], names = [...new Set(others)];
   const trouble = push.trouble ? <Text accessibilityLiveRegion="polite" style={[T.small, LATER[push.trouble] ? muted : red, small, { marginTop: 8, fontWeight: '600' }]}>{HELP[push.trouble]}{push.trouble === 'offline' ? ' Was schon geplant ist, kommt trotzdem.' : ''}</Text> : null;
 
+  const offline = guard && push.can === 'ja' && !push.blocked ? (
+    <Card title="Auch ohne Internet">
+      {guard.state === 'aus' ? p('Für längere Zeit ohne Netz, zum Beispiel im Flugzeug: Der Planer bleibt im Hintergrund wach und meldet sich selbst. Wisch ihn danach nicht weg.')
+        : <Text accessibilityLiveRegion="polite" style={[T.small, ink, small, { fontWeight: '600', marginTop: 4 }]}>{guard.state === 'ruht' ? 'Gerade angehalten, zum Beispiel durch Musik oder einen Anruf.' : next.length ? `Läuft. Als Nächstes: ${whenText(next[0].at, today)}` : 'Läuft. Gerade steht nichts an.'}</Text>}
+      {p('Das läuft wie eine Wiedergabe: Auf dem Sperrbildschirm steht, was als Nächstes kommt, andere Musik hält so lange an, und der Akku leert sich etwas schneller.')}
+      {guard.state === 'ruht' ? <PrimaryButton small label="Weiter erinnern" onPress={guard.onStart} style={{ marginTop: 12 }} /> : null}
+      {guard.state === 'aus' ? <PrimaryButton small label="Ohne Internet erinnern" onPress={guard.onStart} style={{ marginTop: 12 }} /> : <TintButton label="Ausschalten" onPress={guard.onStop} style={{ alignSelf: 'flex-start', marginTop: 12 }} />}
+      {push.on ? <View style={{ marginTop: 14, marginHorizontal: -4 }}><Switch label="Zettel auf dem Sperrbildschirm" hint="Was heute noch ansteht, sobald du den Planer schließt. Ohne Ton." on={guard.note} onChange={guard.onNote} /></View> : null}
+    </Card>
+  ) : null;
   const calendar = (
-    <Card title="Auch ohne Internet: iPhone-Kalender">
+    <Card title="Im iPhone-Kalender">
       {p(`Übergib Termine, To-Dos und Rechnungen an deinen iPhone-Kalender. Er erinnert dich auch ohne Internet, zum Beispiel im Flugzeug. Neue Einträge musst du jedes Mal wieder übergeben.${push.on ? ' Hast du Internet, meldet sich beides.' : ''}`)}
       <TintButton label="An den Kalender übergeben" onPress={onCalendar} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
     </Card>
@@ -110,6 +121,7 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
       )}
       {data && push.can === 'ja' ? (
         <>
+          {offline}
           <Card title="Woran erinnern?">
             <View style={{ gap: 10, marginTop: 8, marginHorizontal: -4 }}>{WHAT.map((w) => <Switch key={w.id} label={w.label} hint={w.hint} on={remind[w.id]} onChange={(on) => onRemind({ ...remind, [w.id]: on })} />)}</View>
           </Card>
@@ -129,7 +141,7 @@ export function PushScreen({ push, next, remind, today, synced, handed, notice, 
           {push.on ? <DangerButton label="Auf diesem Gerät ausschalten" onPress={() => { setMsg(null); push.disable(); }} /> : null}
           <DangerButton label="Dienst trennen" onPress={() => setAsk(true)} />
         </>
-      ) : calendar}
+      ) : <>{offline}{calendar}</>}
       {ask ? (
         <Sheet title="Dienst trennen?" text="Dann kommt auf keinem deiner Geräte mehr eine Mitteilung. Deine Einträge bleiben. Mit der Adresse des Dienstes kannst du ihn jederzeit wieder verbinden." onClose={() => setAsk(false)}>
           <PrimaryButton label="Trennen" onPress={() => { setAsk(false); run(push.end, 'Getrennt.'); }} />

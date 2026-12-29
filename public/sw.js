@@ -104,7 +104,12 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let n = {};
   try { n = e.data.json().notification || {}; } catch { /* unlesbar: Eine Mitteilung muss trotzdem erscheinen. */ }
-  e.waitUntil(self.registration.showNotification(n.title || 'Dein Planer', { body: n.body || '', tag: n.tag || 'planer', renotify: true, lang: 'de', icon: ROOT + 'schwan-192.png', badge: ROOT + 'schwan-192.png' }));
+  e.waitUntil((async () => {
+    const tag = n.tag || 'planer', title = n.title || 'Dein Planer';
+    // Ohne Internet hat sich die App schon selbst gemeldet: Dann kommt dieselbe Mitteilung später ohne Ton nach.
+    const known = await self.registration.getNotifications({ tag }).then((l) => l.some((x) => x.title === title), () => false);
+    await self.registration.showNotification(title, { body: n.body || '', tag, renotify: !known, silent: known, lang: 'de', icon: ROOT + 'schwan-192.png', badge: ROOT + 'schwan-192.png' });
+  })());
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -8,3 +8,4 @@ export function playTimer(_run: { what: string; len: number; left: number }, _lo
 export function pauseTimer(): void {}
 export function stopTimer(): void {}
 export const isRinging = (): boolean => false;
+export const others = { hush: () => {}, back: () => {} };

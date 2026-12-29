@@ -118,6 +118,13 @@ Weglegen selbst an, auch ohne Internet.
 (`src/sound.ts`, `src/chime.web.ts`). Das iPhone zeigt ihn wie ein Lied an. Andere Musik hält so lange an, deshalb lässt er
 sich beim Timer ausschalten.
 
+**Erinnern ohne Internet, aus der eigenen App:** Unter „Mitteilungen“ lässt sich an Handy
+und iPad einschalten, dass der Planer im Hintergrund wach bleibt. Er spielt dafür einen Ton, den man nicht hört, und zeigt fällige
+Mitteilungen selbst (`src/guard.web.ts`). Auf dem Sperrbildschirm steht so lange, was als Nächstes kommt. Mit Internet hat der
+Dienst Vorrang, es kommt nichts doppelt. Wischt man die App weg, ist das Erinnern aus, bis man es wieder einschaltet.
+
+**Zettel auf dem Sperrbildschirm:** Beim Schließen der App steht dort ohne Ton, was heute noch ansteht. Das geht immer ohne Internet.
+
 **iPhone-Kalender, auch ohne Internet:** Auf derselben Seite unter **An den Kalender übergeben**: Termine, Aufgaben mit einem Tag,
 Rechnungen und Raten gehen über Safari in den iPhone-Kalender, der dann erinnert. Aufgaben und Rechnungen
 lassen sich dort ausschalten. Was danach neu ist oder sich ändert, zeigt die App mit einem Hinweis an.

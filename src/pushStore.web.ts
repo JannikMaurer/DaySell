@@ -44,12 +44,27 @@ export const unsubscribe = async () => { await (await (await worker()).pushManag
 
 /** Eine Mitteilung vom Gerät selbst, ohne Dienst und ohne Internet. Der Reihe nach, damit sie beim schnellen Zurückkommen nicht stehen bleibt. */
 let notes: Promise<unknown> = Promise.resolve();
-export function showNote(n: { tag: string; title: string; body: string }, loud = false): void {
+export function showNote(n: { tag: string; title: string; body: string }, loud = false, always = false): void {
   notes = notes.then(async () => {
-    if (document.visibilityState === 'visible') return;
+    if (document.visibilityState === 'visible' && !always) return;
     await (await worker()).showNotification(n.title, { body: n.body, tag: n.tag, lang: 'de', silent: !loud, icon: `${homeUrl()}schwan-192.png`, badge: `${homeUrl()}schwan-192.png` });
   }).catch(() => {});
 }
 export function clearNote(tag: string): void {
   notes = notes.then(async () => { for (const n of await (await worker()).getNotifications({ tag })) n.close(); }).catch(() => {});
+}
+/** Steht unter diesem Namen gerade eine Mitteilung da? */
+export const hasNote = async (tag: string): Promise<boolean> => { try { return (await (await worker()).getNotifications({ tag })).length > 0; } catch { return false; } };
+
+const NOTE = 'ausgaben:mitteilungen-zettel', AGAIN = 2 * 3_600_000;
+/** Der stille Zettel beim Schließen der App. Weggewischt kommt er erst wieder, wenn sich etwas geändert hat oder zwei Stunden vorbei sind. null: Es ist nichts mehr offen. */
+export function leaveNote(n: { tag: string; title: string; body: string } | null, tag: string): void {
+  notes = notes.then(async () => {
+    if (document.visibilityState === 'visible') return;
+    const w = await worker(), there = await w.getNotifications({ tag }), last = read(NOTE), text = n ? `${n.title}\n${n.body}` : '';
+    if (!n) { there.forEach((x) => x.close()); save(NOTE, null); return; }
+    if (last?.text === text && (there.length || Date.now() - last.at < AGAIN)) return;
+    await w.showNotification(n.title, { body: n.body, tag, lang: 'de', silent: true, icon: `${homeUrl()}schwan-192.png`, badge: `${homeUrl()}schwan-192.png` });
+    save(NOTE, { text, at: Date.now() });
+  }).catch(() => {});
 }

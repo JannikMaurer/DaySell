@@ -52,6 +52,8 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 export type Lock = { onPause: () => void; onPlay: () => void; onState: (sounding: boolean) => void };
 type Sound = { el: HTMLAudioElement; url: string; len: number; what: string; /** Wann der Ton bei null stand. */ from: number; lock: Lock };
 let sound: Sound | null = null;
+/** Die Wache (guard.web.ts) macht Platz, solange der Timer spielt, und danach weiter. Zwei Töne zugleich erlaubt nicht jedes iPhone. */
+export const others = { hush: () => {}, back: () => {} };
 const session = () => (navigator as { mediaSession?: MediaSession }).mediaSession;
 const quietly = (fn: () => void) => { try { fn(); } catch {} };
 
@@ -60,6 +62,17 @@ function place(s: Sound): void {
   const at = Math.max(0, (Date.now() - s.from) / 1000);
   if (Math.abs(s.el.currentTime - at) > 1.5 && at < s.len) s.el.currentTime = at;
   quietly(() => session()?.setPositionState({ duration: s.len, position: Math.min(at, s.len), playbackRate: 1 }));
+}
+/** Der Timer auf dem Sperrbildschirm. */
+function label(s: Sound): void {
+  quietly(() => {
+    const m = session();
+    if (!m) return;
+    m.metadata = new MediaMetadata({ title: s.what || 'Zeit für mich', artist: 'Timer', artwork: [{ src: `${homeUrl()}schwan-512.png`, sizes: '512x512', type: 'image/png' }] });
+    m.setActionHandler('pause', () => s.lock.onPause()); m.setActionHandler('play', () => s.lock.onPlay());
+    // Vor- und Zurückspulen würde nur den Ton verschieben, nicht die Zeit.
+    for (const a of ['seekto', 'seekforward', 'seekbackward'] as const) quietly(() => m.setActionHandler(a, () => { if (sound) place(sound); }));
+  });
 }
 /** Muss direkt beim Tippen auf „Starten“ oder „Weiter“ laufen, sonst erlaubt Safari keinen Ton. left: Sekunden, die noch fehlen. */
 export function playTimer(run: { what: string; len: number; left: number }, lock: Lock): void {
@@ -71,17 +84,11 @@ export function playTimer(run: { what: string; len: number; left: number }, lock
       el.onpause = () => { if (sound === s) s.lock.onState(false); };
       el.onended = () => { if (sound === s) stopTimer(); };
       sound = s;
-      // Wie Musik, nicht wie ein Nebengeräusch: Das läuft auch bei gesperrtem Bildschirm und auf „lautlos“.
-      quietly(() => { const a = (navigator as { audioSession?: { type: string } }).audioSession; if (a) a.type = 'playback'; });
-      quietly(() => {
-        const m = session();
-        if (!m) return;
-        m.metadata = new MediaMetadata({ title: run.what || 'Zeit für mich', artist: 'Timer', artwork: [{ src: `${homeUrl()}schwan-512.png`, sizes: '512x512', type: 'image/png' }] });
-        m.setActionHandler('pause', () => s.lock.onPause()); m.setActionHandler('play', () => s.lock.onPlay());
-        // Vor- und Zurückspulen würde nur den Ton verschieben, nicht die Zeit.
-        for (const a of ['seekto', 'seekforward', 'seekbackward'] as const) quietly(() => m.setActionHandler(a, () => { if (sound) place(sound); }));
-      });
     }
+    others.hush();
+    // Wie Musik, nicht wie ein Nebengeräusch: Das läuft auch bei gesperrtem Bildschirm und auf „lautlos“.
+    quietly(() => { const a = (navigator as { audioSession?: { type: string } }).audioSession; if (a) a.type = 'playback'; });
+    label(sound);
     sound.lock = lock;
     sound.from = Date.now() - (run.len - run.left) * 1000;
     sound.el.currentTime = run.len - run.left;
@@ -92,6 +99,7 @@ export function playTimer(run: { what: string; len: number; left: number }, lock
 export function pauseTimer(): void {
   sound?.el.pause();
   quietly(() => { const m = session(); if (m && sound) m.playbackState = 'paused'; });
+  others.back();
 }
 export function stopTimer(): void {
   const s = sound;
@@ -107,6 +115,7 @@ export function stopTimer(): void {
     m.metadata = null; m.playbackState = 'none';
     for (const a of ['pause', 'play', 'seekto', 'seekforward', 'seekbackward'] as const) quietly(() => m.setActionHandler(a, null));
   });
+  others.back();
 }
 /** Der Ton läutet am Ende selbst. Ist die App dabei offen, reicht einmal. */
 export function isRinging(): boolean {

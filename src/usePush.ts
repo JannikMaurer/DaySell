@@ -1,8 +1,8 @@
 // Hält den Dienst für die Mitteilungen auf dem Stand der App: kurz nach jeder Änderung und beim Öffnen.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { timerMessages, timerNote, type Message } from './messages';
+import { DAY_NOTE, timerMessages, timerNote, type Message } from './messages';
 import { PushError, connect, plan, planTimer, release, remove, sendNow, type PushData, type PushTrouble, type Report, type Sub } from './push';
-import { ability, askPermission, clearNote, homeUrl, loadMe, permission, saveMe, showNote, subscribe, unsubscribe, type Ability, type Me } from './pushStore';
+import { ability, askPermission, clearNote, homeUrl, leaveNote, loadMe, permission, saveMe, showNote, subscribe, unsubscribe, type Ability, type Me } from './pushStore';
 import { deviceName, isVisible, watch } from './syncStore';
 import type { Run } from './timer';
 
@@ -126,6 +126,14 @@ export function usePush(ready: boolean, settled: boolean, data: PushData | null,
       return 'ok';
     },
   };
+}
+/** Beim Schließen der App bleibt auf dem Sperrbildschirm stehen, was heute noch ansteht. Dafür braucht es weder Internet noch Dienst. */
+export function useDayNote(on: boolean, live: { current: { tag: string; title: string; body: string } | null }): void {
+  useEffect(() => {
+    if (!isPocket()) return;
+    if (!on) { clearNote(DAY_NOTE); return; }
+    return watch(() => { if (!isVisible()) leaveNote(live.current, DAY_NOTE); else if (!live.current) clearNote(DAY_NOTE); });
+  }, [on]);
 }
 /** Kurze Prüfsumme, nur zum Vergleichen mit dem letzten Stand. */
 function digest(s: string): string {

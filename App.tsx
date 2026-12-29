@@ -59,11 +59,12 @@ import { BillEditScreen, BillsScreen, DebtEditScreen, DebtScreen, DebtsScreen } 
 import { TimerScreen } from './src/timerScreen';
 import { TrainingScreen } from './src/trainingScreen';
 import { SettingsScreen } from './src/settingsScreen';
-import { ReminderHint, ReminderSheet } from './src/reminderSheet';
+import { ReminderHint, ReminderSheet, Strip } from './src/reminderSheet';
 import { PushScreen } from './src/pushScreen';
-import { isPocket, usePush } from './src/usePush';
-import { loadPush, savePush, showNote } from './src/pushStore';
-import { messages, timerMessages } from './src/messages';
+import { isPocket, useDayNote, usePush } from './src/usePush';
+import { startGuard, stopGuard, useGuard } from './src/guard';
+import { askPermission, loadPush, permission, savePush, showNote } from './src/pushStore';
+import { dayNote, messages, timerMessages } from './src/messages';
 import type { PushData } from './src/push';
 import { PlanSheet } from './src/planSheet';
 import { VacationSheet } from './src/vacationSheet';
@@ -334,7 +335,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   };
   const holdTimer = () => { pauseTimer(); writeTimer((d) => pauseRun(d)); };
   const startTimer = (what: string, min: number) => { stopTimer(); runTimer((d) => startRun(d, what, min)); };
-  const armed = useRef(false);
+  const armed = useRef(false), zettel = useRef<ReturnType<typeof dayNote>>(null);
   const finishTimer = (byHand: boolean) => {
     const old = live.current.timer, r = old.run;
     if (!r) return;
@@ -519,8 +520,15 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const due = useMemo(() => (settings ? dues({ tasks, settings, money, remind: calendar.remind, today }) : []), [tasks, settings, money, calendar.remind, today]);
   const unhanded = useMemo(() => pending(reminders(calendar, today, nowMinute(), 'abend', due), calendar), [calendar, due, today, Math.floor(minute / 15)]);
   // Mitteilungen: Der Plan wird jede Stunde weitergeschoben, solange die App offen ist.
-  const next = useMemo(() => (pushData && settings ? messages(calendar, due, new Date()) : []), [!!pushData, calendar, due, today, Math.floor(minute / 60)]);
+  const next = useMemo(() => (settings ? messages(calendar, due, new Date()) : []), [!!settings, calendar, due, today, Math.floor(minute / 60)]);
   const push_ = usePush(!!settings, synced, pushData, writePush, next, calendar.remind.timer ? timer.run : null);
+  useDayNote(prefs.note && push_.on, zettel);
+  // Erinnern ohne Internet: Die App bleibt wach und meldet sich selbst. Der Ton muss direkt beim Tippen starten, auch vor der Frage nach der Erlaubnis.
+  const guard = useGuard(next, push_.on);
+  const guardOn = async () => {
+    const on = startGuard(next), ask = permission() === 'granted' ? 'granted' : askPermission();
+    if (!(await on)) setNotice('Das hat gerade nicht geklappt. Tippe bitte noch einmal.'); else if ((await ask) !== 'granted') { stopGuard(); setNotice('Ohne deine Erlaubnis darf der Planer sich nicht melden.'); }
+  };
   // Meldet sich der Timer von selbst, darf das Handy den Bildschirm ausmachen.
   armed.current = push_.armed;
   useEffect(() => { keepAwake(runEnd != null && !((push_.armed || sounding) && isPocket())); }, [runEnd, push_.armed, sounding]);
@@ -567,6 +575,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const noticeEl = notice ? <Notice text={notice} onClose={() => setNotice(null)} /> : null;
   const habitsNow = todayState(habits, today);
   const openTasks = openNow(tasks, today);
+  const billsNow = occurrences(due.filter((e) => e.kind === 'bill' || e.kind === 'debt'), today, today).map((o) => o.ev.title);
+  zettel.current = dayNote(today, open.filter((o) => !o.ev.kind && (o.start === today || o.ev.from != null)).map((o) => o.ev), openTasks.map((x) => x.task.title), billsNow);
   const jobGroup = work?.kind === 'schule' ? 'Berufsschule' : 'Arbeit';
   const rates = ratesPerMonth(money.debts, today);
   const thisMonth = calc(settings, months[today.slice(0, 7)] ?? [], now.getFullYear(), now.getMonth(), now);
@@ -574,7 +584,10 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const openBillCount = bills.filter((b) => !b.paid).length;
   const noPush = !!pushData && push_.can === 'ja' && !push_.on;
   const openBell = () => push({ n: 'push' });
-  const hint = <ReminderHint items={pushData ? [] : unhanded} off={noPush} onPress={openBell} />;
+  const soon = next.find((m) => m.at - Date.now() < 24 * 3_600_000);
+  const hint = guard.state !== 'aus' ? <Strip text={guard.state === 'an' ? 'Ich erinnere dich, auch ohne Internet.' : 'Das Erinnern ohne Internet ist angehalten.'} action="Ansehen" onPress={openBell} />
+    : !guard.online && isPocket() && push_.can === 'ja' && !push_.blocked && soon ? <Strip text="Du bist offline. Ich kann dich trotzdem erinnern." action="Ansehen" onPress={openBell} />
+    : <ReminderHint items={pushData ? [] : unhanded} off={noPush} onPress={openBell} />;
 
   /** Kurze Angabe unter den Ordnern. */
   const notes = (): Partial<Record<AreaId, string>> => {
@@ -780,7 +793,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
         return (
           <PushScreen
             push={push_}
-            next={next}
+            next={guard.left()}
             remind={calendar.remind}
             today={today}
             synced={sync.on}
@@ -788,6 +801,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             notice={noticeEl}
             onRemind={(remind) => writeCalendar((c) => ({ ...c, remind }))}
             onCalendar={() => setSheet('remind')}
+            guard={isPocket() ? { state: guard.state, onStart: guardOn, onStop: stopGuard, note: prefs.note, onNote: (note) => setPref({ note }) } : null}
             onSync={sync.can && !sync.on ? () => push({ n: 'sync' }) : undefined}
             onBack={() => pop()}
           />

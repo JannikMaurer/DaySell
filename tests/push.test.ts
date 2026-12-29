@@ -7,7 +7,7 @@ import { emptySettings } from '../src/logic';
 import { emptyMoney } from '../src/money';
 import { newTask, type Task } from '../src/tasks';
 import { dues } from '../src/reminders';
-import { messages, timerMessages, timerNote, whenText } from '../src/messages';
+import { dayNote, messages, timerMessages, timerNote, whenText } from '../src/messages';
 import { address, cleanPush, connect, fromPushCode, plan, planTimer, pushCode, release, remove, sendNow, type PushData, type Sub } from '../src/push';
 import { pauseRun, resumeRun, startRun, emptyTimer } from '../src/timer';
 import { seal, unurl64, url64 } from '../src/webpush';
@@ -220,4 +220,10 @@ test('Dienst: Timer meldet sich nur auf seinem Gerät, Pause und Neustart ersetz
     await set(startRun(emptyTimer(), 'Alt', 25, x.s.now)); await x.until('2027-01-04T11:10'); t = startRun(emptyTimer(), 'Neu', 10, x.s.now); await set(t); await x.until('2027-01-04T11:19'); x.s.now += 40_000; await set(emptyTimer());
     await x.until('2027-01-04T12:00'); assert.deepEqual(await got(), []); await x.until('2027-01-05T18:30'); assert.equal(x.got.length, 2, 'der Plan läuft weiter'); assert.equal(x.s.alarm, null);
   } finally { x.end(); }
+});
+test('Zettel: Termine mit Uhrzeit, To-Dos und Zahlungen, höchstens sechs Zeilen', () => {
+  const e = [E({ title: 'Zahnarzt', start: '2027-01-05', from: 870, to: 900 })];
+  assert.deepEqual(dayNote('2027-01-05', e, ['Pflanzen gießen'], ['Miete']), { tag: 'heute', title: 'Noch offen, Dienstag, 5. Januar', body: `${messages(cal([E({ title: 'X', start: '2027-01-05', from: 870, to: 900 }), E({ title: 'Y', start: '2027-01-05', from: 870, to: 900 })], { hour: false }), [], new Date('2027-01-03T10:00'))[0].body.split(' X')[0]} Zahnarzt\nPflanzen gießen\nMiete bezahlen` });
+  const viele = dayNote('2027-01-05', [], ['a', 'b', 'c', 'd', 'e', 'f', 'g'], [])!; assert.equal(viele.body.split('\n').length, 6); assert.ok(viele.body.endsWith('und 2 weitere'));
+  assert.equal(dayNote('2027-01-05', [], ['a', 'b', 'c', 'd', 'e', 'f'], [])!.body, 'a\nb\nc\nd\ne\nf'); assert.equal(dayNote('2027-01-05', [], [], []), null);
 });

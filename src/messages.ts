@@ -89,6 +89,12 @@ export function timerMessages(r: Run | null, now = Date.now()): (Message | null)
 }
 /** Steht auf dem Sperrbildschirm, solange der Timer läuft. */
 export const timerNote = (r: Run) => ({ tag: 'timer', title: `Timer läuft bis ${oclock(r.end!)}`, body: r.what });
+/** Der Zettel auf dem Sperrbildschirm: was heute noch ansteht. events: ohne die, die schon vorbei sind. */
+export function dayNote(today: string, events: CalEvent[], tasks: string[], bills: string[]): { tag: string; title: string; body: string } | null {
+  const l = [...events.map(line), ...tasks, ...bills.map((b) => `${b} bezahlen`)];
+  return l.length ? { tag: DAY_NOTE, title: `Noch offen, ${longDay(today)}`, body: l.slice(0, l.length > 6 ? 5 : 6).join('\n') + (l.length > 6 ? `\nund ${l.length - 5} weitere` : '') } : null;
+}
+export const DAY_NOTE = 'heute';
 /** „Heute, 18:00 Uhr“ für die Vorschau. */
 export function whenText(ms: number, today: string): string {
   const d = new Date(ms), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, n = dayNum(day) - dayNum(today);
