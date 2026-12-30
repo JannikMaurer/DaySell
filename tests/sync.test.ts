@@ -9,12 +9,13 @@ import { emptyHabits, newHabit, toggleDay } from '../src/habits';
 import { emptyMoney } from '../src/money';
 import { emptyTimer } from '../src/timer';
 import { emptyDays } from '../src/days';
+import { cleanFolders } from '../src/folders';
 import { newTask } from '../src/tasks';
 import { cleanPlans } from '../src/plans';
 import { cleanItems } from '../src/collection';
 
 /* Alle Daten erfunden. */
-const empty = (): Shared => ({ settings: emptySettings(), months: {}, habits: emptyHabits(), goals: [], calendar: emptyCalendar(), tasks: [], plans: [], vision: [], money: emptyMoney(), timer: emptyTimer(), items: [], days: emptyDays(), name: null });
+const empty = (): Shared => ({ settings: emptySettings(), months: {}, habits: emptyHabits(), goals: [], calendar: emptyCalendar(), tasks: [], plans: [], vision: [], money: emptyMoney(), timer: emptyTimer(), items: [], days: emptyDays(), folders: [], name: null });
 const spend = (date: string, amount: number, what: string): Entry => ({ id: uid(), amount, what, env: '', date, t: `${date}T10:00:00.000Z` });
 const ev = (title: string, start: string) => newEvent({ title, cat: 'privat', start, end: start, from: 600, to: 660, rule: null, place: '', note: '', cost: 0, env: null });
 const book = (title: string, x = {}) => cleanItems([{ id: uid(), list: 'buch', title, by: 'Ada Muster', series: '', part: 0, note: '', link: '', price: 0, img: null, state: 0, doneAt: null, stars: 0, t: '2026-12-01T10:00:00.000Z', ...x }])[0];
@@ -39,6 +40,7 @@ function full(): Shared {
   s.timer = { goal: 90, things: ['Lesen', 'Malen / Zeichnen'], log: [{ id: uid(), what: 'Lesen', min: 25, date: '2026-12-28', t: '2026-12-28T10:00:00.000Z' }], run: { what: 'Lesen', len: 600, left: 600, end: null } };
   s.items = [book('Momo', { state: 2, doneAt: '2026-12-05' }), book('Krabat')];
   s.days = { days: { '2026-12-28': { top: [{ text: 'Aufräumen', done: true }, { text: '', done: false }, { text: '', done: false }], mood: 'ruhig' } }, weeks: { '2026-12-28': [{ text: 'Ausschlafen', done: false }, { text: '', done: false }, { text: '', done: false }] } };
+  s.folders = cleanFolders(['buch', 'liste']);
   s.name = 'Lena';
   return s;
 }

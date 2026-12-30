@@ -9,6 +9,10 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Start:** Begrüßung mit Namen, „Meine Bereiche“ als Ordner, Vorschlag für eine Pause. Darunter zwei Abteilungen:
   „Ausbildung“ mit Arbeit, Berufsschule oder Urlaub samt Ort aus dem Kalender und „Privat“ mit eigenen Karten für
   Termine, Aufgaben, Finanzen und Gewohnheiten. Am Laptop stehen sie nebeneinander, am iPad zu zweit, am Handy untereinander.
+- **Ordner umstellen:** Neben „Meine Bereiche“ auf „Ordnen“ tippen, dann einen Ordner gedrückt halten und an seinen Platz
+  ziehen, oder ihn antippen und zum Beispiel „Ganz nach vorne“ wählen. Am Handy und iPad geht auch gleich langes Drücken.
+  Am iPad und Laptop stehen die ersten drei groß da. Die Reihenfolge gilt mit dem Abgleich auf allen Geräten, steht in der
+  Sicherung und lässt sich mit „Wie am Anfang“ zurücksetzen.
 - **Assistent:** Auf Start einen Satz ansagen (Mikrofon der Tastatur) oder tippen, etwa „Klausur Mathe am
   3. Februar um 9 Uhr“. Die App erkennt Art, Tag, Uhrzeit, Ort und Wiederholung, auch mehrere Termine auf
   einmal, und zeigt alles vor dem Eintragen. Das läuft auf dem Gerät, ohne Internet.
@@ -206,6 +210,8 @@ eigenständige App mit eigenem Symbol:
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
 | `src/accounts.ts`, `src/accountScreens.tsx`, `src/entryScreen.tsx` | Konten: Stand rechnen, Seiten, Ausgabe, Einnahme und Umbuchung eintragen |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
+| `src/folders.ts` | Reihenfolge der Ordner in „Meine Bereiche“ |
+| `src/drag.web.ts` | Ordner mit Finger oder Maus ziehen |
 | `src/salary.ts`, `src/salaryScreen.tsx` | Gehaltsplan: Fixkosten abziehen, Sparen vorschlagen, verteilen |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
 | `src/menu.tsx`, `src/sections.ts`, `src/shellContext.ts` | Menü, Abteilungen, Aufteilung für Handy, iPad und Laptop |

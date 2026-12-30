@@ -9,7 +9,8 @@ import type { WorkDay } from './training';
 import { taskInfo } from './taskScreens';
 import type { Bill } from './money';
 import { mmss, secondsLeft, type Advice, type TimerData } from './timer';
-import { FolderGrid, type AreaId } from './areas';
+import { Areas } from './areas';
+import type { AreaId } from './folders';
 import { scriptSize } from './script';
 import { SERIF, type as T } from './theme';
 import { Bar, Card, Check, CheckRow, Field, Glass, GlassButton, Grid, Icon, IconButton, PageHead, PrimaryButton, Ring, Screen, TAB_SPACE, TintButton, useStyles, type IconName } from './ui';
@@ -39,7 +40,7 @@ export function HomeScreen(p: {
   /** Ausbildung: was heute ist und ob morgen ein Wechsel ansteht. */ work: WorkDay | null; change: string[]; holiday?: string;
   events: Occ[]; tasks: TaskItem[]; /** Aufgaben ab morgen und ohne Tag. */ later: TaskItem[]; bills: Bill[]; budget: MonthCalc; /** Alles ab morgen, das Nächste zuerst. */ soon: Occ[];
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
-  /** Einkaufsliste, sobald etwas daraufsteht. */ shop?: Plan; shopping: ShopActions; advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
+  /** Einkaufsliste, sobald etwas daraufsteht. */ shop?: Plan; shopping: ShopActions; advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>; /** Eigene Reihenfolge der Ordner. */ folders: AreaId[]; onFolders: (ids: AreaId[]) => void;
   /** Nur solange hier noch nichts steht. */ onMove?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
   /** Stand aller Konten zusammen, solange es welche gibt. */ cash: number | null; /** Das Gehalt ist da und noch nicht verteilt: was nach den Fixkosten bleibt. */ salary: number | null; onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
@@ -207,12 +208,7 @@ export function HomeScreen(p: {
       </View>
     ));
   };
-  const areas = (
-    <>
-      <Text accessibilityRole="header" style={[T.h1, ink, { fontSize: page ? 28 : 24, lineHeight: page ? 34 : 30, marginTop: page ? 30 : 22, marginHorizontal: 6 }]}>Meine Bereiche</Text>
-      <FolderGrid notes={p.notes} onOpen={p.onArea} />
-    </>
-  );
+  const areas = <Areas notes={p.notes} own={p.folders} onOrder={p.onFolders} onOpen={p.onArea} />;
   const timerCard = (
     <Card key="timer" title="Zeit für mich" style={{ marginTop: page ? 12 : 18 }}>
       {run ? (

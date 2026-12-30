@@ -57,6 +57,7 @@ export function flatten(s: Shared): Flat {
   for (const i of s.items) out[key('i', i.id)] = i;
   for (const k of Object.keys(s.days.days)) out[key('dd', k)] = s.days.days[k];
   for (const k of Object.keys(s.days.weeks)) out[key('dw', k)] = s.days.weeks[k];
+  if (s.folders.length) out['x/ordner'] = s.folders;
   if (s.name != null) out['x/name'] = s.name;
   if (s.push) { const { subs, ...d } = s.push; out['x/dienst'] = d; for (const x of subs) out[key('pu', x.id)] = x; }
   return out;
@@ -88,7 +89,7 @@ export function build(cells: Cells, prev: Pick<Shared, 'timer' | 'name'>): Share
     plans: all('p').map((p) => ({ ...p, steps: steps[p.id] ?? [], ticks: ticks[p.id] ?? [], costs: costs[p.id] ?? [], pics: pics[p.id] ?? [] })),
     vision: all('v'), money: { paid: (of.mp ?? []).map((y) => y.k[0]), debts: all('md').map((d) => ({ ...d, extra: extra[d.id] ?? [] })), accounts: all('ma'), moves: all('mm') },
     timer: { ...emptyTimer(), goal: x.goal ?? emptyTimer().goal, things: (of.tt ?? []).map((y) => y.k[0]), log: all('tl'), run: null },
-    items: all('i'), days: { days: map('dd'), weeks: map('dw') }, name: x.name ?? '', photos: {},
+    items: all('i'), days: { days: map('dd'), weeks: map('dw') }, folders: x.ordner, name: x.name ?? '', photos: {},
   }));
   const { app: _a, version: _v, exported: _e, photos: _p, ...rest } = b;
   const push = cleanPush(x.dienst && { ...x.dienst, subs: all('pu') });

@@ -76,7 +76,7 @@ import { PlanSheet } from './src/planSheet';
 import { VacationSheet } from './src/vacationSheet';
 import { AssistantCard } from './src/assistantCard';
 import { toDraft, toTask } from './src/assistant';
-import type { AreaId } from './src/areas';
+import type { AreaId } from './src/folders';
 import { nowMinute, scrollFor } from './src/timeline';
 
 /** Offene Bildschirme liegen übereinander, „Zurück“ nimmt den obersten weg. Ganz unten liegt immer ein Bereich der Leiste. */
@@ -154,6 +154,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const [pushData, setPushData] = useState<PushData | null>(loadPush);
   const [taskSide, setTaskSide] = useState<Side>('own'); // Aufgaben am Handy: Ausbildung oder Privat
   const [day, setDay] = useState(today); // aufgeschlagener Tag unter „Heute“
+  const [folders, setFolders] = useState<AreaId[]>([]);
   const [name, setName] = useState<string | null>(null);
   // Fotos bleiben im Arbeitsspeicher: Safari erlaubt das Teilen der Sicherung nur sofort nach dem Tippen.
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -167,7 +168,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   /** Text im Assistenten, solange ein Eintrag daraus im großen Formular offen ist. */
   const say = useRef('');
   // Immer der neueste Stand, damit schnelles Tippen nichts überschreibt.
-  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos, push: (pushData ?? undefined) as PushData | undefined });
+  const live = useRef({ settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, folders, name, photos, push: (pushData ?? undefined) as PushData | undefined });
   const [stack, setStack] = useState<Route[]>([{ n: 'home' }]);
   const [vy, setVy] = useState(now.getFullYear());
   const [vm, setVm] = useState(now.getMonth());
@@ -189,12 +190,12 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   // Start: alles vom Gerät laden, dann erst anzeigen.
   useEffect(() => {
     (async () => {
-      const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph, it, dy, pr] = await Promise.all([
+      const [s, m, h, g, c, b, tk, pl, vi, mo, ti, na, ph, it, dy, fo, pr] = await Promise.all([
         store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadLastBackup(),
-        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadPrefs(), store.loadHurt(),
+        store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), loadPhotos(), store.loadItems(), store.loadDays(), store.loadFolders(), store.loadPrefs(), store.loadHurt(),
       ]);
-      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, name: na, photos: ph, push: live.current.push };
-      setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setPrefs(pr);
+      live.current = { settings: s, months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, items: it, days: dy, folders: fo, name: na, photos: ph, push: live.current.push };
+      setMonths(m); setHabits(h); setGoals(g); setCalendar(c); setTasks(tk); setPlans(pl); setVision(vi); setMoney(mo); setTimer(ti); setName(na); setPhotos(ph); setItems(it); setDays(dy); setFolders(fo); setPrefs(pr);
       setLastBackup(b);
       if (store.broken()) setNotice(loadLink() ? 'Ein Teil deiner Einträge war beschädigt. Der Abgleich holt ihn zurück.' : 'Ein Teil deiner Einträge ließ sich nicht öffnen. Lies bitte unter Einstellungen deine letzte Sicherung ein.');
       else if (s || na) keepStorage();
@@ -238,6 +239,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const writeTimer = (fn: (d: TimerData) => TimerData) => { live.current.timer = fn(live.current.timer); setTimer(live.current.timer); return store.saveTimer(live.current.timer).then(report); };
   const writeItems = (fn: (l: Item[]) => Item[]) => { live.current.items = fn(live.current.items); setItems(live.current.items); return store.saveItems(live.current.items).then(report); };
   const writeDays = (fn: (d: DayData) => DayData) => { live.current.days = fn(live.current.days); setDays(live.current.days); return store.saveDays(live.current.days).then(report); };
+  const writeFolders = (ids: AreaId[]) => { live.current.folders = ids; setFolders(ids); return store.saveFolders(ids).then(report); };
   const writePush = (fn: (d: PushData | null) => PushData | null) => { live.current.push = fn(live.current.push ?? null) ?? undefined; setPushData(live.current.push ?? null); return savePush(live.current.push ?? null).then(report); };
   const setPref = (x: Partial<Prefs>) => setPrefs((o) => { const n = { ...o, ...x }; store.savePrefs(n); return n; });
   const writeName = (n: string) => { setName(n); return store.saveName(n).then(report); };
@@ -267,6 +269,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     if (other('timer')) jobs.push(writeTimer(() => n.timer));
     if (other('items')) jobs.push(writeItems(() => n.items));
     if (other('days')) jobs.push(writeDays(() => n.days));
+    if (other('folders')) jobs.push(writeFolders(n.folders));
     if (other('push')) jobs.push(writePush(() => n.push ?? null));
     if (n.name != null && n.name !== l.name) { l.name = n.name; jobs.push(writeName(n.name)); }
     // Was auf einem anderen Gerät gelöscht wurde, kann hier nicht offen bleiben.
@@ -283,19 +286,19 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       // Hat etwas nicht gepasst, zählt es erst wieder, wenn alles zusammen gespeichert ist.
       if (full.current) full.current = !(await Promise.all([
         ...Object.keys(l.months).map((k) => store.saveMonth(k, l.months[k])), store.saveHabits(l.habits), store.saveGoals(l.goals), store.saveCalendar(l.calendar), store.saveTasks(l.tasks), store.savePlans(l.plans),
-        store.saveVision(l.vision), store.saveMoney(l.money), store.saveTimer(l.timer), store.saveItems(l.items), store.saveDays(l.days), l.name == null || store.saveName(l.name),
+        store.saveVision(l.vision), store.saveMoney(l.money), store.saveTimer(l.timer), store.saveItems(l.items), store.saveDays(l.days), store.saveFolders(l.folders), l.name == null || store.saveName(l.name),
       ])).every(Boolean);
       return !full.current;
     },
-  }, [settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name, photos, pushData]);
+  }, [settings, months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, folders, name, photos, pushData]);
   const state = syncLine(sync);
   // Mit Abgleich erst planen, wenn einmal nachgesehen wurde: Sonst könnte hier ein alter Stand liegen.
   const firstSync = useRef(sync.at), synced = !sync.on || sync.at !== firstSync.current || !!sync.trouble;
   // Zweites Fenster derselben App: Der Stand von dort gilt auch hier.
   useEffect(() => watchStore(async () => {
-    const [s, m, h, g, c, tk, pl, vi, mo, ti, na, it, dy] = await Promise.all([store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), store.loadItems(), store.loadDays()]);
+    const [s, m, h, g, c, tk, pl, vi, mo, ti, na, it, dy, fo] = await Promise.all([store.loadSettings(), store.loadAllMonths(), store.loadHabits(), store.loadGoals(), store.loadCalendar(), store.loadTasks(), store.loadPlans(), store.loadVision(), store.loadMoney(), store.loadTimer(), store.loadName(), store.loadItems(), store.loadDays(), store.loadFolders()]);
     if (store.broken()) return;
-    take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy, push: loadPush() ?? undefined });
+    take({ settings: s ?? live.current.settings ?? emptySettings(), months: m, habits: h, goals: g, calendar: c, tasks: tk, plans: pl, vision: vi, money: mo, timer: ti, name: na, items: it, days: dy, folders: fo, push: loadPush() ?? undefined });
     const ph = await loadPhotos(); live.current.photos = { ...ph, ...live.current.photos }; setPhotos(live.current.photos);
   }), []);
 
@@ -440,7 +443,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
 
   /* ---------- Sicherung ---------- */
   // Ohne Warten aufrufen: Safari öffnet das Teilen-Menü nur direkt nach dem Tippen.
-  const packed = () => JSON.stringify(makeBackup({ settings: settings ?? emptySettings(), months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision, items).length)) }));
+  const packed = () => JSON.stringify(makeBackup({ settings: settings ?? emptySettings(), months, habits, goals, calendar, tasks, plans, vision, money, timer, items, days, folders, name: name ?? '', photos: Object.fromEntries(Object.entries(photos).filter(([id]) => !unusedPhotos([id], plans, vision, items).length)) }));
   const doExport = () => {
     if (!settings) return;
     exportFile(packed(), backupFileName())
@@ -755,6 +758,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             cash={cash}
             salary={salary?.pay && !salary.done.length && salary.sum ? salary.rest : null}
             onPaid={pay}
+            folders={folders}
+            onFolders={writeFolders}
             onArea={openArea}
             onStart={(min) => { startTimer('', min); push({ n: 'timer' }); }}
             onReserve={() => advice.at != null && reserve('', advice.min, advice.at)}

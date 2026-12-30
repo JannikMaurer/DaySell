@@ -9,6 +9,7 @@ import { cleanMoney, rowExtras, type MoneyData } from './money';
 import { cleanTimer, type TimerData } from './timer';
 import { cleanItems, type Item } from './collection';
 import { cleanDays, type DayData } from './days';
+import { cleanFolders, type AreaId } from './folders';
 
 /** Version 1 enthielt nur Budget und Ausgaben. Version 2 brachte Gewohnheiten und Sparziele, Version 3 den Kalender,
  *  Version 4 Aufgaben, Pläne, Vision Board, Rechnungen, Schulden, Timer, Name und Fotos,
@@ -16,7 +17,7 @@ import { cleanDays, type DayData } from './days';
 export type Backup = {
   app: 'ausgaben'; version: 5; exported: string;
   settings: Settings; months: Record<string, Entry[]>; habits: HabitData; goals: Goal[]; calendar: CalData;
-  tasks: Task[]; plans: Plan[]; vision: Vision[]; money: MoneyData; timer: TimerData; items: Item[]; days: DayData; name: string; photos: Record<string, string>;
+  tasks: Task[]; plans: Plan[]; vision: Vision[]; money: MoneyData; timer: TimerData; items: Item[]; days: DayData; /** Eigene Reihenfolge der Ordner, leer: nichts umgestellt. */ folders: AreaId[]; name: string; photos: Record<string, string>;
 };
 export type AppData = Omit<Backup, 'app' | 'version' | 'exported'>;
 
@@ -57,7 +58,7 @@ export function parseBackup(text: string): Backup {
   return {
     app: 'ausgaben', version: 5, exported: isStr(v.exported) ? v.exported : '',
     settings, months, habits: cleanHabits(v.habits), goals: cleanGoals(v.goals), calendar: cleanCalendar(v.calendar),
-    tasks: cleanTasks(v.tasks), plans: cleanPlans(v.plans), vision: cleanVision(v.vision), money: cleanMoney(v.money), timer: cleanTimer(v.timer), items: cleanItems(v.items), days: cleanDays(v.days), name: isStr(v.name) ? v.name.slice(0, 40) : '', photos,
+    tasks: cleanTasks(v.tasks), plans: cleanPlans(v.plans), vision: cleanVision(v.vision), money: cleanMoney(v.money), timer: cleanTimer(v.timer), items: cleanItems(v.items), days: cleanDays(v.days), folders: cleanFolders(v.folders), name: isStr(v.name) ? v.name.slice(0, 40) : '', photos,
   };
 }
 

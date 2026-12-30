@@ -10,6 +10,7 @@ import { cleanTimer, type TimerData } from './timer';
 import { cleanItems, type Item } from './collection';
 import { cleanDays, type DayData } from './days';
 import { cleanPrefs, type Prefs } from './prefs';
+import { cleanFolders, type AreaId } from './folders';
 
 // Alles bleibt auf dem Gerät. Pro Monat ein Eintrag, damit nichts zu groß wird.
 const PREFIX = 'ausgaben:';
@@ -120,6 +121,9 @@ export const loadItems = async (): Promise<Item[]> => cleanItems(await read('ite
 export const saveItems = (v: Item[]) => saveJson('items', v);
 export const loadDays = async (): Promise<DayData> => cleanDays(await read('days'));
 export const saveDays = (v: DayData) => saveJson('days', v);
+/** Reihenfolge der Ordner in „Meine Bereiche“, auf allen Geräten gleich. */
+export const loadFolders = async (): Promise<AreaId[]> => cleanFolders(await read('folders'));
+export const saveFolders = (v: AreaId[]) => saveJson('folders', v);
 /** Aussehen und Menü. Gehört zum Gerät, nicht in die Sicherung. */
 export const loadPrefs = async (): Promise<Prefs> => cleanPrefs(await read('prefs'));
 export const savePrefs = (v: Prefs) => saveJson('prefs', v);
