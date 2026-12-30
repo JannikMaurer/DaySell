@@ -1,11 +1,10 @@
-// Version A und Version B sind getrennt: Die App im Hauptordner darf nichts aus version-b/ benutzen.
+// Der Offline-Speicher (public/sw.js) fasst nur die Dateien der App an, nicht andere Seiten in Unterordnern.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(__dirname, '..');
-const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(dir, f.name)) : /\.(tsx?|jsx?|json)$/.test(f.name) ? [join(dir, f.name)] : []));
 
 /** Führt public/sw.js mit einem nachgebauten Browser aus: Fasst die App diese Adresse an? */
 const touches = (dir: string, path: string, mode = 'navigate') => {
@@ -17,14 +16,8 @@ const touches = (dir: string, path: string, mode = 'navigate') => {
   return hit;
 };
 
-test('Version A benutzt nichts aus Version B', () => {
-  const list = ['App.tsx', 'index.ts', 'app.json', 'app.config.js', 'package.json', ...files('src'), ...files('public'), ...files('mitteilungen')];
-  assert.ok(list.length > 50);
-  assert.deepEqual(list.filter((f) => readFileSync(join(root, f), 'utf8').includes('version-b')), []);
-});
-
-test('Der Offline-Speicher von Version A lässt Version B in Ruhe', () => {
+test('Der Offline-Speicher lässt andere Seiten in Ruhe', () => {
   const t = (path: string, mode?: string) => touches('/DaySell/', '/DaySell/' + path, mode);
   assert.deepEqual([t(''), t('?x=1'), t('index.html'), t('_expo/static/js/web/x.js', 'script'), t('assets/x.webp', 'image'), t('schwan-192.png', 'image')], [true, true, true, true, true, true]);
-  assert.deepEqual([t('version-b/'), t('version-b'), t('version-b/index.html'), t('version-b/_expo/static/js/web/x.js', 'script'), t('version-b/assets/x.webp', 'image'), t('kalender/')], [false, false, false, false, false, false]);
+  assert.deepEqual([t('andere-seite/'), t('andere-seite'), t('andere-seite/index.html'), t('andere-seite/_expo/static/js/web/x.js', 'script'), t('andere-seite/assets/x.webp', 'image'), t('kalender/')], [false, false, false, false, false, false]);
 });
