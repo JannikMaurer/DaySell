@@ -1,10 +1,12 @@
-# Baut die Web-App und veröffentlicht sie auf GitHub Pages:
+# Baut Version A, die Web-App im Hauptordner, und veröffentlicht sie auf GitHub Pages:
 # https://jannikmaurer.github.io/DaySell/
 name: Web-App veröffentlichen
 
 on:
   push:
     branches: [claude/optimistic-faraday-w7fiqk]
+    # Version B ist getrennt: Was sich nur dort ändert, veröffentlicht Version A nicht neu.
+    paths-ignore: ['version-b/**']
   workflow_dispatch:
 
 permissions:

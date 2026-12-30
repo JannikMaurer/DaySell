@@ -1,6 +1,15 @@
 # Ausgaben – Planer für Laptop, iPad und Handy
 
 Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit Expo).
+
+| | Version A | Version B |
+| --- | --- | --- |
+| Wo | alles im Hauptordner | nur im Ordner `version-b/` |
+| Stand | fertig und veröffentlicht | noch leer |
+| Adresse | https://jannikmaurer.github.io/DaySell/ | noch keine |
+
+Beide sind getrennt: Version A benutzt nichts aus `version-b/`, das prüft ein Test. Änderungen an Version B prüfen und
+veröffentlichen Version A nicht neu. Alles Weitere auf dieser Seite beschreibt Version A.
 Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 
 - **Menü und Größen:** Auf Laptop und iPad quer steht links das Menü mit den Abteilungen Mein Headquarter, Finanzen,
