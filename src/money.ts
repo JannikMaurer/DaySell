@@ -6,7 +6,7 @@ import { cleanBook, labelled, type Account, type Move, type Shown } from './acco
 export type Extra = { id: string; amount: number; date: string };
 /** start: offen am Tag „since“. Danach geht jeden Monat am Tag „day“ eine Rate ab. rate: Zinsen pro Jahr in Prozent. */
 export type Debt = { id: string; name: string; start: number; since: string; rate: number; monthly: number; day: number; extra: Extra[]; /** Von diesem Konto gehen die Raten ab. */ acc?: string };
-/** paid: bezahlte Rechnungen und Raten als „id@JJJJ-MM“. moves: Buchungen auf den Konten, die nicht aus einem Umschlag kommen. */
+/** paid: bezahlte Rechnungen und Raten als „id@JJJJ-MM“, dazu „aus:id@JJJJ-MM“ für Monate, in denen eine Rechnung ausfällt. moves: Buchungen auf den Konten, die nicht aus einem Umschlag kommen. */
 export type MoneyData = { paid: string[]; debts: Debt[]; accounts: Account[]; moves: Move[] };
 export const emptyMoney = (): MoneyData => ({ paid: [], debts: [], accounts: [], moves: [] });
 
@@ -50,11 +50,24 @@ export const ratesPerMonth = (debts: Debt[], today: string) => debts.reduce((a, 
 
 /* ---------- Rechnungen eines Monats ---------- */
 export type Bill = { key: string; id: string; kind: 'bill' | 'debt'; name: string; amount: number; date: string | null; every: number; paid: boolean; acc?: string };
-export function billsIn(s: Settings, m: MoneyData, key: string): Bill[] {
+const offKey = (id: string, key: string) => `aus:${id}@${key}`;
+/** Ob eine Rechnung in dem Monat ausfällt. Ist sie doch bezahlt, zählt das. */
+export const isOff = (m: MoneyData, id: string, key: string) => m.paid.includes(offKey(id, key)) && !m.paid.includes(`${id}@${key}`);
+/** Lässt eine Rechnung in einem Monat ausfallen oder holt sie zurück. */
+export const setOff = (m: MoneyData, id: string, key: string, off: boolean): MoneyData => ({ ...m, paid: [...m.paid.filter((k) => k !== offKey(id, key)), ...(off ? [offKey(id, key)] : [])].sort() });
+/** Die Monate, in denen eine Rechnung ausfällt. */
+export const offMonths = (m: MoneyData, id: string) => m.paid.filter((k) => k.startsWith(`aus:${id}@`)).map((k) => k.slice(-7)).filter((key) => isOff(m, id, key));
+/** Der Monat, um den es bei einer Rechnung geht: ab from der erste, in dem sie dran und noch nicht bezahlt ist. */
+export function nextDue(r: Row, m: MoneyData, from: string): string | null {
+  for (let i = 0, k = from; i < 24; i++, k = plusMonths(k + '-01', 1).slice(0, 7)) if (isDueIn(r, k) && !m.paid.includes(`${r.id}@${k}`)) return k;
+  return null;
+}
+/** Rechnungen und Raten eines Monats. Was in dem Monat ausfällt, kommt nur mit off, dann allein. */
+export function billsIn(s: Settings, m: MoneyData, key: string, off = false): Bill[] {
   const paid = new Set(m.paid);
-  const rows: Bill[] = s.fixed.filter((r) => cents(r.amount) > 0 && isDueIn(r, key))
+  const rows: Bill[] = s.fixed.filter((r) => cents(r.amount) > 0 && isDueIn(r, key) && isOff(m, r.id, key) === off)
     .map((r) => ({ key: `${r.id}@${key}`, id: r.id, kind: 'bill', name: r.name.trim() || 'Ohne Namen', amount: cents(r.amount), date: r.day ? onDay(key, r.day) : null, every: r.every ?? 1, paid: paid.has(`${r.id}@${key}`), ...(r.acc ? { acc: r.acc } : {}) }));
-  const debts: Bill[] = m.debts.flatMap((d) => schedule(d).pays.filter((p) => p.date.startsWith(key))
+  const debts: Bill[] = off ? [] : m.debts.flatMap((d) => schedule(d).pays.filter((p) => p.date.startsWith(key))
     .map((p) => ({ key: `${d.id}@${key}`, id: d.id, kind: 'debt' as const, name: d.name, amount: p.pay, date: p.date, every: 1, paid: paid.has(`${d.id}@${key}`), ...(d.acc ? { acc: d.acc } : {}) })));
   return [...rows, ...debts].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.name.localeCompare(b.name, 'de'));
 }
@@ -64,7 +77,7 @@ export const togglePaid = (m: MoneyData, key: string): MoneyData => ({ ...m, pai
 export function payBill(s: Settings, m: MoneyData, key: string, today: string, now = new Date().toISOString()): MoneyData {
   const next = togglePaid(m, key), moves = m.moves.filter((x) => x.id !== key);
   if (!next.paid.includes(key)) return { ...next, moves };
-  const b = billsIn(s, m, key.slice(-7)).find((x) => x.key === key);
+  const b = billsIn(s, next, key.slice(-7)).find((x) => x.key === key);
   if (!b?.acc || !m.accounts.some((a) => a.id === b.acc)) return next;
   return { ...next, moves: [...moves, { id: key, acc: b.acc, amount: -b.amount, what: b.name, date: b.date && b.date < today ? b.date : today, t: now }] };
 }

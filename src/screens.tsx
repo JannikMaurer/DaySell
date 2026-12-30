@@ -67,6 +67,7 @@ export function Welcome(p: { name: string; settings: Settings; list: Entry[]; /*
 
 /* ---------------- Übersicht ---------------- */
 export function Overview(p: {
+  /** Was in dem Monat an Fixkosten ausfällt. */ off: number;
   settings: Settings; list: Entry[]; vy: number; vm: number;
   onPrev: () => void; onNext: () => void; canNext: boolean;
   onSetup: () => void; onList: () => void; onEdit: (e: Entry) => void; notice?: React.ReactNode;
@@ -98,7 +99,7 @@ export function Overview(p: {
   const recent = sorted(p.list).slice(0, 3);
   const yearSuffix = p.vy !== new Date().getFullYear() ? ` ${p.vy}` : '';
 
-  const tt = totals(p.settings, p.rates), left = tt.inc - tt.fix - tt.rates - c.spent;
+  const tt = totals(p.settings, p.rates), fix = tt.fix - p.off, left = tt.inc - fix - tt.rates - c.spent;
   const parts = slices(t, [...p.settings.env.map((e) => ({ id: e.id, name: envName(p.settings, e.id), value: c.envs.find((x) => x.id === e.id)?.spent ?? 0 })), ...c.envs.filter((e) => e.orphan).map((e) => ({ id: 'orphan', name: e.name, value: e.spent }))]);
   const nav = <MonthNav label={MONTHS[p.vm] + yearSuffix} onPrev={p.onPrev} onNext={p.onNext} canNext={p.canNext} />;
   const daysPill = c.cur && !narrow ? (
@@ -110,8 +111,8 @@ export function Overview(p: {
   // Was laut Budget reinkommt und fest abgeht und was bisher ausgegeben ist.
   const balance = tt.inc ? (
     <Card key="balance" title={c.cur ? 'Dieser Monat' : `${MONTHS[p.vm]}${yearSuffix}`}>
-      <Text style={[T.small, muted, { marginBottom: 4 }]}>Einnahmen und Fixkosten aus deinem Budget.</Text>
-      {([['Einnahmen', tt.inc, ''], ['Fixkosten', tt.fix, '−'], ...(tt.rates ? [['Raten', tt.rates, '−']] : []), ['Ausgegeben', c.spent, '−']] as [string, number, string][]).map(([label, value, sign], i) => (
+      <Text style={[T.small, muted, { marginBottom: 4 }]}>Einnahmen und Fixkosten aus deinem Budget{p.off ? ', ohne das, was ausfällt' : ''}.</Text>
+      {([['Einnahmen', tt.inc, ''], ['Fixkosten', fix, '−'], ...(tt.rates ? [['Raten', tt.rates, '−']] : []), ['Ausgegeben', c.spent, '−']] as [string, number, string][]).map(([label, value, sign], i) => (
         <View key={label} style={[s.row, { minHeight: 40, borderTopWidth: i ? 1 : 0, borderTopColor: t.track }]}><Text style={[T.body, muted]}>{label}</Text><Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{value ? sign : ''}{euro(value)}</Text></View>
       ))}
       <View style={[s.row, { minHeight: 46, borderTopWidth: 1.5, borderTopColor: t.accent }]}><Text style={[T.body, ink, { fontWeight: '700' }]}>{c.cur ? 'Bisher übrig' : 'Übrig'}</Text><Text style={[T.num, left < 0 ? red : ink, { fontSize: 20, fontWeight: '800' }]}>{euro(left)}</Text></View>

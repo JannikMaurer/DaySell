@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cleanCalendar, emptyCalendar, newEvent, type CalData } from '../src/calendar';
 import { emptySettings, type Settings } from '../src/logic';
-import { cleanMoney, type MoneyData } from '../src/money';
+import { cleanMoney, setOff, type MoneyData } from '../src/money';
 import { newTask, toggleTask, type Task, type TaskDraft } from '../src/tasks';
 import { countText, dues, markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
@@ -86,4 +86,16 @@ test('Ausschalten, zählen, sichern', () => {
   assert.deepEqual(cleanCalendar({ events: [] }).remind, ON);
   assert.deepEqual(cleanCalendar(JSON.parse(JSON.stringify({ ...cal, remind: { tasks: false, bills: true } }))).remind, { ...ON, tasks: false });
   assert.deepEqual(load({ calendar: { ...cal, remind: { ...ON, tasks: false, bills: false } } }, {}).calendar.remind, { ...ON, tasks: false, bills: false });
+});
+
+test('Eine Rechnung, die ausfällt, meldet sich in dem Monat nicht, danach wieder', () => {
+  const s = settings([{ id: 'fit', name: 'Fitness', amount: '30', day: 31 }]), plain = list([], s);
+  assert.deepEqual(plain.map((i) => i.ev.start), ['2026-12-31']);
+  const off = list([], s, setOff(money(), 'fit', '2026-12', true));
+  assert.deepEqual(off.map((i) => i.ev.start), ['2027-01-31']);
+  // Im iPhone-Kalender steht sie noch wie vorher, also gehört sie neu übergeben. Zurückgeholt passt es wieder.
+  const cal = markHanded(emptyCalendar(), plain, plain);
+  assert.equal(pending(off, cal).length, 1); assert.equal(pending(list([], s, setOff(setOff(money(), 'fit', '2026-12', true), 'fit', '2026-12', false)), cal).length, 0);
+  // Fällt ein späterer Monat aus, steht er als Lücke in der Serie.
+  assert.deepEqual(list([], s, setOff(money(), 'fit', '2027-02', true))[0].ev.skip, ['2027-02-28']);
 });

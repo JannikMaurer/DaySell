@@ -46,6 +46,7 @@ export type CalEvent = {
   /** Nur bei Einträgen, die aus einem anderen Bereich stammen und hier bloß mit angezeigt werden (siehe derived.ts). */
   kind?: 'task' | 'bill' | 'debt' | 'plan';
   tag?: string; // steht statt der Kategorie da, z. B. „Rechnung“
+  off?: string[]; // Tage, an denen eine Rechnung ausfällt, stehen auch in skip
   first?: string; // vorher zeigt die Serie nichts an
 };
 export type Draft = Omit<CalEvent, 'id' | 'skip' | 'kind' | 'tag' | 'first'>;

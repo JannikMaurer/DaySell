@@ -3,7 +3,7 @@ import { cents, type Settings } from './logic';
 import { plusMonths, type CalEvent, type Rule, type Show } from './calendar';
 import type { Task } from './tasks';
 import { KINDS, isReached, type Plan } from './plans';
-import { schedule, type MoneyData } from './money';
+import { offMonths, onDay, schedule, type MoneyData } from './money';
 
 const base = { cat: 'privat' as const, from: null, to: null, rule: null, skip: [] as string[], place: '', note: '', cost: 0, env: null };
 const monthly = (every: number, until: string | null = null): Rule => ({ freq: 'month', every, days: [], nth: false, until });
@@ -31,8 +31,8 @@ export function derive(d: { tasks: Task[]; plans: Plan[]; settings: Settings; mo
     const month = d.today.slice(0, 8) + '01', year = +d.today.slice(0, 4) - 1;
     for (const r of d.settings.fixed) {
       if (!r.day || cents(r.amount) <= 0) continue;
-      const start = anchor(year, r.month ?? 1, r.day, r.every ?? 1);
-      out.push({ ...base, id: `bill:${r.id}`, kind: 'bill', tag: 'Rechnung', title: r.name.trim() || 'Ohne Namen', cost: cents(r.amount), start, end: start, rule: monthly(r.every ?? 1), first: month });
+      const start = anchor(year, r.month ?? 1, r.day, r.every ?? 1), off = offMonths(d.money, r.id).map((k) => onDay(k, r.day!));
+      out.push({ ...base, id: `bill:${r.id}`, kind: 'bill', tag: 'Rechnung', title: r.name.trim() || 'Ohne Namen', cost: cents(r.amount), start, end: start, rule: monthly(r.every ?? 1), first: month, ...(off.length ? { skip: off, off } : {}) });
     }
     for (const x of d.money.debts) {
       const pays = schedule(x).pays;

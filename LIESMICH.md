@@ -41,6 +41,9 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   **Was bleibt nach den Rechnungen?** Auf der Seite Rechnungen hat jedes Konto seine eigene Karte. Darunter rechnet die App
   vor: Kontostand jetzt, minus offene Rechnungen, bleibt übrig. Im nächsten Monat zählt auch mit, was in diesem noch offen
   ist. Derselbe Betrag steht in der Finanz-Übersicht und beim Konto.
+  **Einen Monat aussetzen:** Rechnung antippen, „Im … ausfallen lassen“. In dem Monat zählt sie dann nirgends mit, weder bei den
+  Konten noch im Gehaltsplan, im Kalender oder bei den Erinnerungen. Danach geht es von selbst weiter. Gespeichert wird das
+  bei den bezahlten Rechnungen als `aus:id@JJJJ-MM`.
   **Unterkonten** wie Tagesgeld oder Flexgeld stehen bei ihrer Bank. Geht Geld vom Tagesgeld zu einer anderen Bank,
   läuft es über das normale Konto. Jeder Schritt ist auf seinem Konto zu sehen, eingetragen wird es nur einmal.
 - **Gehaltsplan:** Ist das Gehalt eingetragen, zieht die App alle Fixkosten bis zum nächsten Gehalt ab und zeigt, was zum

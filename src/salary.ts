@@ -1,7 +1,7 @@
 // Gehalt verteilen: Fixkosten abziehen, vorschlagen, wie viel in welchen Spartopf passt, und es eintragen. Ohne React Native.
 import { cents, euro, perMonth, totals, type Entry, type Settings } from './logic';
 import { dayNum, plusDays, plusMonths, type CatId } from './calendar';
-import { isDueIn, onDay, schedule, type MoneyData } from './money';
+import { isDueIn, isOff, onDay, schedule, type MoneyData } from './money';
 import { labelled, makeLegs, newest, routeOf, type Move, type Shown } from './accounts';
 import { left, saved, type Goal } from './goals';
 
@@ -49,13 +49,15 @@ const readyKey = (id: string, month: string) => `bereit:${id}@${month}`;
 /** Fixkosten von einem Gehalt bis zum nächsten. Was jeden Monat kommt, zählt genau einmal. */
 export function costsFrom(s: Settings, m: MoneyData, start: string): Cost[] {
   const end = plusMonths(start, 1), paid = new Set(m.paid), key0 = start.slice(0, 7), next = (k: string, n = 1) => plusMonths(k + '-01', n).slice(0, 7);
-  const rows = s.fixed.filter((r) => cents(r.amount) > 0).map((r): Cost => {
+  const rows = s.fixed.filter((r) => cents(r.amount) > 0).flatMap((r): Cost[] => {
     const full = cents(r.amount), every = r.every ?? 1, name = r.name.trim() || 'Ohne Namen', share = perMonth(r);
     // Ohne Tag gilt der Monat, in dem der größte Teil der Zeit liegt.
     let k = r.day ? key0 : plusDays(start, 14).slice(0, 7);
     for (let i = 0; i < 24 && !(isDueIn(r, k) && (!r.day || onDay(k, r.day) >= start)); i++) k = next(k);
+    // Fällt sie dann aus, muss dafür auch nichts zurückgelegt werden.
+    if (isOff(m, r.id, k)) return [];
     const date = r.day ? onDay(k, r.day) : null, due = every === 1 || (date ? date < end : k === plusDays(start, 14).slice(0, 7)), rk = readyKey(r.id, k), on = paid.has(rk);
-    return { id: r.id, name, full, every, date: date ?? (due ? null : `${k}-01`), due, paid: paid.has(`${r.id}@${k}`), amount: every === 1 || (due && !on) ? full : share, ...(due && every > 1 ? { ready: { key: rk, on, share } } : {}), ...(r.acc ? { acc: r.acc } : {}) };
+    return [{ id: r.id, name, full, every, date: date ?? (due ? null : `${k}-01`), due, paid: paid.has(`${r.id}@${k}`), amount: every === 1 || (due && !on) ? full : share, ...(due && every > 1 ? { ready: { key: rk, on, share } } : {}), ...(r.acc ? { acc: r.acc } : {}) }];
   });
   const debts = m.debts.flatMap((d): Cost[] => {
     const x = schedule(d).pays.find((y) => y.date >= start);

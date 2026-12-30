@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_ACCOUNT, balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, labelled, lastUsed, legsOf, linesOf, makeLegs, nearName, routeOf, stopsOf, transfers, wayText, type Account, type Move } from '../src/accounts';
-import { billsByAccount, billsIn, bookedElsewhere, cleanMoney, emptyMoney, openPerAccount, payBill, type MoneyData } from '../src/money';
+import { billsByAccount, billsIn, bookedElsewhere, cleanMoney, emptyMoney, isOff, nextDue, offMonths, openPerAccount, payBill, setOff, type MoneyData } from '../src/money';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { build, flatten, join, merge, stamp, texts } from '../src/sync';
 import { emptySettings, type Entry, type Settings } from '../src/logic';
+import { costsFrom } from '../src/salary';
 import { app, REST } from './rest';
 
 const TODAY = '2026-12-30', at = (d: string, h = 12) => `${d}T${String(h).padStart(2, '0')}:00:00.000Z`;
@@ -201,4 +202,29 @@ test('Offene Rechnungen je Konto: Jedes Konto wird für sich gerechnet', () => {
   assert.deepEqual(names('2026-12')[1], ['Bank B', 'Laptop', 'Handy']); assert.deepEqual(names('2027-01')[0], ['Bank A', 'Miete', 'Handy', 'Strom']);
   // Ohne Konten gibt es nichts aufzuteilen.
   assert.deepEqual(billsByAccount(billsIn(s, emptyMoney(), '2026-12'), emptyMoney()).map((g) => g.acc), [null]); assert.deepEqual(openPerAccount(s, emptyMoney(), '2026-12'), {});
+});
+
+test('Eine Rechnung fällt einen Monat aus und zählt dann nirgends mit', () => {
+  const s: Settings = { ...emptySettings(), income: [], env: [], fixed: [{ id: 'fit', name: 'Fitness', amount: '30', day: 28, acc: 'a' }, { id: 'miete', name: 'Miete', amount: '640', day: 30, acc: 'a' }, { id: 'kfz', name: 'Versicherung', amount: '240', day: 15, every: 12, month: 1, acc: 'b' }] };
+  const names = (m: MoneyData, key: string, off = false) => billsIn(s, m, key, off).map((b) => b.name);
+  let m = setOff(money(), 'fit', '2026-12', true);
+  assert.deepEqual(names(m, '2026-12'), ['Miete']); assert.deepEqual(names(m, '2026-12', true), ['Fitness']);
+  assert.deepEqual(names(m, '2027-01'), ['Versicherung', 'Fitness', 'Miete']); assert.deepEqual(names(m, '2027-01', true), []);
+  assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 1, sum: 64000 } }); assert.deepEqual(m.moves, [], 'der Kontostand bleibt');
+  // Gehaltsplan: der Betrag wird frei. Eine jährliche, die ausfällt, braucht auch keine Rücklage.
+  const costs = (x: MoneyData) => costsFrom(s, x, '2026-12-28').map((c) => [c.id, c.amount]).sort();
+  assert.deepEqual(costs(money()), [['fit', 3000], ['kfz', 24000], ['miete', 64000]]);
+  assert.deepEqual(costs(m), [['kfz', 24000], ['miete', 64000]]); assert.deepEqual(costs(setOff(m, 'kfz', '2027-01', true)), [['miete', 64000]]);
+  // Zweimal dasselbe ändert nichts, zurückholen auch in beliebiger Reihenfolge.
+  assert.deepEqual(setOff(m, 'fit', '2026-12', true), m); assert.deepEqual(offMonths(setOff(m, 'fit', '2027-02', true), 'fit'), ['2026-12', '2027-02']);
+  assert.deepEqual(setOff(m, 'fit', '2026-12', false).paid, []);
+  // Hat ein anderes Gerät sie inzwischen bezahlt, zählt die Zahlung.
+  m = payBill(s, m, 'fit@2026-12', TODAY); assert.ok(!isOff(m, 'fit', '2026-12')); assert.deepEqual(names(m, '2026-12'), ['Fitness', 'Miete']); assert.equal(m.moves.length, 1);
+  // Der Monat, um den es geht, wenn man die Rechnung ohne Monat öffnet.
+  assert.equal(nextDue(s.fixed[0], m, '2026-12'), '2027-01'); assert.equal(nextDue(s.fixed[1], m, '2026-12'), '2026-12'); assert.equal(nextDue(s.fixed[2], m, '2026-12'), '2027-01');
+  // Aufräumen, Sicherung und Abgleich nehmen es mit.
+  m = setOff(money(), 'miete', '2027-01', true);
+  assert.deepEqual(cleanMoney(JSON.parse(JSON.stringify(m))).paid, m.paid);
+  assert.deepEqual(parseBackup(JSON.stringify(makeBackup({ ...REST, ...app(), money: m, name: '' }))).money.paid, m.paid);
+  assert.deepEqual(build(stamp({}, {}, flatten({ ...app(), money: m }), 0, 'g').cells, REST).money.paid, m.paid);
 });

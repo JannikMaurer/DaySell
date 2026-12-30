@@ -31,7 +31,7 @@ export function dues(d: { tasks: Task[]; settings: Settings; money: MoneyData; r
   return derive({ tasks: d.tasks, plans: [], settings: remind.bills ? d.settings : emptySettings(), money: remind.bills ? d.money : emptyMoney(), show, today }).map((ev) => {
     if (ev.kind === 'task') return ev;
     const id = ev.id.split(':')[1], day = d.settings.fixed.find((r) => r.id === id)?.day ?? d.money.debts.find((x) => x.id === id)?.day ?? 1;
-    return { ...ev, skip: d.money.paid.filter((k) => k.startsWith(`${id}@`)).map((k) => onDay(k.slice(-7), day)) };
+    return { ...ev, skip: [...ev.skip, ...d.money.paid.filter((k) => k.startsWith(`${id}@`)).map((k) => onDay(k.slice(-7), day))] };
   });
 }
 /** Ohne Uhrzeit meldet sich Fälliges um 9 Uhr. */
@@ -61,7 +61,7 @@ export function reminders(cal: CalData, today: string, minute: number, when: Whe
     if (!o || !ev.kind) continue;
     const title = NAME[ev.kind] + ev.title;
     // Abgehakte Tage zählen nicht mit: Sonst wäre eine tägliche Aufgabe jeden Tag wieder neu. Bei Rechnungen wandert das Anfangsjahr mit.
-    const sig = [title, ev.kind === 'bill' ? ev.start.slice(5) : ev.start, ev.from, ev.rule ? JSON.stringify(ev.rule) : ''].join('|');
+    const sig = [title, ev.kind === 'bill' ? ev.start.slice(5) : ev.start, ev.from, ev.rule ? JSON.stringify(ev.rule) : '', ...(ev.off ?? [])].join('|');
     out.push({
       id: ev.id, sig, title, when: ev.rule ? `${often(ev.rule, ev.start)}, ${clock(at)} Uhr` : dateText(o.start, at, today), sort: `${o.start} ${String(at).padStart(4, '0')}`,
       // Die Serie beginnt im anderen Kalender erst mit dem nächsten Mal. Notiz und Betrag bleiben hier.

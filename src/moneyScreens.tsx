@@ -24,13 +24,13 @@ const isLate = (b: Bill, today: string) => !b.paid && !!b.date && b.date < today
 /* ---------------- Rechnungen ---------------- */
 export function BillsScreen(p: {
   settings: Settings; money: MoneyData; /** Stand aller Konten. */ balance: Record<string, number>; today: string; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void; onPrev: () => void; onNext: () => void;
-  onPaid: (key: string) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void; onAssign: (acc: string) => void;
+  onPaid: (key: string) => void; /** Holt eine Rechnung zurück, die ausfallen sollte. */ onReturn: (b: Bill) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void; onAssign: (acc: string) => void;
 }) {
-  const { ink, muted } = useStyles(), { page } = useShell();
-  const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`, list = billsIn(p.settings, p.money, key), open = list.filter((b) => !b.paid), sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
+  const { t, ink, muted } = useStyles(), { page } = useShell();
+  const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`, list = billsIn(p.settings, p.money, key), out = billsIn(p.settings, p.money, key, true), open = list.filter((b) => !b.paid), sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
   const avg = p.settings.fixed.reduce((a, r) => a + perMonth(r), 0);
-  const head = !list.length ? 'Keine Rechnungen in diesem Monat.' : !open.length ? 'Alles bezahlt!' : `Noch ${euro(sum(open))} offen.`;
-  const sub = !list.length ? 'Leg Miete, Handy, Abos und alles an, was regelmäßig abgeht.' : open.length ? `${plural(open.length, 'Rechnung', 'Rechnungen')} von ${list.length}, im ${MONTHS[p.vm]} sind es zusammen ${euro(sum(list))}.` : `Im ${MONTHS[p.vm]} waren es zusammen ${euro(sum(list))}.`;
+  const head = !list.length ? (out.length ? 'Diesen Monat ist nichts zu zahlen.' : 'Keine Rechnungen in diesem Monat.') : !open.length ? 'Alles bezahlt!' : `Noch ${euro(sum(open))} offen.`;
+  const sub = !list.length ? out.length ? `Im ${MONTHS[p.vm]} fällt alles aus.` : 'Leg Miete, Handy, Abos und alles an, was regelmäßig abgeht.' : open.length ? `${plural(open.length, 'Rechnung', 'Rechnungen')} von ${list.length}, im ${MONTHS[p.vm]} sind es zusammen ${euro(sum(list))}.` : `Im ${MONTHS[p.vm]} waren es zusammen ${euro(sum(list))}.`;
   // Je Konto eine Karte. Vom Stand abgezogen wird nur, was jetzt offen ist oder im nächsten Monat kommt.
   const groups = billsByAccount(list, p.money), split = groups.some((g) => g.acc), now = p.today.slice(0, 7), next = plusMonths(now + '-01', 1).slice(0, 7);
   const due = (key === now ? [now] : key === next ? [now, next] : []).map((k) => ({ k, open: openPerAccount(p.settings, p.money, k) }));
@@ -59,6 +59,21 @@ export function BillsScreen(p: {
       {foot(bills, acc?.id)}
     </Card>
   ));
+  const outCard = out.length ? (
+    <Card key="aus" title={`Fällt im ${MONTHS[p.vm]} aus`}>
+      {out.map((b, i) => (
+        <View key={b.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, borderTopWidth: i ? 1 : 0, borderTopColor: t.track }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} öffnen, fällt aus, ${euro(b.amount)}`} onPress={() => p.onOpen(b)} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
+            <Text style={[T.body, ink, { fontWeight: '600' }]}>{b.name}</Text>
+            <Text style={[T.small, muted, T.num]}>{euro(b.amount)}{b.date ? `, ${relDay(b.date, p.today) || shortDay(b.date)}` : ''}</Text>
+          </Pressable>
+          <TintButton label="Doch zahlen" onPress={() => p.onReturn(b)} />
+        </View>
+      ))}
+      <Text style={[T.small, muted, T.num, { marginTop: 8 }]}>{euro(sum(out))} weniger in diesem Monat. Danach geht es normal weiter.</Text>
+    </Card>
+  ) : null;
+  const all = [...(split ? cards : list.length ? [<Card key="alle">{list.map(row)}</Card>] : []), ...(outCard ? [outCard] : [])], wide = all.length > 1 && (split || page);
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
@@ -66,13 +81,13 @@ export function BillsScreen(p: {
         <View style={{ alignItems: page ? 'flex-start' : 'center', marginTop: page ? 0 : 10 }}><MonthNav label={`${MONTHS[p.vm]} ${p.vy}`} minLabel={128} onPrev={p.onPrev} onNext={p.onNext} /></View>
         {p.notice}
         <Headline head={head} sub={sub} />
-        {split && groups.length > 1 ? <Grid max={2}>{cards}</Grid> : null}
+        {wide ? <Grid max={2}>{all}</Grid> : null}
         <View style={{ maxWidth: 720 }}>
-        {split ? (groups.length > 1 ? null : cards) : list.length ? <Card>{list.map(row)}</Card> : null}
+        {wide ? null : all}
         <AssignCard accounts={p.money.accounts} count={unassigned(p.settings, p.money, p.today)} onAssign={p.onAssign} />
         <TintButton label="Zu den Schulden" onPress={p.onDebts} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>
-          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.{p.money.accounts.length ? ' Hat eine Rechnung ein Konto, geht der Betrag beim Abhaken dort ab. Tippe auf eine Rechnung, um das Konto zu ändern.' : ''}
+          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender. Möchtest du eine mal nicht zahlen, tippe sie an und lass sie für den Monat ausfallen.{p.money.accounts.length ? ' Hat eine Rechnung ein Konto, geht der Betrag beim Abhaken dort ab. Tippe auf eine Rechnung, um das Konto zu ändern.' : ''}
         </Text>
         </View>
       </Screen>
@@ -110,8 +125,11 @@ function DayPicker({ value, onChange, none }: { value: number | null; onChange: 
   );
 }
 
-export function BillEditScreen(p: { row?: Row; month: number; accounts: Account[]; onCancel: () => void; onSave: (r: Omit<Row, 'id'>) => void; onDelete?: () => void }) {
-  const { muted } = useStyles();
+export function BillEditScreen(p: {
+  row?: Row; month: number; accounts: Account[]; /** Der Monat, der ausfallen kann, als JJJJ-MM. */ pause?: { key: string; state: 'offen' | 'aus' | 'bezahlt' }; today: string;
+  onPause: (off: boolean) => void; onCancel: () => void; /** stay: danach geht es im Formular noch weiter. */ onSave: (r: Omit<Row, 'id'>, stay?: boolean) => void; onDelete?: () => void;
+}) {
+  const { ink, muted } = useStyles();
   const [name, setName] = useState(p.row?.name ?? '');
   const [amount, setAmount] = useState(p.row?.amount ?? '');
   const [day, setDay] = useState<number | null>(p.row?.day ?? null);
@@ -119,10 +137,22 @@ export function BillEditScreen(p: { row?: Row; month: number; accounts: Account[
   const [month, setMonth] = useState(p.row?.month ?? p.month);
   const [acc, setAcc] = useState(p.accounts.find((a) => a.id === p.row?.acc)?.id ?? null);
   const c = cents(amount), bad = c > MAX_CENTS || c < 0, ok = !!name.trim() && c > 0 && !bad;
+  const save = (stay = false) => p.onSave({ name: name.trim(), amount, ...(day ? { day } : {}), ...(every > 1 ? { every, month } : {}), ...(p.accounts.length ? { acc: acc ?? NO_ACCOUNT } : {}) }, stay);
+  // Was im Formular schon geändert ist, geht beim Aussetzen nicht verloren.
+  const r = p.row, dirty = !!r && (name !== r.name || amount !== r.amount || day !== (r.day ?? null) || every !== (r.every ?? 1) || (every > 1 && month !== r.month) || acc !== (p.accounts.find((a) => a.id === r.acc)?.id ?? null));
+  const pause = (off: boolean) => { if (dirty) save(true); p.onPause(off); };
+  const x = p.pause, when = x ? MONTHS[+x.key.slice(5) - 1] + (x.key.slice(0, 4) === p.today.slice(0, 4) ? '' : ` ${x.key.slice(0, 4)}`) : '';
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
         <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title={p.row ? 'Rechnung ändern' : 'Neue Rechnung'} />
+        {x ? (
+          <Card>
+            <Text style={[T.body, ink, { fontWeight: '700' }]}>{x.state === 'bezahlt' ? `Im ${when} schon bezahlt` : x.state === 'aus' ? `Fällt im ${when} aus` : `Im ${when} nicht zahlen?`}</Text>
+            <Text style={[T.small, muted, { marginTop: 2 }]}>{x.state === 'bezahlt' ? 'Soll sie doch ausfallen, nimm zuerst den Haken weg.' : x.state === 'aus' ? 'Sie zählt in diesem Monat nirgends mit. Danach geht es normal weiter.' : 'Dann zählt sie nur in diesem Monat nicht mit. Danach geht es normal weiter.'}</Text>
+            {x.state === 'bezahlt' ? null : <TintButton label={x.state === 'aus' ? 'Doch zahlen' : `Im ${when} ausfallen lassen`} disabled={dirty && !ok} onPress={() => pause(x.state !== 'aus')} style={{ marginTop: 10, alignSelf: 'flex-start' }} />}
+          </Card>
+        ) : null}
         <Card>
           <Field first label="Wofür?" name="Bezeichnung" value={name} onChange={setName} placeholder="z. B. Handyvertrag" maxLength={60} />
           <Field label="Betrag" value={amount} onChange={setAmount} placeholder="0 €" money bad={bad} hint={bad ? 'Bitte prüfe den Betrag.' : c > 0 && every > 1 ? `Das sind ${euro(Math.round(c / every))} im Monat.` : undefined} />
@@ -137,7 +167,7 @@ export function BillEditScreen(p: { row?: Row; month: number; accounts: Account[
         {p.onDelete ? <DangerButton label="Rechnung löschen" onPress={p.onDelete} /> : null}
       </Screen>
       <BottomAction>
-        <PrimaryButton label={p.row ? 'Änderung speichern' : 'Rechnung speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), amount, ...(day ? { day } : {}), ...(every > 1 ? { every, month } : {}), ...(p.accounts.length ? { acc: acc ?? NO_ACCOUNT } : {}) })} />
+        <PrimaryButton label={p.row ? 'Änderung speichern' : 'Rechnung speichern'} solid disabled={!ok} onPress={() => ok && save()} />
       </BottomAction>
     </View>
   );
