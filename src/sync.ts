@@ -6,6 +6,7 @@ import { parseBackup, type AppData } from './backupData';
 import { emptyCalendar } from './calendar';
 import { THINGS, emptyTimer } from './timer';
 import { cleanPush, type PushData } from './push';
+import { labelled } from './accounts';
 
 /** Alles, was auf jedem Gerät gleich sein soll. Fotos gehen einzeln, Aussehen und Menü bleiben beim Gerät. */
 export type Shared = Omit<AppData, 'photos' | 'name'> & { name: string | null; /** Dienst für die Mitteilungen und die Geräte, die welche bekommen. Fehlt, solange keiner verbunden ist. */ push?: PushData };
@@ -155,8 +156,9 @@ function twins(mine: Shared, other: Shared): Map<string, string> {
   inside(mine.plans, other.plans, (p) => p.steps, (x) => low(x.text)); inside(mine.plans, other.plans, (p) => p.costs, (x) => [low(x.text), x.amount].join('|'));
   pair(mine.vision, other.vision, (v) => low(v.text) || null);
   pair(mine.money.debts, other.money.debts, (d) => low(d.name)); inside(mine.money.debts, other.money.debts, (d) => d.extra, (x) => [x.date, x.amount].join('|'));
-  pair(mine.money.accounts, other.money.accounts, (a) => low(a.name));
-  const bank = new Map([...mine.money.accounts, ...other.money.accounts].map((a) => [a.id, low(a.name)]));
+  // Zwei Banken haben beide ein „Tagesgeld“, deshalb zählt der Name mit der Bank davor.
+  const bank = new Map([...labelled(mine.money.accounts), ...labelled(other.money.accounts)].map((a) => [a.id, low(a.name)]));
+  pair(mine.money.accounts, other.money.accounts, (a) => bank.get(a.id) ?? null);
   pair(mine.money.moves, other.money.moves, (m) => (m.id.includes('@') ? null : [bank.get(m.acc), m.date, m.amount, low(m.what)].join('|')));
   pair(mine.timer.log, other.timer.log, (x) => [x.date, x.min, low(x.what)].join('|'));
   pair(mine.items, other.items, (i) => [i.list, low(i.title), low(i.by)].join('|'));

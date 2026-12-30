@@ -34,6 +34,8 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Konten:** jedes mit eigenem Stand, zum Beispiel Bank, Sparkonto und Bargeld. Einnahmen, Ausgaben und Umbuchungen
   rechnet die App mit. Eine Ausgabe zählt gleichzeitig im Umschlag und auf dem Konto. Rechnungen gehen beim Abhaken von
   ihrem Konto ab. Was vor dem eingetragenen Stand war, steckt darin schon. Die App ist mit keiner Bank verbunden.
+  **Unterkonten** wie Tagesgeld oder Flexgeld stehen bei ihrer Bank. Geht Geld vom Tagesgeld zu einer anderen Bank,
+  läuft es über das normale Konto. Jeder Schritt ist auf seinem Konto zu sehen, eingetragen wird es nur einmal.
 - **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist. Mit Mitteilungen darf der Bildschirm
   dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft. Auf Handy und iPad läuft dort auch die
   Restzeit mit, und am Ende klingelt es, beides ohne Internet.

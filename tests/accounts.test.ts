@@ -1,7 +1,7 @@
 // Konten: Stand, Buchungen, Rechnungen vom Konto, Löschen, Abgleich. Alle Namen und Beträge sind erfunden. Heute ist der 30.12.2026.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, lastUsed, linesOf, type Account, type Move } from '../src/accounts';
+import { balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, labelled, lastUsed, legsOf, linesOf, makeLegs, nearName, routeOf, stopsOf, transfers, wayText, type Account, type Move } from '../src/accounts';
 import { cleanMoney, emptyMoney, payBill, type MoneyData } from '../src/money';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { build, flatten, join, merge, stamp, texts } from '../src/sync';
@@ -112,4 +112,62 @@ test('Kommt ein Gerät dazu, gibt es ein gleichnamiges Konto danach nur einmal',
   assert.deepEqual(r.money.moves.map((m) => [m.acc, m.amount, m.to]), [['a', 1000, undefined], ['a', -400, 'z']]);
   assert.equal(r.months['2026-12'][0].acc, 'a');
   assert.deepEqual(balances(r.money.accounts, r.money.moves, r.months['2026-12'], TODAY), { a: 1000 - 400 - 100, z: 1300 });
+});
+
+/* Zwei Banken, beide mit einem Tagesgeld, eine dazu mit Flexgeld. */
+const tree = () => [acc('a', 100000), acc('b', 5000), acc('ta', 300000, '2026-12-20', { name: 'Tagesgeld', parent: 'a', color: 'arbeit' }), acc('fa', 20000, '2026-12-20', { name: 'Bank A Flexgeld', parent: 'a' }), acc('tb', 7000, '2026-12-20', { name: 'Tagesgeld', parent: 'b' })];
+
+test('Unterkonten stehen hinter ihrer Bank und tragen ihren Namen', () => {
+  const l = labelled(tree());
+  assert.deepEqual(l.map((a) => [a.id, a.name, a.short]), [['a', 'Bank A', 'Bank A'], ['ta', 'Bank A Tagesgeld', 'Tagesgeld'], ['fa', 'Bank A Flexgeld', 'Flexgeld'], ['b', 'Bank B', 'Bank B'], ['tb', 'Bank B Tagesgeld', 'Tagesgeld']]);
+  assert.equal(l[1].color, 'privat', 'Farbe wie die Bank');
+  assert.deepEqual([nearName(l, 'ta', 'a'), nearName(l, 'ta', 'fa'), nearName(l, 'ta', 'b'), nearName(l, 'weg', 'b')], ['Tagesgeld', 'Tagesgeld', 'Bank A Tagesgeld', '']);
+});
+
+test('Vom Tagesgeld zu einer anderen Bank geht es über die normalen Konten', () => {
+  const t = tree(), l = labelled(t), way = (x: string, y: string) => routeOf(t, x, y);
+  assert.deepEqual([way('ta', 'b'), way('ta', 'tb'), way('a', 'tb'), way('ta', 'a'), way('ta', 'fa'), way('a', 'b')], [['ta', 'a', 'b'], ['ta', 'a', 'b', 'tb'], ['a', 'b', 'tb'], ['ta', 'a'], ['ta', 'fa'], ['a', 'b']]);
+  assert.deepEqual([way('ta', 'b'), ['ta', 'b'], way('ta', 'tb'), ['ta', 'fa'], ['a', 'fa']].map((s) => wayText(l, s)), ['Tagesgeld → Bank A → Bank B', 'Bank A Tagesgeld → Bank B', 'Tagesgeld → Bank A → Bank B → Tagesgeld', 'Bank A Tagesgeld → Flexgeld', 'Bank A → Flexgeld']);
+  const legs = makeLegs({ id: 'x', stops: way('ta', 'b'), amount: 25000, what: '', date: '2026-12-29', t: at('2026-12-29') });
+  assert.deepEqual(legs.map((m) => [m.id, m.acc, m.to, m.amount]), [['x~1', 'ta', 'a', -25000], ['x~2', 'a', 'b', -25000]]);
+  assert.ok(legs[0].t < legs[1].t, 'Reihenfolge bleibt erkennbar');
+  // Jedes Konto stimmt für sich, das Konto dazwischen bleibt gleich, zusammen ist es genauso viel wie vorher.
+  const b = balances(t, legs, [], TODAY);
+  assert.deepEqual(b, { a: 100000, b: 30000, ta: 275000, fa: 20000, tb: 7000 });
+  assert.deepEqual(flowAll(t, legs, [], '2026-12'), { in: 0, out: 0 });
+  assert.deepEqual(linesOf('a', legs, []).map((x) => [x.amount, x.other]), [[25000, 'ta'], [-25000, 'b']]);
+  // Ein direkter Schritt behält die alte Kennung, auch wenn die Buchung vorher mehrere hatte.
+  assert.deepEqual(makeLegs({ id: 'x~2', stops: ['ta', 'b'], amount: 1, what: '', date: TODAY, t: at(TODAY) }).map((m) => m.id), ['x']);
+});
+
+test('Die Schritte einer Überweisung gehören zusammen, aber nur solange sie zusammenpassen', () => {
+  const legs = makeLegs({ id: 'x', stops: ['ta', 'a', 'b', 'tb'], amount: 500, what: 'Sparen', date: TODAY, t: at(TODAY) }), other = move('y', 'a', -100, TODAY, { to: 'b' }), pay = move('z', 'a', -100, TODAY), all = [legs[2], other, legs[0], pay, legs[1]];
+  assert.deepEqual(transfers(all).map((l) => l.map((m) => m.id)), [['x~1', 'x~2', 'x~3'], ['y']]);
+  assert.deepEqual(stopsOf(legsOf(all, legs[1])), ['ta', 'a', 'b', 'tb']);
+  assert.deepEqual([legsOf(all, other), legsOf(all, pay)], [[other], [pay]]);
+  // Fehlt ein Schritt oder ist einer anders, steht jeder für sich.
+  assert.deepEqual(transfers([legs[0], legs[2]]).map((l) => l.length), [1, 1]);
+  assert.deepEqual(legsOf([legs[0], { ...legs[1], amount: -700 }], legs[0]), [legs[0]]);
+  // Das Konto in der Mitte wird gelöscht: Alle anderen Stände bleiben, wie sie waren.
+  const m = { accounts: tree(), moves: legs }, before = balances(m.accounts, m.moves, [], TODAY), cut = dropAccount(m, 'a'), after = balances(cut.accounts, cut.moves, [], TODAY);
+  assert.deepEqual(after, { b: before.b, ta: before.ta, fa: before.fa, tb: before.tb });
+  assert.deepEqual(cut.accounts.map((a) => [a.id, a.name, a.parent]), [['b', 'Bank B', undefined], ['ta', 'Bank A Tagesgeld', undefined], ['fa', 'Bank A Flexgeld', undefined], ['tb', 'Tagesgeld', 'b']]);
+  assert.deepEqual(cleanBook(cut), cut);
+});
+
+test('Unterkonten überstehen Aufräumen, Sicherung und Abgleich', () => {
+  assert.deepEqual(cleanBook({ accounts: tree(), moves: [] }).accounts, tree());
+  const p = (list: Account[]) => cleanBook({ accounts: list, moves: [] }).accounts.map((a) => a.parent ?? null);
+  assert.deepEqual(p([acc('a', 0, TODAY, { parent: 'weg' }), acc('b', 0, TODAY, { parent: 'b' })]), [null, null], 'ohne Bank stehen sie für sich');
+  assert.deepEqual(p([acc('a', 0, TODAY, { parent: 'b' }), acc('b', 0, TODAY, { parent: 'a' })]), [null, null], 'kein Kreis');
+  assert.deepEqual(p([acc('a', 0), acc('b', 0, TODAY, { parent: 'a' }), acc('c', 0, TODAY, { parent: 'b' })]), [null, 'a', null], 'nur eine Ebene');
+  const legs = makeLegs({ id: 'x', stops: ['ta', 'a', 'b'], amount: 500, what: '', date: TODAY, t: at(TODAY) });
+  const data = app({ money: money({ accounts: tree(), moves: legs }) });
+  assert.deepEqual(parseBackup(JSON.stringify(makeBackup({ ...REST, ...data, name: '' }))).money, data.money);
+  assert.deepEqual(build(stamp({}, {}, flatten(data), 0, 'g').cells, REST).money.accounts.map((a) => a.parent), tree().map((a) => a.parent));
+  // Beide Geräte haben dieselben Konten getrennt angelegt: Danach gibt es jedes einmal, und jedes Tagesgeld bei seiner Bank.
+  const twin = (x: string) => x + '2', theirs = tree().map((a) => ({ ...a, id: twin(a.id), ...(a.parent ? { parent: twin(a.parent) } : {}) })), there = stamp({}, {}, flatten(app({ money: money({ accounts: theirs }) })), 0, 'g').cells;
+  const both = build(join(data, there, 9, 'h').cells, REST).money;
+  assert.deepEqual(both.accounts.map((a) => [a.id, a.parent]), [['a2', undefined], ['b2', undefined], ['ta2', 'a2'], ['fa2', 'a2'], ['tb2', 'b2']]);
+  assert.deepEqual(transfers(both.moves).map(stopsOf), [['ta2', 'a2', 'b2']]);
 });

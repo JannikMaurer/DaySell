@@ -7,7 +7,7 @@ import { EVERY, billsIn, leftOn, schedule, unassigned, type Bill, type Debt, typ
 import { type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
 import { DateField } from './when';
-import { NO_ACCOUNT, counts, type Account } from './accounts';
+import { NO_ACCOUNT, counts, labelled, type Account } from './accounts';
 import { AssignCard } from './accountScreens';
 import { useShell } from './shellContext';
 
@@ -16,7 +16,7 @@ const everyText = (n: number) => (n === 1 ? '' : EVERY.find((e) => e.id === n)?.
 export const billInfo = (b: Bill, today: string) => [b.kind === 'debt' ? 'Rate' : '', b.date ? relDay(b.date, today) || shortDay(b.date) : 'Tag fehlt noch', everyText(b.every)].filter(Boolean).join(', ');
 /** Welches Konto dran ist und ob der Betrag dort schon abging. */
 const accInfo = (b: Bill, m: MoneyData, today: string) => {
-  const x = b.paid ? m.moves.find((y) => y.id === b.key) : undefined, a = m.accounts.find((y) => y.id === (x?.acc ?? (b.paid ? '' : b.acc)));
+  const x = b.paid ? m.moves.find((y) => y.id === b.key) : undefined, a = labelled(m.accounts).find((y) => y.id === (x?.acc ?? (b.paid ? '' : b.acc)));
   return !a ? '' : !x ? `, von ${a.name}` : counts(a, x, today) ? `, von ${a.name} abgebucht` : `, im Stand von ${a.name} schon enthalten`;
 };
 const isLate = (b: Bill, today: string) => !b.paid && !!b.date && b.date < today;

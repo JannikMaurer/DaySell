@@ -4,20 +4,44 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MONTHS, calc, cents as toCents, dayLabel, envName, euro, iso, longDay, parseIso, pushDigits, uid, type Entry, type Settings } from './logic';
 import { suggestions } from './stats';
-import { balances, counts, incomeIdeas, lastUsed, type Account, type Move } from './accounts';
+import { balances, counts, incomeIdeas, lastUsed, legsOf, makeLegs, routeOf, stopNames, stopsOf, type Account, type Move, type Shown } from './accounts';
 import { type as T } from './theme';
 import { DateGrid } from './when';
-import { Amount, BottomAction, Chip, DangerButton, Glass, GlassButton, Icon, IconButton, Keypad, PrimaryButton, Screen, Segments, TintButton, TopBar, useStyles } from './ui';
+import { Amount, BottomAction, Chip, DangerButton, Glass, GlassButton, Icon, IconButton, Keypad, PrimaryButton, Screen, Segments, Switch, TintButton, TopBar, useStyles } from './ui';
 
 export type Kind = 'out' | 'in' | 'swap';
 /** Aus einem Umschlag wird eine Ausgabe, alles andere ist eine Buchung auf einem Konto. */
-export type Booking = { entry: Entry; move?: undefined } | { move: Move; entry?: undefined };
+export type Booking = { entry: Entry; move?: undefined; legs?: undefined } | { move: Move; /** Alle Schritte, wenn Geld über mehrere Konten geht. */ legs?: Move[]; entry?: undefined };
 const TITLES: Record<Kind, [string, string, string]> = { out: ['Neue Ausgabe', 'Ausgabe ändern', 'Ausgabe speichern'], in: ['Neue Einnahme', 'Einnahme ändern', 'Einnahme speichern'], swap: ['Umbuchen', 'Umbuchung ändern', 'Umbuchung speichern'] };
 const NONE = '';
 export const sinceText = (a: Account, today: string) => `${+a.since.slice(8)}. ${MONTHS[+a.since.slice(5, 7) - 1]}${a.since.slice(0, 4) === today.slice(0, 4) ? '' : ` ${a.since.slice(0, 4)}`}`;
 
+/** Der Weg des Geldes, ein Konto unter dem anderen. */
+function Way({ rows }: { rows: { id: string; name: string; color: Account['color']; right: string; sub: string; bad?: boolean }[] }) {
+  const { t, ink, muted, red } = useStyles();
+  return (
+    <View style={{ marginTop: 14 }}>
+      {rows.map((r, i) => (
+        <View key={r.id} style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 4 }}>
+          <View aria-hidden style={{ width: 14, alignItems: 'center' }}>
+            <View style={{ width: 14, height: 14, borderRadius: 7, marginTop: 4, backgroundColor: t.cat[r.color] }} />
+            {i < rows.length - 1 ? <View style={{ flex: 1, width: 3, marginTop: 3, marginBottom: -1, borderRadius: 2, backgroundColor: t.cat[r.color] + '66' }} /> : null}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, paddingBottom: i < rows.length - 1 ? 14 : 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+              <Text style={[T.body, ink, { flex: 1, minWidth: 0, fontWeight: '600' }]}>{r.name}</Text>
+              <Text style={[T.body, T.num, ink, { fontWeight: '700' }]}>{r.right}</Text>
+            </View>
+            <Text style={[T.small, T.num, r.bad ? [red, { fontWeight: '600' }] : muted]}>{r.sub}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function EntryScreen(p: {
-  settings: Settings; getList: (key: string) => Entry[]; all: Entry[]; accounts: Account[]; moves: Move[];
+  settings: Settings; getList: (key: string) => Entry[]; all: Entry[]; accounts: Shown[]; moves: Move[];
   /** Beim Bearbeiten, was bisher da stand. */ old?: Booking;
   /** Vorausgefüllt, zum Beispiel aus einem Termin. */ draft?: Partial<Entry>; kind?: Kind;
   lastEnv: string | null; onCancel: () => void; onSave: (b: Booking) => void; onSetup: () => void; onAccount: () => void; onDelete?: () => void;
@@ -26,21 +50,27 @@ export function EntryScreen(p: {
   const envs = p.settings.env, today = iso(new Date()), e0 = p.old?.entry, m0 = p.old?.move, isBill = !!m0?.id.includes('@');
   const known = (id: string | null | undefined) => (id && envs.some((e) => e.id === id) ? id : null);
   const bank = (id: string | null | undefined) => p.accounts.find((a) => a.id === id);
+  // Ein Schritt einer längeren Überweisung öffnet immer die ganze.
+  const [legs0] = useState(() => (m0?.to ? legsOf(p.moves, m0) : [])), stops0 = legs0.length ? stopsOf(legs0) : [], t0 = e0?.t ?? legs0[0]?.t ?? m0?.t;
   const [kind, setKind] = useState<Kind>(e0 ? 'out' : m0 ? (m0.to ? 'swap' : m0.amount > 0 ? 'in' : 'out') : p.kind ?? 'out');
   const [cents, setCents] = useState(String(e0?.amount || Math.abs(m0?.amount ?? 0) || p.draft?.amount || ''));
   const [what, setWhat] = useState(e0?.what ?? m0?.what ?? p.draft?.what ?? '');
   const [date, setDate] = useState(e0?.date ?? m0?.date ?? p.draft?.date ?? today);
   const [cal, setCal] = useState(false);
   const [warn, setWarn] = useState(false);
-  const [acc, setAcc] = useState<string>((p.old ? bank(e0?.acc ?? m0?.acc)?.id : bank(p.draft?.acc)?.id ?? lastUsed(p.accounts, p.moves, p.all)) ?? NONE);
-  const [to, setTo] = useState<string>(bank(m0?.to)?.id ?? NONE);
+  const [acc, setAcc] = useState<string>((p.old ? bank(e0?.acc ?? stops0[0] ?? m0?.acc)?.id : bank(p.draft?.acc)?.id ?? lastUsed(p.accounts, p.moves, p.all)) ?? NONE);
+  const [to, setTo] = useState<string>(bank(stops0[stops0.length - 1])?.id ?? NONE);
+  const [via, setVia] = useState(legs0.length !== 1);
   const [env, setEnv] = useState<string | null>(m0 ? NONE : e0 ? known(e0.env) : known(p.draft?.env) ?? known(p.lastEnv) ?? envs[0]?.id ?? NONE);
   const amt = parseInt(cents || '0', 10), out = kind === 'out', from = bank(acc);
-  const target = kind === 'swap' ? bank(to === acc ? null : to) ?? (p.accounts.length === 2 ? p.accounts.find((a) => a.id !== acc) : undefined) : undefined;
+  const target = kind === 'swap' ? bank(to === acc ? null : to) ?? (p.accounts.length === 2 ? p.accounts.find((a) => a.id !== acc) : bank(from?.parent)) : undefined;
+  // Von einem Unterkonto geht es normalerweise erst auf das Konto der Bank und dann weiter.
+  const route = !target ? [] : stops0.length > 2 && stops0[0] === acc && stops0[stops0.length - 1] === target.id && stops0.every(bank) ? stops0 : routeOf(p.accounts, acc, target.id);
+  const stops = via || route.length < 3 ? route : [acc, target!.id];
   // Ohne Konto muss eine Ausgabe aus einem Umschlag kommen, sonst gäbe es keinen Platz für sie.
   const chosen = env === NONE && !from ? null : env;
   const ideas = useMemo(() => suggestions(p.all, what, p.settings), [p.all, what, p.settings]);
-  const comes = useMemo(() => incomeIdeas(p.settings.income.map((r) => ({ name: r.name, cents: toCents(r.amount) })), p.moves, what), [p.settings, p.moves, what]);
+  const comes = useMemo(() => incomeIdeas([...(from?.parent ? [{ name: 'Zinsen', cents: 0 }] : []), ...p.settings.income.map((r) => ({ name: r.name, cents: toCents(r.amount) }))], p.moves, what), [p.settings, p.moves, what, from?.parent]);
 
   const press = (key: string) => {
     if (key === '⌫') { setCents(cents.slice(0, -1)); setWarn(false); return; }
@@ -56,17 +86,23 @@ export function EntryScreen(p: {
 
   const ok = !!amt && (out ? chosen !== null : kind === 'in' ? !!from : !!from && !!target);
   const result = (): Booking => {
-    const base = { id: e0?.id ?? m0?.id ?? uid(), t: e0?.t ?? m0?.t ?? new Date().toISOString(), what: what.trim(), date }, ev = e0 ? e0.ev : p.draft?.ev;
+    const base = { id: (e0?.id ?? m0?.id ?? uid()).replace(/~\d+$/, ''), t: t0 ?? new Date().toISOString(), what: what.trim(), date }, ev = e0 ? e0.ev : p.draft?.ev;
     if (out && chosen) return { entry: { ...base, amount: amt, env: chosen, ...(ev ? { ev } : {}), ...(from ? { acc } : {}) } };
-    return { move: { ...base, acc, amount: kind === 'in' ? amt : -amt, ...(target ? { to: target.id } : {}) } };
+    if (target) { const legs = makeLegs({ ...base, stops, amount: amt }); return { move: legs[0], legs }; }
+    return { move: { ...base, acc, amount: kind === 'in' ? amt : -amt } };
   };
   // Stand ohne diese Buchung, dann mit ihr.
-  const before = useMemo(() => balances(p.accounts, p.moves.filter((x) => x.id !== m0?.id), p.all.filter((x) => x.id !== e0?.id), today), [p.accounts, p.moves, p.all, today]);
+  const before = useMemo(() => balances(p.accounts, p.moves.filter((x) => x.id !== m0?.id && !legs0.some((l) => l.id === x.id)), p.all.filter((x) => x.id !== e0?.id), today), [p.accounts, p.moves, p.all, today]);
   const after = (a: Account, sign: number): { text: string; bad?: boolean } => {
-    if (!counts(a, { date, t: e0?.t ?? m0?.t ?? '9' }, today)) return { text: `Das steckt schon in deinem Stand vom ${sinceText(a, today)}. Der Kontostand von ${a.name} bleibt gleich.` };
+    if (!counts(a, { date, t: t0 ?? '9' }, today)) return { text: `Das steckt schon in deinem Stand vom ${sinceText(a, today)}. Der Kontostand von ${a.name} bleibt gleich.` };
     const v = before[a.id] + sign * amt;
     return v < 0 ? { text: `${amt ? 'Danach ist' : 'Gerade ist'} ${a.name} ${euro(-v)} im Minus.`, bad: true } : { text: `${amt ? 'Danach sind' : 'Gerade sind'} auf ${a.name} ${euro(v)}.` };
   };
+  const wayRows = stopNames(p.accounts, stops).map((name, i) => {
+    const a = bank(stops[i])!, sign = !i ? -1 : i === stops.length - 1 ? 1 : 0, v = before[a.id] + sign * amt, on = counts(a, { date, t: t0 ?? '9' }, today);
+    return { id: a.id, name, color: a.color, right: !amt ? '' : sign ? (sign > 0 ? '+' : '') + euro(sign * amt) : 'geht durch', bad: on && !!sign && v < 0,
+      sub: !on ? `Steckt schon im Stand vom ${sinceText(a, today)}, bleibt gleich` : !sign ? `Bleibt bei ${euro(v)}` : `${amt ? 'Danach' : 'Gerade'} ${v < 0 ? `${euro(-v)} im Minus` : euro(v)}` };
+  });
 
   let hint = '', hintRed = false;
   if (warn) { hint = 'Höchstens 10.000.000,00 € auf einmal.'; hintRed = true; }
@@ -83,7 +119,7 @@ export function EntryScreen(p: {
     else { hint = `Damit liegt ${e.name} ${euro(-rest)} über dem Budget.`; hintRed = true; }
   }
   const small = (x: { text: string; bad?: boolean }) => <Text key={x.text} accessibilityLiveRegion="polite" style={[T.small, T.num, { marginHorizontal: 4, marginTop: 8, fontSize: 14 }, x.bad ? [red, { fontWeight: '600' }] : muted]}>{x.text}</Text>;
-  const banks = (label: string, value: string, pick: (id: string) => void, list: Account[], none?: string) => (
+  const banks = (label: string, value: string, pick: (id: string) => void, list: Shown[], none?: string) => (
     <>
       <Text style={[s.label, muted, { marginTop: 14 }]}>{label}</Text>
       <View role="radiogroup" aria-label={label} style={s.chips}>
@@ -163,8 +199,8 @@ export function EntryScreen(p: {
               <>
                 {banks('Von', acc, (id) => { if (id === target?.id) setTo(acc); setAcc(id); }, p.accounts)}
                 {banks('Nach', target?.id ?? NONE, setTo, p.accounts.filter((a) => a.id !== acc))}
-                {from ? small(after(from, -1)) : null}
-                {target ? small(after(target, 1)) : null}
+                {route.length > 2 ? <View style={{ marginTop: 10 }}><Switch label={`Über ${route.slice(1, -1).map((id) => bank(id)!.name).join(' und ')}`} hint="Das Geld geht erst auf das normale Konto und dann weiter." on={via} onChange={setVia} /></View> : null}
+                {stops.length ? <Way rows={wayRows} /> : null}
               </>
             ) : (
               <>
@@ -193,14 +229,15 @@ export function EntryScreen(p: {
 }
 
 /* ---------------- Gespeichert ---------------- */
-export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry[]; accounts: Account[]; balance: Record<string, number>; onHome: () => void; onAgain: () => void }) {
+export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry[]; accounts: Shown[]; balance: Record<string, number>; onHome: () => void; onAgain: () => void }) {
   const { t, ink, muted } = useStyles();
   const x = p.saved.entry ?? p.saved.move, [y, m] = x.date.split('-').map(Number), entry = p.saved.entry, move = p.saved.move;
   const e = entry ? calc(p.settings, p.list, y, m - 1).envs.find((v) => v.id === entry.env) : undefined;
   const txt = !e ? '' : e.left >= 0
     ? `In ${e.name} bleiben noch ${euro(e.left)} für ${MONTHS[m - 1]}.`
     : `${e.name} liegt jetzt ${euro(-e.left)} über dem Budget. Du kannst unter „Budget einrichten“ Geld aus einem anderen Umschlag umverteilen.`;
-  const on = [x.acc, move?.to].flatMap((id) => p.accounts.filter((a) => a.id === id)).map((a) => (p.balance[a.id] < 0 ? `${a.name} ist jetzt ${euro(-p.balance[a.id])} im Minus.` : `Auf ${a.name} sind jetzt ${euro(p.balance[a.id])}.`));
+  const stops = move?.to ? stopsOf(p.saved.legs ?? [move]) : [], names = stopNames(p.accounts, stops);
+  const on = (stops.length ? [] : [x.acc]).flatMap((id) => p.accounts.filter((a) => a.id === id)).map((a) => (p.balance[a.id] < 0 ? `${a.name} ist jetzt ${euro(-p.balance[a.id])} im Minus.` : `Auf ${a.name} sind jetzt ${euro(p.balance[a.id])}.`));
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 14, paddingTop: insets.top, paddingBottom: insets.bottom }}>
@@ -210,6 +247,7 @@ export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry
         </View>
         <Text accessibilityRole="header" style={[T.h1, ink, { marginTop: 14 }]}>{euro(Math.abs(x.amount))} {move?.to ? 'umgebucht' : move && move.amount > 0 ? 'eingenommen' : 'gespeichert'}.</Text>
         {[txt, ...on].filter(Boolean).map((l) => <Text key={l} style={[T.body, muted, T.num, { marginTop: 8 }]}>{l}</Text>)}
+        {stops.length ? <Way rows={stops.flatMap((id, i) => p.accounts.filter((a) => a.id === id).map((a) => { const v = p.balance[id]; return { id, name: names[i], color: a.color, right: !i ? euro(-Math.abs(x.amount)) : i === stops.length - 1 ? `+${euro(Math.abs(x.amount))}` : 'geht durch', sub: v < 0 ? `Jetzt ${euro(-v)} im Minus` : `Jetzt ${euro(v)}`, bad: v < 0 }; }))} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
           <PrimaryButton label="Zur Übersicht" onPress={p.onHome} style={{ flexGrow: 1 }} />
           <GlassButton label="Noch eine" small={false} onPress={p.onAgain} style={{ flexGrow: 1 }} />
