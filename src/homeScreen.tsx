@@ -41,7 +41,7 @@ export function HomeScreen(p: {
   /** Was heute dran ist. row: Tage in Folge. */ habits: { any: boolean; due: number; done: number; list: { id: string; name: string; icon: string; on: boolean; row: number }[] }; onHabit: (id: string) => void;
   /** Einkaufsliste, sobald etwas daraufsteht. */ shop?: Plan; shopping: ShopActions; advice: Advice; timer: TimerData; notes: Partial<Record<AreaId, string>>;
   /** Nur solange hier noch nichts steht. */ onMove?: () => void; onName: (n: string) => void; onSettings: () => void; onOpen: (o: Occ) => void; onTask: (id: string, day: string | null) => void; onOpenTask: (id: string) => void; onNewTask: (group?: string) => void; /** Aufgaben der Ausbildung oder private Aufgaben. */ onTasks: (side: Side) => void; /** Neuer Termin für die Ausbildung. */ onNewJob: () => void; onVacation: () => void;
-  /** Stand aller Konten zusammen, solange es welche gibt. */ cash: number | null; onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
+  /** Stand aller Konten zusammen, solange es welche gibt. */ cash: number | null; /** Das Gehalt ist da und noch nicht verteilt: was nach den Fixkosten bleibt. */ salary: number | null; onPaid: (key: string) => void; onArea: (id: AreaId) => void; onStart: (min: number) => void; onReserve: () => void;
   onGo: (id: SectionId) => void; onAdd: (what: Add) => void; photos: Record<string, string>; /** Nächste oder laufende Reise. */ trip?: Plan; onTrip: (id: string) => void; /** Bücher, die gerade gelesen werden. */ reading: Item[]; onItem: (id: string) => void;
 }) {
   const { t, ink, muted, red } = useStyles();
@@ -155,6 +155,13 @@ export function HomeScreen(p: {
           <Text style={[T.small, muted, T.num, { marginTop: 5 }]}>{euro(m.spent)} von {euro(m.budget)} im {MONTHS[+p.today.slice(5, 7) - 1]}</Text>
         </View>
       ) : <>{empty('Mit einem Budget siehst du hier, was du heute noch ausgeben kannst.')}<TintButton label="Budget einrichten" onPress={() => p.onGo('setup')} style={{ alignSelf: 'flex-start', marginVertical: 4 }} /></>}
+      {p.salary != null ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Gehalt verteilen, ${euro(p.salary)} zum Planen`} onPress={() => p.onGo('salary')} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
+          <Icon name="share" size={18} color={t.accent} />
+          <Text style={[T.body, ink, { flex: 1, fontWeight: '600' }]}>Gehalt verteilen</Text>
+          <Text style={[T.body, T.num, p.salary < 0 ? red : ink, { fontWeight: '700' }]}>{euro(p.salary)}</Text>
+        </Pressable>
+      ) : null}
       {p.cash != null ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Konten öffnen, zusammen ${euro(p.cash)}`} onPress={() => p.onGo('accounts')} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
           <Icon name="bank" size={18} color={t.accent} />

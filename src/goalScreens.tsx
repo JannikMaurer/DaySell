@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MAX_CENTS, cents as toCents, dayLabel, eur, euro, pushDigits, totals, type Settings } from './logic';
+import { MAX_CENTS, MONTHS, cents as toCents, dayLabel, eur, euro, iso, pushDigits, totals, type Settings } from './logic';
+import { plusMonths } from './calendar';
+import type { Shown } from './accounts';
 import { GOAL_ICONS, canRemoveMove, goalTotals, left, monthsToGo, percent, saved, sortedMoves, type Goal } from './goals';
 import { type as T } from './theme';
 import {
-  Amount, Bar, BottomAction, DangerButton, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Grid, Headline, Keypad, PrimaryButton, Screen, TintButton, TopBar, useStyles,
+  Amount, Bar, BottomAction, DangerButton, DeleteButton, Emoji, EmojiPicker, Glass, GlassButton, Choice, Grid, Headline, Keypad, MonthNav, PrimaryButton, Screen, Switch, TintButton, TopBar, useStyles,
 } from './ui';
 
 import { useShell } from './shellContext';
 
-export type GoalDraft = Pick<Goal, 'name' | 'icon' | 'target'>;
+export type GoalDraft = Pick<Goal, 'name' | 'icon' | 'target' | 'by' | 'acc'>;
+const byText = (by: string) => `${MONTHS[+by.slice(5, 7) - 1]} ${by.slice(0, 4)}`;
 
 /* ---------------- Alle Sparziele ---------------- */
 export function GoalsScreen(p: {
@@ -54,7 +57,7 @@ export function GoalsScreen(p: {
               <View style={{ marginTop: 6 }}><Bar pct={percent(g)} /></View>
             </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 }}>
-              <Text style={[T.small, muted, T.num, { flexShrink: 1, fontSize: 14 }]}>{rest ? `Noch ${euro(rest)}` : 'Geschafft!'}</Text>
+              <Text style={[T.small, muted, T.num, { flexShrink: 1, fontSize: 14 }]}>{rest ? `Noch ${euro(rest)}${g.by ? `, bis ${byText(g.by)}` : ''}` : 'Geschafft!'}</Text>
               <TintButton label="Einzahlen" icon="+" onPress={() => p.onPay(g.id)} />
             </View>
           </Glass>
@@ -86,7 +89,7 @@ export function GoalScreen(p: {
         <Text style={[ink, T.num, { fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.8 }]}>{euro(sum)}</Text>
         <Text style={[T.body, muted, T.num]}>von {euro(g.target)}, {percent(g)} %</Text>
         <View style={{ marginTop: 6 }}><Bar pct={percent(g)} /></View>
-        <Text style={[T.body, ink, T.num, { marginTop: 12, fontWeight: '600' }]}>{rest ? `Es fehlen noch ${euro(rest)}.` : 'Geschafft! Das Ziel ist erreicht.'}</Text>
+        <Text style={[T.body, ink, T.num, { marginTop: 12, fontWeight: '600' }]}>{rest ? `Es fehlen noch ${euro(rest)}${g.by ? ` bis ${byText(g.by)}` : ''}.` : 'Geschafft! Das Ziel ist erreicht.'}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
           <PrimaryButton small label="Einzahlen" onPress={p.onPay} style={{ flexGrow: 1 }} />
           {sum > 0 ? <GlassButton label="Entnehmen" onPress={p.onTake} style={{ flexGrow: 1 }} /> : null}
@@ -146,11 +149,13 @@ export function PayScreen(p: { goal: Goal; take: boolean; onCancel: () => void; 
 }
 
 /* ---------------- Sparziel anlegen und ändern ---------------- */
-export function GoalEditScreen(p: { goal?: Goal; onCancel: () => void; onSave: (d: GoalDraft) => void; onDelete?: () => void }) {
+export function GoalEditScreen(p: { goal?: Goal; accounts: Shown[]; onCancel: () => void; onSave: (d: GoalDraft) => void; onDelete?: () => void }) {
   const { t, muted, red } = useStyles();
   const [name, setName] = useState(p.goal?.name ?? '');
   const [icon, setIcon] = useState(p.goal?.icon ?? GOAL_ICONS[0]);
   const [amount, setAmount] = useState(p.goal ? eur(p.goal.target) : '');
+  const first = iso(new Date()).slice(0, 7), step = (k: string, n: number) => plusMonths(k + '-01', n).slice(0, 7);
+  const [by, setBy] = useState<string | null>(p.goal?.by ?? null), [acc, setAcc] = useState<string | null>(p.accounts.find((a) => a.id === p.goal?.acc)?.id ?? null);
   const target = toCents(amount);
   const tooBig = target > MAX_CENTS;
   const ok = !!name.trim() && target > 0 && !tooBig;
@@ -168,13 +173,16 @@ export function GoalEditScreen(p: { goal?: Goal; onCancel: () => void; onSave: (
           <Text style={[T.small, tooBig ? [red, { fontWeight: '600' }] : muted, { marginHorizontal: 4, marginTop: 6 }]}>
             {tooBig ? 'Höchstens 10.000.000,00 €.' : target > 0 ? `Ziel: ${euro(target)}` : 'Trag einen Betrag ein.'}
           </Text>
+          <View style={{ marginTop: 10 }}><Switch label="Bis zu einem Monat" hint={by ? 'Dann rechnet der Gehaltsplan aus, wie viel du jeden Monat brauchst.' : 'Zum Beispiel, wenn der Urlaub schon feststeht.'} on={!!by} onChange={(on) => setBy(on ? step(first, 6) : null)} /></View>
+          {by ? <View style={{ alignItems: 'flex-start', marginTop: 8 }}><MonthNav label={byText(by)} minLabel={130} onPrev={() => setBy(step(by, -1) > first ? step(by, -1) : step(first, 1))} onNext={() => setBy(step(by, 1))} /></View> : null}
+          {p.accounts.length ? <><Choice label="Auf welchem Konto liegt das Geld?" items={[{ id: null as string | null, label: 'Nicht festgelegt' }, ...p.accounts.map((a) => ({ id: a.id as string | null, label: a.name }))]} value={acc} onChange={setAcc} /><Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 6 }]}>{acc ? 'Verteilst du dein Gehalt, bucht die App den Betrag für dieses Ziel dorthin um.' : 'Das ist nur für den Gehaltsplan wichtig.'}</Text></> : null}
           <Text style={[s.label, muted, { marginTop: 16 }]}>Symbol</Text>
           <EmojiPicker icons={icons} value={icon} onChange={setIcon} />
         </Glass>
         {p.onDelete ? <DangerButton label="Sparziel löschen" onPress={p.onDelete} /> : null}
       </Screen>
       <BottomAction>
-        <PrimaryButton label={p.goal ? 'Änderung speichern' : 'Sparziel anlegen'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), icon, target })} />
+        <PrimaryButton label={p.goal ? 'Änderung speichern' : 'Sparziel anlegen'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), icon, target, by: by ?? undefined, acc: acc ?? undefined })} />
       </BottomAction>
     </View>
   );

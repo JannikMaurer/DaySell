@@ -36,6 +36,11 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   ihrem Konto ab. Was vor dem eingetragenen Stand war, steckt darin schon. Die App ist mit keiner Bank verbunden.
   **Unterkonten** wie Tagesgeld oder Flexgeld stehen bei ihrer Bank. Geht Geld vom Tagesgeld zu einer anderen Bank,
   läuft es über das normale Konto. Jeder Schritt ist auf seinem Konto zu sehen, eingetragen wird es nur einmal.
+- **Gehaltsplan:** Ist das Gehalt eingetragen, zieht die App alle Fixkosten bis zum nächsten Gehalt ab und zeigt, was zum
+  Planen bleibt. Dazu gibt es einen Vorschlag, wie viel in jeden Spartopf passt: zuerst der Notgroschen (drei
+  Monatsausgaben), dann Sparziele mit Datum, dann der Rest. Jeder Betrag lässt sich ändern. Beim Verteilen trägt die App
+  die Umbuchungen und Einzahlungen ein, zurücknehmen geht auch. Kommt eine Rechnung nicht jeden Monat, zählt der Anteil,
+  bis sie fällig ist. Verteiltes wird an der Kennung `gehalt:<Gehalt>:<Topf>` erkannt, eigene Daten braucht es dafür nicht.
 - **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist. Mit Mitteilungen darf der Bildschirm
   dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft. Auf Handy und iPad läuft dort auch die
   Restzeit mit, und am Ende klingelt es, beides ohne Internet.
@@ -201,6 +206,7 @@ eigenständige App mit eigenem Symbol:
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
 | `src/accounts.ts`, `src/accountScreens.tsx`, `src/entryScreen.tsx` | Konten: Stand rechnen, Seiten, Ausgabe, Einnahme und Umbuchung eintragen |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
+| `src/salary.ts`, `src/salaryScreen.tsx` | Gehaltsplan: Fixkosten abziehen, Sparen vorschlagen, verteilen |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
 | `src/menu.tsx`, `src/sections.ts`, `src/shellContext.ts` | Menü, Abteilungen, Aufteilung für Handy, iPad und Laptop |
 | `src/todayScreen.tsx`, `src/weekBook.tsx`, `src/book.tsx`, `src/days.ts` | Heute, Wochenplaner, Tages- und Wochennotizen |

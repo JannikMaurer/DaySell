@@ -73,7 +73,7 @@ export function Overview(p: {
   /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
   soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
   /** Rechnungen, Schulden und Sparziele mit einer kurzen Angabe. */
-  tiles: { label: string; value: string; onPress: () => void }[]; /** Karte mit den Konten. */ accounts: React.ReactNode; /** Name des Kontos zu einer Ausgabe. */ bank: (id?: string) => string; onBackup: () => void; /** Raten für Schulden pro Monat */ rates: number;
+  tiles: { label: string; value: string; onPress: () => void }[]; /** Karte mit den Konten. */ accounts: React.ReactNode; /** Karte mit dem Gehaltsplan. */ salary: React.ReactNode; /** Name des Kontos zu einer Ausgabe. */ bank: (id?: string) => string; onBackup: () => void; /** Raten für Schulden pro Monat */ rates: number;
 }) {
   const { t, ink, muted, red } = useStyles();
   const { page, room } = useShell(), narrow = room < 360;
@@ -229,7 +229,7 @@ export function Overview(p: {
         <Headline head={head} sub={sub} over={over} />
         {setup}
         <View style={{ height: 12 }} />
-        <Split from={680} left={<>{tiles}{p.accounts}{balance}{chart}{soon}</>} right={<><View style={{ marginTop: -8 }}>{donut}</View>{envs}{latest}{backup}</>} />
+        <Split from={680} left={<>{tiles}{p.salary}{p.accounts}{balance}{chart}{soon}</>} right={<><View style={{ marginTop: -8 }}>{donut}</View>{envs}{latest}{backup}</>} />
       </Screen>
     );
   }
@@ -244,6 +244,7 @@ export function Overview(p: {
       <Headline head={head} sub={sub} over={over} />
       {setup}
       {tiles}
+      {p.salary}
       {p.accounts}
       {chart}
       {soon}

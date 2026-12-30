@@ -164,9 +164,9 @@ function twins(mine: Shared, other: Shared): Map<string, string> {
   pair(mine.items, other.items, (i) => [i.list, low(i.title), low(i.by)].join('|'));
   return out;
 }
-/** Ersetzt Kennungen überall, auch in zusammengesetzten wie „id@2027-01“. */
+/** Ersetzt Kennungen überall, auch in zusammengesetzten wie „id@2027-01“ oder „gehalt:id:id~1“. */
 function rename(v: unknown, ids: Map<string, string>): unknown {
-  const one = (s: string) => ids.get(s) ?? (/[@:]/.test(s) ? s.split(/([@:])/).map((x) => ids.get(x) ?? x).join('') : s);
+  const one = (s: string) => ids.get(s) ?? (/[@:~]/.test(s) ? s.split(/([@:~])/).map((x) => ids.get(x) ?? x).join('') : s);
   if (typeof v === 'string') return one(v);
   if (Array.isArray(v)) return v.map((x) => rename(x, ids));
   return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [one(k), rename(x, ids)])) : v;

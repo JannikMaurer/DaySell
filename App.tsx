@@ -3,7 +3,7 @@ import { ActivityIndicator, AppState, BackHandler, Platform, View, useWindowDime
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { calc, emptySettings, euro, fmtDate, iso, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
+import { calc, cents, emptySettings, euro, fmtDate, iso, minutes, mkey, plural, putIn, uid, type Entry, type Settings } from './src/logic';
 import { budgetSet, text, type Shared } from './src/sync';
 import { syncLine, useSync } from './src/useSync';
 import { loadLink, watchStore } from './src/syncStore';
@@ -18,7 +18,7 @@ import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolD
 import { dues, markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, isWorkTask, newTask, openNext, openNow, toggleTask, type Side, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
-import { billsIn, emptyMoney, leftOn, payBill, ratesPerMonth, unassigned, type MoneyData } from './src/money';
+import { billsIn, emptyMoney, leftOn, payBill, ratesPerMonth, togglePaid, unassigned, type MoneyData } from './src/money';
 import { balances, dropAccount, labelled, legsOf, type Move } from './src/accounts';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
@@ -44,6 +44,8 @@ import { useShort } from './src/fit';
 import { Drawer, MENU_WIDTH, Menu, RAIL_WIDTH, Rail } from './src/menu';
 import { Backdrop, GlassButton, Notice, PrimaryButton, Sheet, TabBar, type Tab } from './src/ui';
 import { ListScreen, Overview, SetupScreen, Welcome } from './src/screens';
+import { isSalary, isShared, lastSplit, mainIncome, salaryPlan, shareOut, takeBack } from './src/salary';
+import { SalaryCard, SalaryScreen } from './src/salaryScreen';
 import { EntryScreen, SavedScreen, type Booking, type Kind as BookKind } from './src/entryScreen';
 import { AccountEditScreen, AccountScreen, AccountsCard, AccountsScreen } from './src/accountScreens';
 import { HabitEditScreen, HabitScreen, HabitsScreen } from './src/habitScreens';
@@ -86,7 +88,7 @@ type Route =
   | { n: 'bills' } | { n: 'billEdit'; id?: string } | { n: 'debts' } | { n: 'debt'; id: string } | { n: 'debtEdit'; id?: string }
   | { n: 'habits' } | { n: 'goals' } | { n: 'sync' } | { n: 'move' } | { n: 'push' }
   | { n: 'setup' } | { n: 'list' } | { n: 'saved' } | { n: 'review' }
-  | { n: 'accounts' } | { n: 'account'; id: string } | { n: 'accountEdit'; id?: string; parent?: string }
+  | { n: 'accounts' } | { n: 'salary' } | { n: 'account'; id: string } | { n: 'accountEdit'; id?: string; parent?: string }
   | { n: 'entry'; old?: Booking; draft?: Partial<Entry>; kind?: BookKind }
   | { n: 'event'; id: string; at: string }
   | { n: 'eventEdit'; id?: string; at?: string; copy?: boolean; date?: string; minute?: number; school?: boolean; draft?: Draft }
@@ -103,7 +105,7 @@ function sectionOf(r: Route, view: CalPos['view']): SectionId | null {
     case 'plans': return r.kind;
     case 'items': return r.list;
     case 'shop': return 'einkauf';
-    case 'home': case 'today': case 'tasks': case 'timer': case 'overview': case 'accounts': case 'setup': case 'list': case 'bills': case 'goals': case 'debts': case 'review': case 'vision': case 'habits': case 'training': case 'settings': return r.n;
+    case 'home': case 'today': case 'tasks': case 'timer': case 'overview': case 'accounts': case 'salary': case 'setup': case 'list': case 'bills': case 'goals': case 'debts': case 'review': case 'vision': case 'habits': case 'training': case 'settings': return r.n;
     default: return null;
   }
 }
@@ -506,6 +508,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const balance = useMemo(() => balances(money.accounts, money.moves, entries, today), [money, entries, today]);
   const cash = money.accounts.length ? money.accounts.reduce((a, x) => a + balance[x.id], 0) : null;
   const banks = useMemo(() => labelled(money.accounts), [money.accounts]);
+  // Der Gehaltsplan braucht alles zusammen: Budget, Rechnungen, Konten, Sparziele und Ausgaben.
+  const salary = useMemo(() => (settings ? salaryPlan({ settings, money, goals, entries, balance, today }) : null), [settings, money, goals, entries, balance, today]);
   const bankName = (id?: string) => banks.find((a) => a.id === id)?.name ?? '';
   const paid = useMemo(() => paidKeys(entries), [entries]);
   const monthEnd = iso(new Date(now.getFullYear(), now.getMonth() + 1, 0, 12));
@@ -642,8 +646,13 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const remove = async (title: string, text: string, fn: () => void, back = 2) => { if (await confirm(title, text, 'Löschen')) { pop(back); fn(); } };
 
   const dropEntry = (e: Entry) => { const k = e.date.slice(0, 7); writeMonths({ [k]: (live.current.months[k] ?? []).filter((x) => x.id !== e.id) }); };
+  /** Gehört eine Umbuchung aus dem Gehaltsplan zu einem Sparziel, ändert sich dort die Einzahlung mit. */
+  const matchGoal = (id: string, to: { amount: number; date: string } | null) => {
+    const k = id.replace(/~\d+$/, '');
+    if (isShared(k) && live.current.goals.some((g) => g.moves.some((x) => x.id === k))) writeGoals((l) => l.map((g) => (g.moves.some((x) => x.id === k) ? { ...g, moves: to ? g.moves.map((x) => (x.id === k ? { ...x, ...to } : x)) : g.moves.filter((x) => x.id !== k) } : g)));
+  };
   /** Löscht eine Buchung, bei einer Überweisung über mehrere Konten alle Schritte. */
-  const dropMove = (y: Move) => writeMoney((m) => { const gone = legsOf(m.moves, y).map((x) => x.id); return { ...m, moves: m.moves.filter((x) => !gone.includes(x.id)) }; });
+  const dropMove = (y: Move) => { matchGoal(y.id, null); return writeMoney((m) => { const gone = legsOf(m.moves, y).map((x) => x.id); return { ...m, moves: m.moves.filter((x) => !gone.includes(x.id)) }; }); };
   /** Speichert eine Ausgabe oder eine Buchung. Aus dem einen kann beim Ändern auch das andere werden. */
   const saveBooking = (b: Booking, old?: Booking) => {
     const { entry: e, move } = b, ek = (e ?? move!).date.slice(0, 7), cur = live.current.months;
@@ -652,11 +661,13 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       const legs = b.legs ?? [move!], keep = legs.map((x) => x.id);
       writeMoney((m) => { const gone = old?.move ? legsOf(m.moves, old.move).map((x) => x.id).filter((id) => !keep.includes(id)) : []; return { ...m, moves: legs.reduce((l, x) => putIn(l, x), m.moves.filter((x) => !gone.includes(x.id))) }; });
       if (old?.entry) dropEntry(old.entry);
+      if (old?.move) matchGoal(old.move.id, move!.to ? { amount: Math.abs(move!.amount), date: move!.date } : null);
     }
     const [y, m] = ek.split('-').map(Number), from = stack[stack.length - 2]?.n;
     showMonth(y, m - 1);
     // Aus dem Kalender, einem Termin oder einem Konto heraus geht es dorthin zurück.
-    if (old || e?.ev || stack[0].n === 'calendar' || from === 'account' || from === 'accounts') pop(); else { setLast(b); replace({ n: 'saved' }); }
+    // Beim Gehalt kommt immer die Bestätigung, von dort geht es zum Verteilen.
+    if (old || e?.ev || stack[0].n === 'calendar' || ((from === 'account' || from === 'accounts') && !(move && isSalary(settings, move)))) pop(); else { setLast(b); replace({ n: 'saved' }); }
   };
 
   const shop = shopOf(plans), inShop = (fn: (y: Plan) => Plan) => writePlans((l) => { const x = shopOf(l); return x ? l.map((y) => (y.id === x.id ? fn(y) : y)) : l; });
@@ -733,6 +744,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onNewJob={() => push({ n: 'eventEdit', date: today, school: true })}
             onVacation={() => { const e = calendar.events.find((x) => x.art === 'urlaub' && x.start <= today && today <= x.end); if (e) push({ n: 'event', id: e.id, at: e.start }); }}
             cash={cash}
+            salary={salary?.pay && !salary.done.length && salary.sum ? salary.rest : null}
             onPaid={pay}
             onArea={openArea}
             onStart={(min) => { startTimer('', min); push({ n: 'timer' }); }}
@@ -1040,6 +1052,31 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onAssign={assign}
           />
         );
+      case 'salary': {
+        if (!salary) return null;
+        const main = mainIncome(settings);
+        return (
+          <SalaryScreen
+            key={salary.key ?? 'offen'}
+            plan={salary}
+            accounts={banks}
+            goals={goals}
+            balance={balance}
+            last={lastSplit(money, goals, salary.key)}
+            notice={noticeEl}
+            onBack={() => pop()}
+            onBook={() => push({ n: 'entry', kind: 'in', draft: { what: main?.name.trim() || 'Gehalt', ...(main ? { amount: cents(main.amount) } : {}) } })}
+            onIncome={(amount) => setSettings({ ...settings, income: settings.income.length ? settings.income.map((r, i) => (i ? r : { ...r, name: r.name.trim() || 'Gehalt', amount })) : [{ id: uid(), name: 'Gehalt', amount }] })}
+            onReady={(key) => writeMoney((m) => togglePaid(m, key))}
+            onShare={(amounts) => { const r = shareOut(salary, amounts, live.current.money, live.current.goals, today); writeMoney((m) => ({ ...m, moves: r.moves })); writeGoals(() => r.goals); }}
+            onTakeBack={async () => { if (!(await confirm('Verteilung zurücknehmen?', 'Die Umbuchungen und Einzahlungen von diesem Gehalt werden aus der App gelöscht. Dein Gehalt bleibt eingetragen.', 'Zurücknehmen'))) return; const r = takeBack(salary.key, live.current.money, live.current.goals); writeMoney((m) => ({ ...m, moves: r.moves })); writeGoals(() => r.goals); }}
+            onGoal={() => push({ n: 'goalEdit' })}
+            onAccount={() => push({ n: 'accountEdit' })}
+            onBills={() => openBills(today)}
+            onBudget={() => push({ n: 'setup' })}
+          />
+        );
+      }
       case 'accounts':
         return (
           <AccountsScreen
@@ -1198,7 +1235,9 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onDelete={top.old ? () => { const { entry: e, move } = top.old!; const x = e ?? move!; remove(move?.to ? 'Umbuchung löschen?' : move && move.amount > 0 ? 'Einnahme löschen?' : 'Ausgabe löschen?', `${x.what ? `„${x.what}“ über ` : ''}${euro(Math.abs(x.amount))} wird gelöscht.${x.acc ? ' Der Kontostand wird neu gerechnet.' : ''}`, () => { if (e) dropEntry(e); else dropMove(move!); }, 1); } : undefined}
           />
         );
-      case 'saved':
+      case 'saved': {
+        // Kam man vom Gehaltsplan oder von einem Konto, geht es dorthin zurück.
+        const under = stack[stack.length - 2]?.n;
         return last ? (
           <SavedScreen
             settings={settings}
@@ -1206,10 +1245,12 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             list={months[(last.entry ?? last.move).date.slice(0, 7)] ?? []}
             accounts={banks}
             balance={balance}
-            onHome={() => openTab('overview')}
+            salary={salary && last.move && salary.pay?.id === last.move.id ? { fix: salary.fix, rest: salary.rest, onOpen: () => (under === 'salary' ? pop() : replace({ n: 'salary' })) } : undefined}
+            onHome={() => (under === 'account' || under === 'accounts' || under === 'salary' ? pop() : openTab('overview'))}
             onAgain={() => replace({ n: 'entry', kind: last.entry ? 'out' : last.move.to ? 'swap' : last.move.amount > 0 ? 'in' : 'out' })}
           />
         ) : null;
+      }
       case 'calendar':
         return (
           <CalendarScreen
@@ -1368,7 +1409,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onEdit={() => push({ n: 'goalEdit', id: g.id })}
             onPay={() => push({ n: 'pay', id: g.id, take: false })}
             onTake={() => push({ n: 'pay', id: g.id, take: true })}
-            onRemoveMove={(id) => writeGoals((l) => l.map((x) => (x.id === g.id ? removeMove(x, id) : x)))}
+            onRemoveMove={(id) => { writeGoals((l) => l.map((x) => (x.id === g.id ? removeMove(x, id) : x))); if (isShared(id)) writeMoney((m) => ({ ...m, moves: m.moves.filter((x) => x.id.replace(/~\d+$/, '') !== id) })); }}
           />
         ) : null;
       }
@@ -1377,6 +1418,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
         return (
           <GoalEditScreen
             goal={g}
+            accounts={banks}
             onCancel={() => pop()}
             onSave={(d) => { writeGoals((l) => putGoal(l, g ? { ...g, ...d } : { id: uid(), moves: [], ...d })); pop(); }}
             onDelete={g ? async () => {
@@ -1434,6 +1476,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
               { label: 'Sparziele', value: goals.length ? euro(goals.reduce((a, g) => a + saved(g), 0)) : 'anlegen', onPress: () => push({ n: 'goals' }) },
             ]}
             bank={bankName}
+            salary={salary ? <SalaryCard key="salary" plan={salary} onOpen={() => push({ n: 'salary' })} /> : null}
             accounts={<AccountsCard key="accounts" accounts={banks} moves={money.moves} entries={entries} balance={balance} month={mkey(vy, vm)} onAll={() => push({ n: 'accounts' })} onOpen={(id) => push({ n: 'account', id })} onBook={(kind) => push({ n: 'entry', kind })} onNew={() => push({ n: 'accountEdit' })} />}
             onBackup={() => push({ n: 'settings' })}
             soon={ahead.filter((o) => o.start <= plusDays(today, 6)).slice(0, 3)}

@@ -229,7 +229,7 @@ export function EntryScreen(p: {
 }
 
 /* ---------------- Gespeichert ---------------- */
-export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry[]; accounts: Shown[]; balance: Record<string, number>; onHome: () => void; onAgain: () => void }) {
+export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry[]; accounts: Shown[]; balance: Record<string, number>; /** Das war das Gehalt: was nach den Fixkosten bleibt. */ salary?: { fix: number; rest: number; onOpen: () => void }; onHome: () => void; onAgain: () => void }) {
   const { t, ink, muted } = useStyles();
   const x = p.saved.entry ?? p.saved.move, [y, m] = x.date.split('-').map(Number), entry = p.saved.entry, move = p.saved.move;
   const e = entry ? calc(p.settings, p.list, y, m - 1).envs.find((v) => v.id === entry.env) : undefined;
@@ -248,9 +248,15 @@ export function SavedScreen(p: { settings: Settings; saved: Booking; list: Entry
         <Text accessibilityRole="header" style={[T.h1, ink, { marginTop: 14 }]}>{euro(Math.abs(x.amount))} {move?.to ? 'umgebucht' : move && move.amount > 0 ? 'eingenommen' : 'gespeichert'}.</Text>
         {[txt, ...on].filter(Boolean).map((l) => <Text key={l} style={[T.body, muted, T.num, { marginTop: 8 }]}>{l}</Text>)}
         {stops.length ? <Way rows={stops.flatMap((id, i) => p.accounts.filter((a) => a.id === id).map((a) => { const v = p.balance[id]; return { id, name: names[i], color: a.color, right: !i ? euro(-Math.abs(x.amount)) : i === stops.length - 1 ? `+${euro(Math.abs(x.amount))}` : 'geht durch', sub: v < 0 ? `Jetzt ${euro(-v)} im Minus` : `Jetzt ${euro(v)}`, bad: v < 0 }; }))} /> : null}
+        {p.salary ? (
+          <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.track }}>
+            <Text style={[T.body, muted, T.num]}>{p.salary.rest >= 0 ? `Nach ${euro(p.salary.fix)} Fixkosten bleiben dir zum Planen` : `Für deine Fixkosten von ${euro(p.salary.fix)} fehlen`}</Text>
+            <Text style={[T.num, ink, { fontSize: 30, lineHeight: 38, fontWeight: '800', letterSpacing: -0.7 }]}>{euro(Math.abs(p.salary.rest))}</Text>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
-          <PrimaryButton label="Zur Übersicht" onPress={p.onHome} style={{ flexGrow: 1 }} />
-          <GlassButton label="Noch eine" small={false} onPress={p.onAgain} style={{ flexGrow: 1 }} />
+          {p.salary ? <PrimaryButton label="Gehalt verteilen" onPress={p.salary.onOpen} style={{ flexGrow: 1 }} /> : <PrimaryButton label="Zur Übersicht" onPress={p.onHome} style={{ flexGrow: 1 }} />}
+          {p.salary ? <GlassButton label="Später" small={false} onPress={p.onHome} style={{ flexGrow: 1 }} /> : <GlassButton label="Noch eine" small={false} onPress={p.onAgain} style={{ flexGrow: 1 }} />}
         </View>
       </Glass>
     </View>

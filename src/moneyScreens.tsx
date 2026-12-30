@@ -12,7 +12,7 @@ import { AssignCard } from './accountScreens';
 import { useShell } from './shellContext';
 
 const monthYear = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
-const everyText = (n: number) => (n === 1 ? '' : EVERY.find((e) => e.id === n)?.label.toLowerCase() ?? '');
+export const everyText = (n: number) => (n === 1 ? '' : EVERY.find((e) => e.id === n)?.label.toLowerCase() ?? '');
 export const billInfo = (b: Bill, today: string) => [b.kind === 'debt' ? 'Rate' : '', b.date ? relDay(b.date, today) || shortDay(b.date) : 'Tag fehlt noch', everyText(b.every)].filter(Boolean).join(', ');
 /** Welches Konto dran ist und ob der Betrag dort schon abging. */
 const accInfo = (b: Bill, m: MoneyData, today: string) => {

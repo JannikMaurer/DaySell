@@ -2,7 +2,8 @@
 import { MAX_CENTS, iso, uid } from './logic';
 
 export type Move = { id: string; amount: number; date: string; t: string }; // Cent, negativ = entnommen
-export type Goal = { id: string; name: string; icon: string; target: number; moves: Move[] };
+/** by: bis zu diesem Monat („JJJJ-MM“) soll es geschafft sein. acc: auf diesem Konto liegt das Geld. */
+export type Goal = { id: string; name: string; icon: string; target: number; moves: Move[]; by?: string; acc?: string };
 
 export const GOAL_ICONS = ['🎯', '🌴', '🚗', '🏠', '🎁', '💻', '📱', '🚲', '🎓', '💍', '👶', '🐶', '🎸', '👗', '🛟', '🎉'];
 
@@ -39,7 +40,7 @@ export function cleanGoals(v: any): Goal[] {
       .filter((m: any) => m && typeof m.id === 'string' && Number.isInteger(m.amount) && m.amount !== 0
         && typeof m.t === 'string' && typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date))
       .map((m: any) => ({ id: m.id, amount: m.amount, date: m.date, t: m.t }));
-    out.push({ id: g.id, name: g.name, icon: typeof g.icon === 'string' && g.icon ? g.icon : '🎯', target: g.target, moves });
+    out.push({ id: g.id, name: g.name, icon: typeof g.icon === 'string' && g.icon ? g.icon : '🎯', target: g.target, moves, ...(typeof g.by === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(g.by) ? { by: g.by } : {}), ...(typeof g.acc === 'string' && g.acc ? { acc: g.acc } : {}) });
   }
   return out;
 }
