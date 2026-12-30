@@ -13,12 +13,13 @@ import { addMove, putGoal, removeGoal, removeMove, saved, type Goal } from './sr
 import {
   addEvent, clock, editEvent, emptyCalendar, holiday, isOver, lastDay, newEvent, occAt, occurrences, paidKeys, plannedCost, plusDays, removeEvent,
   type CalData, type Draft, type Occ,
+  shortDay,
 } from './src/calendar';
 import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolDays, workDay, type PlanFile } from './src/training';
 import { dues, markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, isWorkTask, newTask, openNext, openNow, toggleTask, type Side, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
-import { billsIn, emptyMoney, leftOn, payBill, ratesPerMonth, togglePaid, unassigned, type MoneyData } from './src/money';
+import { billsIn, bookedElsewhere, emptyMoney, leftOn, payBill, ratesPerMonth, togglePaid, unassigned, type MoneyData } from './src/money';
 import { balances, dropAccount, labelled, legsOf, type Move } from './src/accounts';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
@@ -572,6 +573,12 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const pay = (key: string) => writeMoney((m) => (live.current.settings ? payBill(live.current.settings, m, key, today) : m));
   /** Alle Rechnungen und Raten, die noch kein Konto haben, gehen künftig von diesem ab. */
   const assign = (acc: string) => { setSettings((x) => x && { ...x, fixed: x.fixed.map((r) => (r.acc ? r : { ...r, acc })) }); writeMoney((m) => ({ ...m, debts: m.debts.map((d) => (d.acc ? d : { ...d, acc })) })); };
+  /** Wechselt eine Rechnung oder Rate das Konto, kann mitkommen, was in den letzten Wochen schon abgebucht wurde. */
+  const moveBooked = async (id: string, name: string, acc?: string) => {
+    const l = acc ? bookedElsewhere(live.current.money, id, acc, today) : [], ids = l.map((x) => x.id);
+    if (!l.length || !(await confirm('Auch die letzte Zahlung ändern?', `„${name}“ vom ${l.map((x) => shortDay(x.date).slice(4)).join(' und ')} ist schon von ${bankName(l[0].acc) || 'einem anderen Konto'} abgebucht. Soll das auch auf ${bankName(acc)} wechseln? Mit „Abbrechen“ gilt das neue Konto erst ab der nächsten Zahlung.`, 'Ändern'))) return;
+    writeMoney((m) => ({ ...m, moves: m.moves.map((x) => (ids.includes(x.id) ? { ...x, acc: acc! } : x)) }));
+  };
   const openTarget = (x: Target) => {
     setSheet(null);
     if (x.to === 'section') return go(x.id);
@@ -684,6 +691,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             onChange={setSettings}
             onDone={() => { store.saveSettings(settings).then(report); pop(); }}
             onBills={() => openBills(today)}
+            accounts={banks}
+            onAccount={(row, acc) => { setSettings((x) => x && { ...x, fixed: x.fixed.map((r) => (r.id === row.id ? { ...r, acc } : r)) }); moveBooked(row.id, row.name.trim() || 'Ohne Namen', acc); }}
           />
         );
       case 'home':
@@ -1151,7 +1160,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             accounts={banks}
             month={vm + 1}
             onCancel={() => pop()}
-            onSave={(r) => { write(putIn(settings.fixed.filter((x) => x.id === old?.id || x.name.trim() || x.amount.trim()), { id: old?.id ?? uid(), ...r })); pop(); }}
+            onSave={(r) => { write(putIn(settings.fixed.filter((x) => x.id === old?.id || x.name.trim() || x.amount.trim()), { id: old?.id ?? uid(), ...r })); pop(); if (old && r.acc !== old.acc) moveBooked(old.id, r.name, r.acc); }}
             onDelete={old ? () => remove('Rechnung löschen?', `„${old.name.trim() || 'Ohne Namen'}“ wird aus deinen Fixkosten gelöscht.`, () => write(settings.fixed.filter((x) => x.id !== old.id)), 1) : undefined}
           />
         );
@@ -1180,7 +1189,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             accounts={banks}
             today={today}
             onCancel={() => pop()}
-            onSave={(d) => { writeMoney((m) => ({ ...m, debts: putIn(m.debts, { id: old?.id ?? uid(), extra: old?.extra ?? [], ...d }) })); pop(); }}
+            onSave={(d) => { writeMoney((m) => ({ ...m, debts: putIn(m.debts, { id: old?.id ?? uid(), extra: old?.extra ?? [], ...d }) })); pop(); if (old && d.acc !== old.acc) moveBooked(old.id, d.name, d.acc); }}
             onDelete={old ? () => remove('Schulden löschen?', `„${old.name}“ und alle Sonderzahlungen werden gelöscht.`, () => writeMoney((m) => ({ ...m, debts: m.debts.filter((x) => x.id !== old.id) }))) : undefined}
           />
         );

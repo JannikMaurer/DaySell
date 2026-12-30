@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, labelled, lastUsed, legsOf, linesOf, makeLegs, nearName, routeOf, stopsOf, transfers, wayText, type Account, type Move } from '../src/accounts';
-import { cleanMoney, emptyMoney, payBill, type MoneyData } from '../src/money';
+import { bookedElsewhere, cleanMoney, emptyMoney, payBill, type MoneyData } from '../src/money';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { build, flatten, join, merge, stamp, texts } from '../src/sync';
 import { emptySettings, type Entry, type Settings } from '../src/logic';
@@ -170,4 +170,10 @@ test('Unterkonten überstehen Aufräumen, Sicherung und Abgleich', () => {
   const both = build(join(data, there, 9, 'h').cells, REST).money;
   assert.deepEqual(both.accounts.map((a) => [a.id, a.parent]), [['a2', undefined], ['b2', undefined], ['ta2', 'a2'], ['fa2', 'a2'], ['tb2', 'b2']]);
   assert.deepEqual(transfers(both.moves).map(stopsOf), [['ta2', 'a2', 'b2']]);
+});
+
+test('Wechselt eine Rechnung das Konto, findet sich die letzte Zahlung auf dem alten', () => {
+  const l = [move('miete@2026-12', 'a', -64000, '2026-12-01'), move('miete@2026-11', 'a', -64000, '2026-11-01'), move('miete2@2026-12', 'a', -1, TODAY), move('miete', 'a', -1, TODAY), move('gehalt:miete:b', 'a', -1, TODAY, { to: 'b' })];
+  const m: MoneyData = { ...emptyMoney(), accounts: [acc('a', 0), acc('b', 0)], moves: l }, ids = (id: string, k: string) => bookedElsewhere(m, id, k, TODAY).map((x) => x.id);
+  assert.deepEqual([ids('miete', 'b'), ids('miete', 'a'), ids('miete', '-'), ids('miete', 'weg'), ids('strom', 'b')], [['miete@2026-12'], [], [], [], []]);
 });

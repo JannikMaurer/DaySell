@@ -1,6 +1,6 @@
 // Rechnungen, Abos und Schulden. Ohne React Native. Rechnungen sind die Fixkosten aus dem Budget, ergänzt um Tag und Abstand.
 import { MAX_CENTS, cents, type Row, type Settings } from './logic';
-import { dayNum, isDay, plusMonths } from './calendar';
+import { dayNum, isDay, plusDays, plusMonths } from './calendar';
 import { cleanBook, type Account, type Move } from './accounts';
 
 export type Extra = { id: string; amount: number; date: string };
@@ -70,6 +70,8 @@ export function payBill(s: Settings, m: MoneyData, key: string, today: string, n
 }
 /** Rechnungen und laufende Schulden, bei denen noch niemand gewählt hat, von welchem Konto sie abgehen. */
 export const unassigned = (s: Settings, m: MoneyData, today: string) => s.fixed.filter((r) => !r.acc && cents(r.amount) > 0).length + m.debts.filter((d) => !d.acc && leftOn(d, today) > 0).length;
+/** Was von einer Rechnung oder Rate in den letzten Wochen schon abgebucht wurde, aber von einem anderen Konto. */
+export const bookedElsewhere = (m: MoneyData, id: string, acc: string, today: string) => (m.accounts.some((a) => a.id === acc) ? m.moves.filter((x) => x.acc !== acc && x.id.slice(0, -8) === id && /@\d{4}-\d{2}$/.test(x.id) && x.date >= plusDays(today, -31)) : []);
 /** Was in den nächsten Tagen fällig und noch nicht bezahlt ist. */
 export function dueSoon(s: Settings, m: MoneyData, today: string, days = 3): Bill[] {
   const key = today.slice(0, 7), next = plusMonths(key + '-01', 1).slice(0, 7);

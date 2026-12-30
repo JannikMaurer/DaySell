@@ -47,7 +47,7 @@ export function BillsScreen(p: {
         <AssignCard accounts={p.money.accounts} count={unassigned(p.settings, p.money, p.today)} onAssign={p.onAssign} />
         <TintButton label="Zu den Schulden" onPress={p.onDebts} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>
-          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.{p.money.accounts.length ? ' Hat eine Rechnung ein Konto, geht der Betrag beim Abhaken dort ab.' : ''}
+          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.{p.money.accounts.length ? ' Hat eine Rechnung ein Konto, geht der Betrag beim Abhaken dort ab. Tippe auf eine Rechnung, um das Konto zu ändern.' : ''}
         </Text>
         </View>
       </Screen>

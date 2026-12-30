@@ -109,7 +109,7 @@ export function AssignCard({ accounts, count, onAssign }: { accounts: Account[];
   if (!accounts.length || !count) return null;
   return (
     <Card title="Von welchem Konto gehen deine Rechnungen ab?">
-      <Text style={[T.body, muted, { marginTop: 4 }]}>{count === 1 ? 'Eine Rechnung hat' : `${count} Rechnungen haben`} noch kein Konto. Hakst du sie später als bezahlt ab, geht der Betrag dort ab. Bei jeder Rechnung kannst du es einzeln ändern.</Text>
+      <Text style={[T.body, muted, { marginTop: 4 }]}>{count === 1 ? 'Eine Rechnung hat' : `${count} Rechnungen haben`} noch kein Konto. Hakst du sie später als bezahlt ab, geht der Betrag dort ab. Im Budget kannst du es danach für jede einzeln ändern.</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
         {accounts.filter((a) => !a.parent).map((a) => <TintButton key={a.id} label={a.name} onPress={() => onAssign(a.id)} />)}
         <TintButton label="Kein Konto" onPress={() => onAssign(NO_ACCOUNT)} />

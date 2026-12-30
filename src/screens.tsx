@@ -7,6 +7,7 @@ import {
 } from './logic';
 import { search } from './stats';
 import { lastDay, type Occ } from './calendar';
+import { NO_ACCOUNT, type Shown } from './accounts';
 import { EventRow, leadOf } from './calendarScreen';
 import { Greeting } from './homeScreen';
 import { Donut, slices } from './donut';
@@ -14,7 +15,7 @@ import { useShell } from './shellContext';
 import { type as T } from './theme';
 import {
   Bar, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, MonthNav, PrimaryButton,
-  Card, Grid, PageHead, Screen, Split, TAB_SPACE, TintButton, TopBar, useStyles,
+  Card, Choice, Grid, PageHead, Screen, Split, TAB_SPACE, TintButton, TopBar, useStyles,
 } from './ui';
 
 /* ---------------- Begrüßung ---------------- */
@@ -347,12 +348,28 @@ export function ListScreen(p: {
 /* ---------------- Budget einrichten ---------------- */
 export function SetupScreen(p: {
   settings: Settings; /** Raten für Schulden pro Monat */ rates: number; onChange: (s: Settings) => void; onDone: () => void; onBills: () => void;
+  accounts: Shown[]; /** Von welchem Konto eine Fixkosten-Zeile abgeht. */ onAccount: (row: Row, acc: string) => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const tt = totals(p.settings, p.rates);
   // Beim ersten Mal kurz erklären.
   const [fresh] = useState(!tt.inc && !tt.env);
   const { room } = useShell(), narrow = room < 380;
+  const [pick, setPick] = useState<string | null>(null);
+  /** Von welchem Konto es abgeht. Tippen klappt die Auswahl auf. */
+  const account = (r: Row) => {
+    const a = p.accounts.find((x) => x.id === r.acc), open = pick === r.id, text = a ? `Von ${a.name}` : r.acc === NO_ACCOUNT ? 'Von keinem Konto' : 'Konto wählen';
+    return (
+      <>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${r.name.trim() || 'Ohne Namen'}: ${text}`} aria-expanded={open} onPress={() => setPick(open ? null : r.id)} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 44, paddingHorizontal: 12 }, pressed && { opacity: 0.6 }]}>
+          <Icon name="bank" size={16} color={t.accent} />
+          <Text style={[T.small, { color: t.accent, fontWeight: '600', flexShrink: 1 }]}>{text}</Text>
+          <View style={open && { transform: [{ rotate: '180deg' }] }}><Icon name="down" size={14} color={t.accent} width={2.5} /></View>
+        </Pressable>
+        {open ? <View style={{ marginBottom: 8 }}><Choice first label={`Von welchem Konto geht ${r.name.trim() || 'das'} ab?`} items={[...p.accounts.map((x) => ({ id: x.id, label: x.name })), { id: NO_ACCOUNT, label: 'Kein Konto' }]} value={r.acc ?? ''} onChange={(id) => { setPick(null); if (id !== r.acc) p.onAccount(r, id); }} /></View> : null}
+      </>
+    );
+  };
   const set = (list: keyof Settings, rows: Row[]) => p.onChange({ ...p.settings, [list]: rows });
   const update = (list: keyof Settings, id: string, field: 'name' | 'amount', value: string) =>
     set(list, p.settings[list].map((r) => (r.id === id ? { ...r, [field]: value } : r)));
@@ -387,6 +404,7 @@ export function SetupScreen(p: {
           <DeleteButton label={`${r.name || 'Zeile'} entfernen`} onPress={() => set(list, p.settings[list].filter((x) => x.id !== r.id))} />
         </View>
         {(r.every ?? 1) > 1 && toCents(r.amount) > 0 ? <Text style={[T.small, muted, T.num, { marginHorizontal: 14, marginTop: 4 }]}>{r.every === 12 ? 'Einmal im Jahr' : `Alle ${r.every} Monate`}, das sind {euro(perMonth(r))} im Monat.</Text> : null}
+        {list === 'fixed' && p.accounts.length ? account(r) : null}
         </View>
       ))}
       <TintButton label={add} icon="+" onPress={() => set(list, [...p.settings[list], { id: uid(), name: '', amount: '' }])} style={{ marginTop: 12, marginBottom: 4 }} />
@@ -415,7 +433,7 @@ export function SetupScreen(p: {
         </Glass>
         <Grid min={320} max={3}>
         {section('Einkommen', 'income', 'z. B. Gehalt', 'Einnahme hinzufügen', '', tt.inc)}
-        {section('Fixkosten', 'fixed', 'z. B. Miete', 'Fixkosten hinzufügen', 'Gehen jeden Monat automatisch ab.', tt.fix)}
+        {section('Fixkosten', 'fixed', 'z. B. Miete', 'Fixkosten hinzufügen', p.accounts.length ? 'Gehen jeden Monat ab. Bei jeder Zeile kannst du das Konto wählen.' : 'Gehen jeden Monat automatisch ab.', tt.fix)}
         {section('Umschläge', 'env', 'z. B. Kleidung', 'Umschlag hinzufügen', 'So viel willst du pro Monat in jedem Bereich ausgeben.', tt.env)}
         </Grid>
         <TintButton label="Zu den Rechnungen" onPress={p.onBills} style={{ marginTop: 12 }} />

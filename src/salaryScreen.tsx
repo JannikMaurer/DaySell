@@ -48,6 +48,8 @@ export function SalaryScreen(p: {
   const shared = x.done.length > 0 && !again, sum = x.pots.reduce((a, y) => a + want(y), 0), save = shared ? x.put : sum, free = x.rest - save, left = free - x.spent - x.aside, wrong = x.pots.some(bad);
   const from = p.accounts.find((a) => a.id === x.pay?.acc), short = shared ? shortfall(x, 0, p.balance) : shortfall(x, x.pots.filter((y) => !y.goal || p.accounts.some((a) => a.id === p.goals.find((g) => g.id === y.id)?.acc && a.id !== from?.id)).reduce((a, y) => a + want(y), 0), x.before);
   const fill = (l: Record<string, number>) => setTyped(Object.fromEntries(x.pots.map((y) => [y.id, plain(Math.min(l[y.id] ?? 0, y.left ?? Infinity))])));
+  // Was nicht vom Gehaltskonto abgeht, muss auf dem anderen Konto da sein.
+  const others = p.accounts.filter((a) => from && a.id !== from.id).map((a) => { const l = x.costs.filter((y) => y.due && y.acc === a.id), need = l.filter((y) => !y.paid).reduce((s, y) => s + y.full, 0); return { a, sum: l.reduce((s, y) => s + y.full, 0), miss: need - (p.balance[a.id] ?? 0) }; }).filter((y) => y.sum > 0);
   /** Wohin das Geld eines Topfs geht. */
   const way = (id: string, amount?: number) => {
     const g = p.goals.find((y) => y.id === id), to = g ? p.accounts.find((a) => a.id === g.acc)?.id : p.accounts.find((a) => a.id === id)?.id;
@@ -74,11 +76,13 @@ export function SalaryScreen(p: {
       <TintButton label={open ? 'Fixkosten ausblenden' : 'Fixkosten ansehen'} onPress={() => setOpen(!open)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} />
       {open ? (
         <View style={{ marginLeft: 20, marginBottom: 6 }}>
-          {x.costs.map((y, i) => <Line key={y.id} top={i > 0} label={y.name} sub={costText(y)} value={euro(y.amount)} />)}
+          {x.costs.map((y, i) => <Line key={y.id} top={i > 0} label={y.name} sub={costText(y) + (p.accounts.some((a) => a.id === y.acc) ? `, von ${p.accounts.find((a) => a.id === y.acc)!.name}` : '')} value={euro(y.amount)} />)}
+          {others.map((y) => <Text key={y.a.id} style={[T.small, T.num, muted, { marginTop: 6 }]}>{euro(y.sum)} davon gehen von {y.a.name} ab.</Text>)}
           {x.costs.length ? null : <Text style={[T.small, muted]}>Noch keine eingetragen.</Text>}
           <TintButton label="Zu den Rechnungen" onPress={p.onBills} style={{ alignSelf: 'flex-start', marginTop: 8, marginBottom: 4 }} />
         </View>
       ) : null}
+      {others.filter((y) => y.miss > 0).map((y) => <Text key={y.a.id} accessibilityLiveRegion="polite" style={[T.small, T.num, red, { fontWeight: '600', marginBottom: 8 }]}>Auf {y.a.name} fehlen noch {euro(y.miss)} für die Rechnungen, die dort abgehen. Denk ans Umbuchen.</Text>)}
       {x.costs.filter((y) => y.ready).map((y) => <View key={y.id} style={{ borderTopWidth: 1, borderTopColor: t.track }}><Switch label={`${y.name}: schon angespart`} hint={y.ready!.on ? `Fällig sind ${euro(y.full)}. Abgezogen wird nur der Anteil von ${euro(y.ready!.share)}.` : `Diesmal sind die ganzen ${euro(y.full)} dran und werden abgezogen.`} on={y.ready!.on} onChange={() => p.onReady(y.ready!.key)} /></View>)}
       <Line top strong label="Bleibt zum Planen" value={euro(x.rest)} bad={x.rest < 0} />
       <Line top label={shared ? 'Zurückgelegt' : 'Sparen'} sub={shared || !x.pots.length ? undefined : Object.keys(typed).length ? 'Deine Beträge' : 'Mein Vorschlag'} dot={c.save} value={euro(-save)} />
