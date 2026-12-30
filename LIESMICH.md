@@ -231,6 +231,7 @@ eigenständige App mit eigenem Symbol:
 | `public/` | Web-App: Symbol, Manifest, Offline-Speicher (`sw.js`) |
 | `.github/workflows/pages.yml` | Prüfen und Veröffentlichen auf GitHub Pages |
 | `app.config.js` | Unterordner für die Web-Version (`EXPO_BASE_URL`) |
+| `version-b/` | eigener Bereich für Version B, wird nicht geprüft und nicht veröffentlicht |
 | `netlify.toml` | Einstellungen für die Veröffentlichung auf Netlify |
 
 Hell und dunkel folgen der Einstellung des Geräts, in den Einstellungen lässt sich eins fest wählen.
