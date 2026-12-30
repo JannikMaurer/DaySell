@@ -6,6 +6,10 @@ const CACHE = 'ausgaben-v4';
 const LIST = 'bilderliste.json';
 // Ordner, in dem die App liegt: „/“ bei Netlify, „/DaySell/“ bei GitHub Pages.
 const ROOT = new URL('./', self.location).pathname;
+/** Gehört diese Adresse zur App? Andere Ordner darunter sind eigene Seiten mit eigenem Speicher. */
+const mine = (path) => path.startsWith(ROOT) && /^([^/]*$|_expo\/|assets\/)/.test(path.slice(ROOT.length));
+/** Die Seite der App selbst, nicht eine andere Seite in einem Unterordner. */
+const isPage = (path) => path === ROOT || path === ROOT + 'index.html';
 // Bei schlechtem Netz nicht ewig auf die Seite warten.
 const PATIENCE = 4000;
 
@@ -74,11 +78,10 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || !url.pathname.startsWith(ROOT)) return;
-  // Die Übergabe von Terminen ist eine eigene kleine Seite und gehört nicht in den Speicher der App.
-  if (url.pathname.startsWith(ROOT + 'kalender/')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || !mine(url.pathname)) return;
 
   if (req.mode === 'navigate') {
+    if (!isPage(url.pathname)) return;
     const net = fetch(req);
     // Im Hintergrund merken, auch wenn die Seite schon aus dem Speicher kam.
     e.waitUntil(net.then((res) => (res.ok ? remember(res.clone()) : undefined)).catch(() => {}));
@@ -114,7 +117,7 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
-    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => new URL(c.url).pathname.startsWith(ROOT));
+    const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => isPage(new URL(c.url).pathname));
     return open ? open.focus() : self.clients.openWindow(ROOT);
   })());
 });
