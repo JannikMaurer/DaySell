@@ -21,12 +21,11 @@ export function Badge({ name, color, size = 38 }: { name: string; color: CatId; 
     </View>
   );
 }
-const openText = (n: number) => (n === 1 ? '1 offene Rechnung' : `${n} offene Rechnungen`);
-/** Rechnet vor, was nach den offenen Rechnungen auf einem Konto bleibt. */
-export function AfterBills({ balance, minus, plain }: { balance: number; minus: (Open & { /** Zum Beispiel „im Januar“. */ when?: string })[]; /** Der Kontostand steht schon darüber. */ plain?: boolean }) {
-  const { t, ink, muted, red } = useStyles(), left = minus.reduce((a, x) => a - x.sum, balance);
+/** Rechnet vor, was nach den fälligen Rechnungen auf einem Konto bleibt. Was erst später im Monat kommt, steht nur dabei. */
+export function AfterBills({ balance, open, plain }: { balance: number; open?: Open; /** Der Kontostand steht schon darüber. */ plain?: boolean }) {
+  const { t, ink, muted, red } = useStyles(), left = balance - (open?.sum ?? 0), later = open?.later ?? [], first = later[0]?.date;
   const row = (label: string, value: string, strong = false) => (
-    <View key={label} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: strong ? 6 : 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: strong ? 6 : 4 }}>
       <Text style={[T.body, strong ? ink : muted, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text>
       <Text style={[T.body, T.num, strong && left < 0 ? red : ink, { fontWeight: strong ? '800' : '600' }, strong && { fontSize: 19, lineHeight: 25 }]}>{value}</Text>
     </View>
@@ -34,21 +33,22 @@ export function AfterBills({ balance, minus, plain }: { balance: number; minus: 
   return (
     <View style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.track }}>
       {plain ? null : row('Kontostand jetzt', euro(balance))}
-      {minus.map((x) => row([openText(x.count), x.when].filter(Boolean).join(' '), euro(-x.sum)))}
-      {minus.length ? row(left < 0 ? 'Es fehlen' : 'Bleibt übrig', euro(Math.abs(left)), true) : null}
+      {open?.count ? row(open.count === 1 ? '1 fällige Rechnung' : `${open.count} fällige Rechnungen`, euro(-open.sum)) : null}
+      {open?.count ? row(left < 0 ? 'Es fehlen' : 'Bleibt übrig', euro(Math.abs(left)), true) : null}
+      {first ? <Text style={[T.small, muted, T.num, { marginTop: 6 }]}>{later.every((b) => b.date === first) ? 'Am' : 'Ab dem'} {+first.slice(8)}. {MONTHS[+first.slice(5, 7) - 1]} gehen noch {euro(later.reduce((a, b) => a + b.amount, 0))} ab.</Text> : null}
     </View>
   );
 }
 /** Eine Zeile je Konto mit dem Stand. small: Unterkonto unter seiner Bank, dort reicht der kurze Name. */
-export function AccountRow({ a, value, sub, open, line, small, onPress }: { a: Shown; value: number; sub?: string; /** Rechnungen, die diesen Monat noch abgehen. */ open?: Open; line?: boolean; small?: boolean; onPress: () => void }) {
-  const { t, ink, muted, red } = useStyles(), rest = open ? `Nach Rechnungen ${euro(value - open.sum)}` : '';
+export function AccountRow({ a, value, sub, open, line, small, onPress }: { a: Shown; value: number; sub?: string; /** Rechnungen, die jetzt dran sind. */ open?: Open; line?: boolean; small?: boolean; onPress: () => void }) {
+  const { t, ink, muted, red } = useStyles(), rest = open?.count ? `Nach Rechnungen ${euro(value - open.sum)}` : '';
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[a.name, euro(value), rest].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: small ? 48 : 56, paddingVertical: small ? 4 : 6 }, line && { borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
       {small ? null : <Badge name={a.name} color={a.color} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[T.body, ink, { fontWeight: '600' }]}>{small ? a.short : a.name}</Text>
         {sub ? <Text style={[T.small, muted, T.num]}>{sub}</Text> : null}
-        {open ? <Text style={[T.small, T.num, value < open.sum ? red : muted, value < open.sum && { fontWeight: '700' }]}>{rest}</Text> : null}
+        {open?.count ? <Text style={[T.small, T.num, value < open.sum ? red : muted, value < open.sum && { fontWeight: '700' }]}>{rest}</Text> : null}
       </View>
       <Text style={[T.body, T.num, value < 0 ? red : ink, { fontSize: small ? 16 : 17, fontWeight: small ? '600' : '700' }]}>{euro(value)}</Text>
     </Pressable>
@@ -230,7 +230,7 @@ export function AccountScreen(p: {
         </View>
         <Text accessibilityLabel={`Kontostand ${euro(now)}`} style={[T.num, now < 0 ? red : ink, { fontSize: 36, lineHeight: 44, fontWeight: '800', letterSpacing: -1, marginTop: 8 }]}>{euro(now)}</Text>
         <Text style={[T.small, muted, T.num, { fontSize: 14 }]}>Gerechnet ab deinem Stand vom {sinceText(a, p.today)}: {euro(a.start)}.</Text>
-        {p.due[a.id] ? <AfterBills plain balance={now} minus={[{ ...p.due[a.id], when: `im ${MONTHS[+p.today.slice(5, 7) - 1]}` }]} /> : null}
+        {p.due[a.id] ? <AfterBills plain balance={now} open={p.due[a.id]} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <TintButton label="Kontostand anpassen" onPress={p.onEdit} />
           {p.due[a.id] ? <TintButton label="Rechnungen ansehen" onPress={p.onBills} /> : null}

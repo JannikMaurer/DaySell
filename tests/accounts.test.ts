@@ -179,6 +179,9 @@ test('Wechselt eine Rechnung das Konto, findet sich die letzte Zahlung auf dem a
   assert.deepEqual([ids('miete', 'b'), ids('miete', 'a'), ids('miete', '-'), ids('miete', 'weg'), ids('strom', 'b')], [['miete@2026-12'], [], [], [], []]);
 });
 
+/** Was an einem Tag abgezogen wird und was erst noch kommt, je Konto. */
+const open = (s: Settings, m: MoneyData, day: string) => Object.fromEntries(Object.entries(openPerAccount(s, m, day)).map(([id, o]) => [id, [o.count, o.sum, ...o.later.map((b) => b.name)]]));
+
 test('Offene Rechnungen je Konto: Jedes Konto wird für sich gerechnet', () => {
   const s: Settings = { ...emptySettings(), income: [], env: [], fixed: [
     { id: 'miete', name: 'Miete', amount: '640', day: 1, acc: 'a' }, { id: 'strom', name: 'Strom', amount: '55,50', acc: 'a' }, { id: 'handy', name: 'Handy', amount: '19,99', day: 28, acc: 'b' },
@@ -188,20 +191,23 @@ test('Offene Rechnungen je Konto: Jedes Konto wird für sich gerechnet', () => {
   let m = money({ debts: [debt] });
   const names = (key: string) => billsByAccount(billsIn(s, m, key), m).map((g) => [g.acc?.name ?? null, ...g.bills.map((b) => b.name)]);
   assert.deepEqual(names('2026-12'), [['Bank A', 'Miete', 'Strom'], ['Bank B', 'Laptop', 'Handy'], [null, 'Verein', 'Bar bezahlt', 'Konto gelöscht']]);
-  assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 2, sum: 69550 }, b: { count: 2, sum: 6999 } });
-  assert.deepEqual(openPerAccount(s, m, '2027-01'), { a: { count: 2, sum: 69550 }, b: { count: 3, sum: 30999 } });
+  assert.deepEqual(open(s, m, TODAY), { a: [2, 69550], b: [2, 6999] });
+  // Abgezogen wird erst ab dem Tag der Rechnung. Vorher steht sie nur dabei. Ohne Tag zählt sie ab Monatsanfang.
+  assert.deepEqual(open(s, m, '2027-01-01'), { a: [2, 69550], b: [0, 0, 'Laptop', 'Versicherung', 'Handy'] });
+  assert.deepEqual(open(s, m, '2027-01-04').b, [0, 0, 'Laptop', 'Versicherung', 'Handy']); assert.deepEqual(open(s, m, '2027-01-05').b, [1, 5000, 'Versicherung', 'Handy']);
+  assert.deepEqual(open(s, m, '2027-01-14').b, [1, 5000, 'Versicherung', 'Handy']); assert.deepEqual(open(s, m, '2027-01-15').b, [2, 29000, 'Handy']); assert.deepEqual(open(s, m, '2027-01-31').b, [3, 30999]);
   // Beim Abhaken wandert der Betrag vom Abzug in den Kontostand. Was am Ende bleibt, ändert sich nicht.
-  const rest = (id: string) => balances(m.accounts, m.moves, [], TODAY)[id] - (openPerAccount(s, m, '2026-12')[id]?.sum ?? 0);
+  const rest = (id: string) => balances(m.accounts, m.moves, [], TODAY)[id] - (openPerAccount(s, m, TODAY)[id]?.sum ?? 0);
   const before = [rest('a'), rest('b')]; assert.deepEqual(before, [30450, -1999]);
   m = payBill(s, m, 'handy@2026-12', TODAY); m = payBill(s, m, 'strom@2026-12', TODAY);
-  assert.deepEqual([rest('a'), rest('b')], before); assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 1, sum: 64000 }, b: { count: 1, sum: 5000 } });
+  assert.deepEqual([rest('a'), rest('b')], before); assert.deepEqual(open(s, m, TODAY), { a: [1, 64000], b: [1, 5000] });
   // War sie schon im eingetragenen Stand, fällt nur der Abzug weg.
-  m = payBill(s, m, 'miete@2026-12', TODAY); assert.equal(rest('a'), before[0] + 64000); assert.equal(openPerAccount(s, m, '2026-12').a, undefined);
+  m = payBill(s, m, 'miete@2026-12', TODAY); assert.equal(rest('a'), before[0] + 64000); assert.equal(openPerAccount(s, m, TODAY).a, undefined);
   // Bezahltes bleibt bei dem Konto stehen, von dem es abging, auch wenn die Rechnung inzwischen zu einem anderen gehört.
   s.fixed[2] = { ...s.fixed[2], acc: 'a' };
   assert.deepEqual(names('2026-12')[1], ['Bank B', 'Laptop', 'Handy']); assert.deepEqual(names('2027-01')[0], ['Bank A', 'Miete', 'Handy', 'Strom']);
   // Ohne Konten gibt es nichts aufzuteilen.
-  assert.deepEqual(billsByAccount(billsIn(s, emptyMoney(), '2026-12'), emptyMoney()).map((g) => g.acc), [null]); assert.deepEqual(openPerAccount(s, emptyMoney(), '2026-12'), {});
+  assert.deepEqual(billsByAccount(billsIn(s, emptyMoney(), '2026-12'), emptyMoney()).map((g) => g.acc), [null]); assert.deepEqual(openPerAccount(s, emptyMoney(), TODAY), {});
 });
 
 test('Eine Rechnung fällt einen Monat aus und zählt dann nirgends mit', () => {
@@ -210,7 +216,7 @@ test('Eine Rechnung fällt einen Monat aus und zählt dann nirgends mit', () => 
   let m = setOff(money(), 'fit', '2026-12', true);
   assert.deepEqual(names(m, '2026-12'), ['Miete']); assert.deepEqual(names(m, '2026-12', true), ['Fitness']);
   assert.deepEqual(names(m, '2027-01'), ['Versicherung', 'Fitness', 'Miete']); assert.deepEqual(names(m, '2027-01', true), []);
-  assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 1, sum: 64000 } }); assert.deepEqual(m.moves, [], 'der Kontostand bleibt');
+  assert.deepEqual(open(s, m, '2026-12-28'), { a: [0, 0, 'Miete'] }); assert.deepEqual(open(s, m, TODAY), { a: [1, 64000] }); assert.deepEqual(m.moves, [], 'der Kontostand bleibt');
   // Gehaltsplan: der Betrag wird frei. Eine jährliche, die ausfällt, braucht auch keine Rücklage.
   const costs = (x: MoneyData) => costsFrom(s, x, '2026-12-28').map((c) => [c.id, c.amount]).sort();
   assert.deepEqual(costs(money()), [['fit', 3000], ['kfz', 24000], ['miete', 64000]]);

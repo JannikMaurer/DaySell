@@ -510,8 +510,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const minute = nowMinute();
   const entries = useMemo(() => allEntries(months), [months]);
   const balance = useMemo(() => balances(money.accounts, money.moves, entries, today), [money, entries, today]);
-  /** Was diesen Monat noch an Rechnungen abgeht, je Konto. */
-  const billsLeft = useMemo(() => (settings ? openPerAccount(settings, money, today.slice(0, 7)) : {}), [settings, money, today]);
+  /** Welche Rechnungen dran sind und was diesen Monat noch kommt, je Konto. */
+  const billsLeft = useMemo(() => (settings ? openPerAccount(settings, money, today) : {}), [settings, money, today]);
   const cash = money.accounts.length ? money.accounts.reduce((a, x) => a + balance[x.id], 0) : null;
   const banks = useMemo(() => labelled(money.accounts), [money.accounts]);
   // Der Gehaltsplan braucht alles zusammen: Budget, Rechnungen, Konten, Sparziele und Ausgaben.

@@ -39,8 +39,8 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
   rechnet die App mit. Eine Ausgabe zählt gleichzeitig im Umschlag und auf dem Konto. Rechnungen gehen beim Abhaken von
   ihrem Konto ab, wählbar im Budget für jede Fixkosten-Zeile und bei der Rechnung selbst. Was vor dem eingetragenen Stand war, steckt darin schon. Die App ist mit keiner Bank verbunden.
   **Was bleibt nach den Rechnungen?** Auf der Seite Rechnungen hat jedes Konto seine eigene Karte. Darunter rechnet die App
-  vor: Kontostand jetzt, minus offene Rechnungen, bleibt übrig. Im nächsten Monat zählt auch mit, was in diesem noch offen
-  ist. Derselbe Betrag steht in der Finanz-Übersicht und beim Konto.
+  vor: Kontostand jetzt, minus fällige Rechnungen, bleibt übrig. Abgezogen wird eine Rechnung erst ab ihrem Tag, vorher steht
+  nur dabei, was noch kommt. Ohne Tag zählt sie ab Monatsanfang. Derselbe Betrag steht in der Finanz-Übersicht und beim Konto.
   **Einen Monat aussetzen:** Rechnung antippen, „Im … ausfallen lassen“. In dem Monat zählt sie dann nirgends mit, weder bei den
   Konten noch im Gehaltsplan, im Kalender oder bei den Erinnerungen. Danach geht es von selbst weiter. Gespeichert wird das
   bei den bezahlten Rechnungen als `aus:id@JJJJ-MM`.

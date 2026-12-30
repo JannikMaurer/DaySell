@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, MONTHS, cents, dayLabel, eur, euro, perMonth, plural, type Row, type Settings } from './logic';
-import { plusMonths, relDay, shortDay } from './calendar';
+import { relDay, shortDay } from './calendar';
 import { EVERY, billsByAccount, billsIn, leftOn, openPerAccount, schedule, unassigned, type Bill, type Debt, type MoneyData } from './money';
 import { type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
@@ -31,21 +31,23 @@ export function BillsScreen(p: {
   const avg = p.settings.fixed.reduce((a, r) => a + perMonth(r), 0);
   const head = !list.length ? (out.length ? 'Diesen Monat ist nichts zu zahlen.' : 'Keine Rechnungen in diesem Monat.') : !open.length ? 'Alles bezahlt!' : `Noch ${euro(sum(open))} offen.`;
   const sub = !list.length ? out.length ? `Im ${MONTHS[p.vm]} fällt alles aus.` : 'Leg Miete, Handy, Abos und alles an, was regelmäßig abgeht.' : open.length ? `${plural(open.length, 'Rechnung', 'Rechnungen')} von ${list.length}, im ${MONTHS[p.vm]} sind es zusammen ${euro(sum(list))}.` : `Im ${MONTHS[p.vm]} waren es zusammen ${euro(sum(list))}.`;
-  // Je Konto eine Karte. Vom Stand abgezogen wird nur, was jetzt offen ist oder im nächsten Monat kommt.
-  const groups = billsByAccount(list, p.money), split = groups.some((g) => g.acc), now = p.today.slice(0, 7), next = plusMonths(now + '-01', 1).slice(0, 7);
-  const due = (key === now ? [now] : key === next ? [now, next] : []).map((k) => ({ k, open: openPerAccount(p.settings, p.money, k) }));
+  // Je Konto eine Karte. Vom Stand abgezogen wird nur in diesem Monat und erst, was an seinem Tag angekommen ist.
+  const groups = billsByAccount(list, p.money), split = groups.some((g) => g.acc), now = p.today.slice(0, 7), due = openPerAccount(p.settings, p.money, p.today);
   const row = (b: Bill, i: number) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '') + (split && !b.paid ? '' : accInfo(b, p.money, p.today))} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />;
   const foot = (bills: Bill[], id?: string) => {
-    const left = bills.filter((b) => !b.paid), minus = due.flatMap(({ k, open: o }) => (id && o[id] ? [{ ...o[id], ...(due.length > 1 ? { when: `im ${MONTHS[+k.slice(5, 7) - 1]}` } : {}) }] : []));
+    const left = bills.filter((b) => !b.paid), noDay = left.filter((b) => !b.date), all = `Zusammen ${euro(sum(bills))}`;
+    const text = !id ? [`${left.length ? `Noch ${euro(sum(left))} offen` : all}. Tippe auf eine Rechnung, um ein Konto zu wählen.`]
+      : key > now ? [`${all}. Abgezogen wird jede Rechnung erst an ihrem Tag.`]
+        : key < now ? [`${all}${left.length && left.length < bills.length ? `, davon ${euro(sum(left))} offen` : ''}.`]
+          : !left.length ? ['Hier ist alles bezahlt.']
+            : [
+              left.some((b) => isLate(b, p.today)) ? 'Ist etwas Überfälliges schon abgebucht? Dann hak es ab, sonst wird es doppelt abgezogen.' : '',
+              noDay.length ? `Bei ${noDay.length === 1 ? noDay[0].name : `${noDay.length} Rechnungen`} fehlt noch der Tag, darum ${noDay.length === 1 ? 'wird sie' : 'werden sie'} schon jetzt abgezogen. Antippen und eintragen.` : '',
+            ].filter(Boolean);
     return (
       <>
-        {id && due.length ? <AfterBills balance={p.balance[id]} minus={minus} /> : null}
-        <Text style={[T.small, muted, T.num, { marginTop: 8 }]}>
-          {!id ? `${left.length ? `Noch ${euro(sum(left))} offen` : `Zusammen ${euro(sum(bills))}`}. Tippe auf eine Rechnung, um ein Konto zu wählen.`
-            : !due.length ? `Zusammen ${euro(sum(bills))}${left.length && left.length < bills.length ? `, davon ${euro(sum(left))} offen` : ''}.`
-              : key === next ? 'Einnahmen bis dahin sind noch nicht dabei.'
-                : !left.length ? 'Hier ist alles bezahlt.' : left.some((b) => isLate(b, p.today)) ? 'Ist etwas Überfälliges schon abgebucht? Dann hak es ab, sonst wird es doppelt abgezogen.' : `Im ${MONTHS[p.vm]} sind es hier zusammen ${euro(sum(bills))}.`}
-        </Text>
+        {id && key === now ? <AfterBills balance={p.balance[id]} open={due[id]} /> : null}
+        {text.map((x) => <Text key={x} style={[T.small, muted, T.num, { marginTop: 8 }]}>{x}</Text>)}
       </>
     );
   };

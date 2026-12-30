@@ -88,11 +88,15 @@ export function billsByAccount(list: Bill[], m: MoneyData): { acc: Shown | null;
   const at = (b: Bill) => { const id = (b.paid ? booked.get(b.key) : undefined) ?? b.acc; return banks.find((a) => a.id === id) ?? null; };
   return [...banks, null].map((acc) => ({ acc, bills: list.filter((b) => at(b) === acc) })).filter((g) => g.bills.length);
 }
-export type Open = { count: number; sum: number };
-/** Was in einem Monat noch zu bezahlen ist, je Konto. */
-export function openPerAccount(s: Settings, m: MoneyData, key: string): Record<string, Open> {
+/** count und sum: was jetzt dran ist. later: was in diesem Monat erst noch kommt und noch nicht abgezogen wird. */
+export type Open = { count: number; sum: number; later: Bill[] };
+/** Was in diesem Monat noch zu bezahlen ist, je Konto. Abgezogen wird erst ab dem Tag der Rechnung, ohne Tag ab Monatsanfang. */
+export function openPerAccount(s: Settings, m: MoneyData, today: string): Record<string, Open> {
   const out: Record<string, Open> = {};
-  for (const { acc, bills } of billsByAccount(billsIn(s, m, key).filter((b) => !b.paid), m)) if (acc) out[acc.id] = { count: bills.length, sum: bills.reduce((a, b) => a + b.amount, 0) };
+  for (const { acc, bills } of billsByAccount(billsIn(s, m, today.slice(0, 7)).filter((b) => !b.paid), m)) {
+    const due = bills.filter((b) => !b.date || b.date <= today);
+    if (acc) out[acc.id] = { count: due.length, sum: due.reduce((a, b) => a + b.amount, 0), later: bills.filter((b) => !due.includes(b)) };
+  }
   return out;
 }
 /** Rechnungen und laufende Schulden, bei denen noch niemand gewählt hat, von welchem Konto sie abgehen. */
