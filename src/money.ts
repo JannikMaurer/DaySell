@@ -1,7 +1,7 @@
 // Rechnungen, Abos und Schulden. Ohne React Native. Rechnungen sind die Fixkosten aus dem Budget, ergänzt um Tag und Abstand.
 import { MAX_CENTS, cents, type Row, type Settings } from './logic';
 import { dayNum, isDay, plusDays, plusMonths } from './calendar';
-import { cleanBook, type Account, type Move } from './accounts';
+import { cleanBook, labelled, type Account, type Move, type Shown } from './accounts';
 
 export type Extra = { id: string; amount: number; date: string };
 /** start: offen am Tag „since“. Danach geht jeden Monat am Tag „day“ eine Rate ab. rate: Zinsen pro Jahr in Prozent. */
@@ -67,6 +67,20 @@ export function payBill(s: Settings, m: MoneyData, key: string, today: string, n
   const b = billsIn(s, m, key.slice(-7)).find((x) => x.key === key);
   if (!b?.acc || !m.accounts.some((a) => a.id === b.acc)) return next;
   return { ...next, moves: [...moves, { id: key, acc: b.acc, amount: -b.amount, what: b.name, date: b.date && b.date < today ? b.date : today, t: now }] };
+}
+/* ---------- Rechnungen je Konto ---------- */
+/** Rechnungen eines Monats nach dem Konto, von dem sie abgehen. Bezahltes steht dort, wo es abgebucht wurde. acc ist null: kein Konto. */
+export function billsByAccount(list: Bill[], m: MoneyData): { acc: Shown | null; bills: Bill[] }[] {
+  const banks = labelled(m.accounts), booked = new Map(m.moves.map((x) => [x.id, x.acc]));
+  const at = (b: Bill) => { const id = (b.paid ? booked.get(b.key) : undefined) ?? b.acc; return banks.find((a) => a.id === id) ?? null; };
+  return [...banks, null].map((acc) => ({ acc, bills: list.filter((b) => at(b) === acc) })).filter((g) => g.bills.length);
+}
+export type Open = { count: number; sum: number };
+/** Was in einem Monat noch zu bezahlen ist, je Konto. */
+export function openPerAccount(s: Settings, m: MoneyData, key: string): Record<string, Open> {
+  const out: Record<string, Open> = {};
+  for (const { acc, bills } of billsByAccount(billsIn(s, m, key).filter((b) => !b.paid), m)) if (acc) out[acc.id] = { count: bills.length, sum: bills.reduce((a, b) => a + b.amount, 0) };
+  return out;
 }
 /** Rechnungen und laufende Schulden, bei denen noch niemand gewählt hat, von welchem Konto sie abgehen. */
 export const unassigned = (s: Settings, m: MoneyData, today: string) => s.fixed.filter((r) => !r.acc && cents(r.amount) > 0).length + m.debts.filter((d) => !d.acc && leftOn(d, today) > 0).length;

@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, MONTHS, cents, dayLabel, envName, eur, euro, longDay, mkey, plural, type Entry, type Settings } from './logic';
 import { BANKS, COLORS, NO_ACCOUNT, SUBS, counts, flow, flowAll, freeColor, legsOf, linesOf, nearName, newest, shortName, stopNames, stopsOf, subsOf, transfers, wayText, type Account, type Line, type Move, type Shown } from './accounts';
 import type { CatId } from './calendar';
+import type { Open } from './money';
 import { sinceText, type Booking, type Kind } from './entryScreen';
 import { type as T } from './theme';
 import { BottomAction, Card, Choice, DangerButton, Field, Glass, GlassButton, Grid, Headline, Icon, MonthNav, PrimaryButton, Screen, Segments, Split, Switch, TintButton, TopBar, useStyles } from './ui';
@@ -12,7 +13,7 @@ import { useShell } from './shellContext';
 export const signed = (c: number) => (c > 0 ? '+' : '') + euro(c);
 
 /** Farbiger Kreis mit dem Anfangsbuchstaben. */
-function Badge({ name, color, size = 38 }: { name: string; color: CatId; size?: number }) {
+export function Badge({ name, color, size = 38 }: { name: string; color: CatId; size?: number }) {
   const { t, ink } = useStyles();
   return (
     <View aria-hidden style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: t.cat[color] + (t.dark ? '55' : '2E'), borderWidth: 2, borderColor: t.cat[color] }}>
@@ -20,31 +21,50 @@ function Badge({ name, color, size = 38 }: { name: string; color: CatId; size?: 
     </View>
   );
 }
-/** Eine Zeile je Konto mit dem Stand. small: Unterkonto unter seiner Bank, dort reicht der kurze Name. */
-export function AccountRow({ a, value, sub, line, small, onPress }: { a: Shown; value: number; sub?: string; line?: boolean; small?: boolean; onPress: () => void }) {
-  const { t, ink, muted, red } = useStyles();
+const openText = (n: number) => (n === 1 ? '1 offene Rechnung' : `${n} offene Rechnungen`);
+/** Rechnet vor, was nach den offenen Rechnungen auf einem Konto bleibt. */
+export function AfterBills({ balance, minus, plain }: { balance: number; minus: (Open & { /** Zum Beispiel „im Januar“. */ when?: string })[]; /** Der Kontostand steht schon darüber. */ plain?: boolean }) {
+  const { t, ink, muted, red } = useStyles(), left = minus.reduce((a, x) => a - x.sum, balance);
+  const row = (label: string, value: string, strong = false) => (
+    <View key={label} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: strong ? 6 : 4 }}>
+      <Text style={[T.body, strong ? ink : muted, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text>
+      <Text style={[T.body, T.num, strong && left < 0 ? red : ink, { fontWeight: strong ? '800' : '600' }, strong && { fontSize: 19, lineHeight: 25 }]}>{value}</Text>
+    </View>
+  );
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${a.name}, ${euro(value)}`} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: small ? 48 : 56, paddingVertical: small ? 4 : 6 }, line && { borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
+    <View style={{ marginTop: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.track }}>
+      {plain ? null : row('Kontostand jetzt', euro(balance))}
+      {minus.map((x) => row([openText(x.count), x.when].filter(Boolean).join(' '), euro(-x.sum)))}
+      {minus.length ? row(left < 0 ? 'Es fehlen' : 'Bleibt übrig', euro(Math.abs(left)), true) : null}
+    </View>
+  );
+}
+/** Eine Zeile je Konto mit dem Stand. small: Unterkonto unter seiner Bank, dort reicht der kurze Name. */
+export function AccountRow({ a, value, sub, open, line, small, onPress }: { a: Shown; value: number; sub?: string; /** Rechnungen, die diesen Monat noch abgehen. */ open?: Open; line?: boolean; small?: boolean; onPress: () => void }) {
+  const { t, ink, muted, red } = useStyles(), rest = open ? `Nach Rechnungen ${euro(value - open.sum)}` : '';
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={[a.name, euro(value), rest].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: small ? 48 : 56, paddingVertical: small ? 4 : 6 }, line && { borderTopWidth: 1, borderTopColor: t.track }, pressed && { opacity: 0.6 }]}>
       {small ? null : <Badge name={a.name} color={a.color} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[T.body, ink, { fontWeight: '600' }]}>{small ? a.short : a.name}</Text>
         {sub ? <Text style={[T.small, muted, T.num]}>{sub}</Text> : null}
+        {open ? <Text style={[T.small, T.num, value < open.sum ? red : muted, value < open.sum && { fontWeight: '700' }]}>{rest}</Text> : null}
       </View>
       <Text style={[T.body, T.num, value < 0 ? red : ink, { fontSize: small ? 16 : 17, fontWeight: small ? '600' : '700' }]}>{euro(value)}</Text>
     </Pressable>
   );
 }
 /** Alle Konten, die Unterkonten eingerückt unter ihrer Bank. */
-function AccountTree({ accounts, balance, first, info, onOpen }: { accounts: Shown[]; balance: Record<string, number>; /** Ohne Linie darüber. */ first?: boolean; info?: (a: Shown) => string; onOpen: (id: string) => void }) {
+function AccountTree({ accounts, balance, open, first, info, onOpen }: { accounts: Shown[]; balance: Record<string, number>; open: Record<string, Open>; /** Ohne Linie darüber. */ first?: boolean; info?: (a: Shown) => string; onOpen: (id: string) => void }) {
   const { t, muted } = useStyles();
   return <>{accounts.filter((a) => !a.parent).map((a, i) => {
     const subs = subsOf(accounts, a.id);
     return (
       <View key={a.id} style={first && !i ? null : { borderTopWidth: 1, borderTopColor: t.track }}>
-        <AccountRow a={a} value={balance[a.id]} sub={info?.(a)} onPress={() => onOpen(a.id)} />
+        <AccountRow a={a} value={balance[a.id]} sub={info?.(a)} open={open[a.id]} onPress={() => onOpen(a.id)} />
         {subs.length ? (
           <View style={{ marginLeft: 18, paddingLeft: 30, marginBottom: 10, borderLeftWidth: 2, borderLeftColor: t.cat[a.color] + '88' }}>
-            {subs.map((x) => <AccountRow key={x.id} small line a={x} value={balance[x.id]} sub={info?.(x)} onPress={() => onOpen(x.id)} />)}
+            {subs.map((x) => <AccountRow key={x.id} small line a={x} value={balance[x.id]} sub={info?.(x)} open={open[x.id]} onPress={() => onOpen(x.id)} />)}
             <Text style={[T.small, muted, T.num, { paddingTop: 6, borderTopWidth: 1, borderTopColor: t.track }]}>{a.name} zusammen {euro(balance[a.id] + subs.reduce((s, x) => s + balance[x.id], 0))}</Text>
           </View>
         ) : null}
@@ -119,7 +139,7 @@ export function AssignCard({ accounts, count, onAssign }: { accounts: Account[];
 }
 
 /** Karte für die Finanz-Übersicht. */
-export function AccountsCard(p: { accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; month: string; onAll: () => void; onOpen: (id: string) => void; onBook: (k: Kind) => void; onNew: () => void }) {
+export function AccountsCard(p: { accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; due: Record<string, Open>; month: string; onAll: () => void; onOpen: (id: string) => void; onBook: (k: Kind) => void; onNew: () => void }) {
   const { ink, muted, red } = useStyles();
   const sum = p.accounts.reduce((a, x) => a + p.balance[x.id], 0);
   if (!p.accounts.length) return (
@@ -132,7 +152,7 @@ export function AccountsCard(p: { accounts: Shown[]; moves: Move[]; entries: Ent
     <Card title="Konten" right={<TintButton label="Alle Buchungen" onPress={p.onAll} />}>
       <Text style={[T.num, sum < 0 ? red : ink, { fontSize: 28, lineHeight: 35, fontWeight: '800', letterSpacing: -0.6 }]}>{euro(sum)}</Text>
       <Text style={[T.small, muted, T.num, { marginBottom: 6 }]}>{flowText(flowAll(p.accounts, p.moves, p.entries, p.month), p.month)}</Text>
-      <AccountTree accounts={p.accounts} balance={p.balance} onOpen={p.onOpen} />
+      <AccountTree accounts={p.accounts} balance={p.balance} open={p.due} onOpen={p.onOpen} />
       <BookButtons many={false} onBook={p.onBook} style={{ marginTop: 10 }} />
     </Card>
   );
@@ -140,7 +160,7 @@ export function AccountsCard(p: { accounts: Shown[]; moves: Move[]; entries: Ent
 
 /* ---------------- Alle Konten ---------------- */
 export function AccountsScreen(p: {
-  settings: Settings; accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; today: string; notice?: React.ReactNode;
+  settings: Settings; accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; /** Rechnungen, die diesen Monat noch offen sind, je Konto. */ due: Record<string, Open>; today: string; notice?: React.ReactNode;
   onBack: () => void; onOpen: (id: string) => void; onNew: () => void; onBook: (k: Kind) => void; onEdit: (b: Booking) => void; /** Rechnungen, die noch kein Konto haben. */ open: number; onAssign: (acc: string) => void;
 }) {
   const { muted } = useStyles(), { page } = useShell();
@@ -151,7 +171,7 @@ export function AccountsScreen(p: {
   const all = newest([...swaps, ...(only === 'swap' ? [] : p.accounts.flatMap((a) => linesOf(a.id, p.moves, p.entries).filter((l) => !l.other).map((l) => ({ date: l.date, t: l.t, legs: null, line: l, acc: a }))))]);
   const list = (
     <View>
-      <Card style={{ paddingVertical: 6 }}><AccountTree first accounts={p.accounts} balance={p.balance} info={(a) => { const f = flow(linesOf(a.id, p.moves, p.entries), month); return f.in || f.out ? flowShort(f, month) : `Stand vom ${sinceText(a, p.today)}`; }} onOpen={p.onOpen} /></Card>
+      <Card style={{ paddingVertical: 6 }}><AccountTree first accounts={p.accounts} balance={p.balance} open={p.due} info={(a) => { const f = flow(linesOf(a.id, p.moves, p.entries), month); return f.in || f.out ? flowShort(f, month) : `Stand vom ${sinceText(a, p.today)}`; }} onOpen={p.onOpen} /></Card>
       <BookButtons many={p.accounts.length > 1} onBook={p.onBook} style={{ marginTop: 12 }} />
       <AssignCard accounts={p.accounts} count={p.open} onAssign={p.onAssign} />
     </View>
@@ -194,8 +214,8 @@ export function AccountsScreen(p: {
 
 /* ---------------- Ein Konto ---------------- */
 export function AccountScreen(p: {
-  account: Shown; settings: Settings; accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; today: string; vy: number; vm: number; canNext: boolean; notice?: React.ReactNode;
-  onPrev: () => void; onNext: () => void; onBack: () => void; onEdit: () => void; onBook: (k: Kind) => void; onLine: (b: Booking) => void; onOpen: (id: string) => void; onNewSub: () => void;
+  account: Shown; settings: Settings; accounts: Shown[]; moves: Move[]; entries: Entry[]; balance: Record<string, number>; due: Record<string, Open>; today: string; vy: number; vm: number; canNext: boolean; notice?: React.ReactNode;
+  onPrev: () => void; onNext: () => void; onBack: () => void; onEdit: () => void; onBook: (k: Kind) => void; onLine: (b: Booking) => void; onOpen: (id: string) => void; onNewSub: () => void; onBills: () => void;
 }) {
   const { t, ink, muted, red } = useStyles();
   const a = p.account, all = linesOf(a.id, p.moves, p.entries), key = mkey(p.vy, p.vm), lines = newest(all.filter((l) => l.date.startsWith(key))), f = flow(lines, key);
@@ -210,8 +230,10 @@ export function AccountScreen(p: {
         </View>
         <Text accessibilityLabel={`Kontostand ${euro(now)}`} style={[T.num, now < 0 ? red : ink, { fontSize: 36, lineHeight: 44, fontWeight: '800', letterSpacing: -1, marginTop: 8 }]}>{euro(now)}</Text>
         <Text style={[T.small, muted, T.num, { fontSize: 14 }]}>Gerechnet ab deinem Stand vom {sinceText(a, p.today)}: {euro(a.start)}.</Text>
+        {p.due[a.id] ? <AfterBills plain balance={now} minus={[{ ...p.due[a.id], when: `im ${MONTHS[+p.today.slice(5, 7) - 1]}` }]} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <TintButton label="Kontostand anpassen" onPress={p.onEdit} />
+          {p.due[a.id] ? <TintButton label="Rechnungen ansehen" onPress={p.onBills} /> : null}
           {bank ? <TintButton label={`Zu ${bank.name}`} onPress={() => p.onOpen(bank.id)} /> : null}
         </View>
       </Card>
@@ -220,7 +242,7 @@ export function AccountScreen(p: {
         <Card title="Unterkonten" right={subs.length ? <TintButton label="Neu" onPress={p.onNewSub} /> : undefined}>
           {subs.length ? (
             <View style={{ marginTop: 4 }}>
-              {subs.map((x, i) => <AccountRow key={x.id} small line={i > 0} a={x} value={p.balance[x.id]} onPress={() => p.onOpen(x.id)} />)}
+              {subs.map((x, i) => <AccountRow key={x.id} small line={i > 0} a={x} value={p.balance[x.id]} open={p.due[x.id]} onPress={() => p.onOpen(x.id)} />)}
               <Text style={[T.small, muted, T.num, { paddingTop: 8, borderTopWidth: 1, borderTopColor: t.track }]}>{a.name} zusammen {euro(now + subs.reduce((s, x) => s + p.balance[x.id], 0))}</Text>
             </View>
           ) : (

@@ -19,7 +19,7 @@ import { applyPlan, dayKind, isPlanFile, notices, parsePlanFile, phases, schoolD
 import { dues, markHanded, pending, reminders } from './src/reminders';
 import { catchUp, clearDone, isWorkTask, newTask, openNext, openNow, toggleTask, type Side, type Task, type TaskDraft } from './src/tasks';
 import { KINDS, countdown, isReached, newCost, newPlan, newStep, sortPlans, toggleStep, toggleTick, unusedPhotos, type Kind, type Plan, type Vision } from './src/plans';
-import { billsIn, bookedElsewhere, emptyMoney, leftOn, payBill, ratesPerMonth, togglePaid, unassigned, type MoneyData } from './src/money';
+import { billsIn, bookedElsewhere, emptyMoney, leftOn, openPerAccount, payBill, ratesPerMonth, togglePaid, unassigned, type MoneyData } from './src/money';
 import { balances, dropAccount, labelled, legsOf, type Move } from './src/accounts';
 import { advise, emptyTimer, endRun, isOverdue, pauseRun, praise, resumeRun, startRun, weekMinutes, type TimerData } from './src/timer';
 import { derive } from './src/derived';
@@ -510,6 +510,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   const minute = nowMinute();
   const entries = useMemo(() => allEntries(months), [months]);
   const balance = useMemo(() => balances(money.accounts, money.moves, entries, today), [money, entries, today]);
+  /** Was diesen Monat noch an Rechnungen abgeht, je Konto. */
+  const billsLeft = useMemo(() => (settings ? openPerAccount(settings, money, today.slice(0, 7)) : {}), [settings, money, today]);
   const cash = money.accounts.length ? money.accounts.reduce((a, x) => a + balance[x.id], 0) : null;
   const banks = useMemo(() => labelled(money.accounts), [money.accounts]);
   // Der Gehaltsplan braucht alles zusammen: Budget, Rechnungen, Konten, Sparziele und Ausgaben.
@@ -1052,6 +1054,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           <BillsScreen
             settings={settings}
             money={money}
+            balance={balance}
             today={today}
             vy={vy}
             vm={vm}
@@ -1099,6 +1102,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             moves={money.moves}
             entries={entries}
             balance={balance}
+            due={billsLeft}
             today={today}
             notice={noticeEl}
             onBack={() => pop()}
@@ -1121,6 +1125,8 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             moves={money.moves}
             entries={entries}
             balance={balance}
+            due={billsLeft}
+            onBills={() => openBills(today)}
             today={today}
             vy={vy}
             vm={vm}
@@ -1491,7 +1497,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
             ]}
             bank={bankName}
             salary={salary ? <SalaryCard key="salary" plan={salary} onOpen={() => push({ n: 'salary' })} /> : null}
-            accounts={<AccountsCard key="accounts" accounts={banks} moves={money.moves} entries={entries} balance={balance} month={mkey(vy, vm)} onAll={() => push({ n: 'accounts' })} onOpen={(id) => push({ n: 'account', id })} onBook={(kind) => push({ n: 'entry', kind })} onNew={() => push({ n: 'accountEdit' })} />}
+            accounts={<AccountsCard key="accounts" accounts={banks} moves={money.moves} entries={entries} balance={balance} due={billsLeft} month={mkey(vy, vm)} onAll={() => push({ n: 'accounts' })} onOpen={(id) => push({ n: 'account', id })} onBook={(kind) => push({ n: 'entry', kind })} onNew={() => push({ n: 'accountEdit' })} />}
             onBackup={() => push({ n: 'settings' })}
             soon={ahead.filter((o) => o.start <= plusDays(today, 6)).slice(0, 3)}
             planned={planned}

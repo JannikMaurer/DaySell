@@ -1,8 +1,8 @@
 // Konten: Stand, Buchungen, Rechnungen vom Konto, Löschen, Abgleich. Alle Namen und Beträge sind erfunden. Heute ist der 30.12.2026.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, labelled, lastUsed, legsOf, linesOf, makeLegs, nearName, routeOf, stopsOf, transfers, wayText, type Account, type Move } from '../src/accounts';
-import { bookedElsewhere, cleanMoney, emptyMoney, payBill, type MoneyData } from '../src/money';
+import { NO_ACCOUNT, balances, cleanBook, counts, dropAccount, flowAll, freeColor, incomeIdeas, labelled, lastUsed, legsOf, linesOf, makeLegs, nearName, routeOf, stopsOf, transfers, wayText, type Account, type Move } from '../src/accounts';
+import { billsByAccount, billsIn, bookedElsewhere, cleanMoney, emptyMoney, openPerAccount, payBill, type MoneyData } from '../src/money';
 import { describeBackup, makeBackup, parseBackup } from '../src/backupData';
 import { build, flatten, join, merge, stamp, texts } from '../src/sync';
 import { emptySettings, type Entry, type Settings } from '../src/logic';
@@ -176,4 +176,29 @@ test('Wechselt eine Rechnung das Konto, findet sich die letzte Zahlung auf dem a
   const l = [move('miete@2026-12', 'a', -64000, '2026-12-01'), move('miete@2026-11', 'a', -64000, '2026-11-01'), move('miete2@2026-12', 'a', -1, TODAY), move('miete', 'a', -1, TODAY), move('gehalt:miete:b', 'a', -1, TODAY, { to: 'b' })];
   const m: MoneyData = { ...emptyMoney(), accounts: [acc('a', 0), acc('b', 0)], moves: l }, ids = (id: string, k: string) => bookedElsewhere(m, id, k, TODAY).map((x) => x.id);
   assert.deepEqual([ids('miete', 'b'), ids('miete', 'a'), ids('miete', '-'), ids('miete', 'weg'), ids('strom', 'b')], [['miete@2026-12'], [], [], [], []]);
+});
+
+test('Offene Rechnungen je Konto: Jedes Konto wird für sich gerechnet', () => {
+  const s: Settings = { ...emptySettings(), income: [], env: [], fixed: [
+    { id: 'miete', name: 'Miete', amount: '640', day: 1, acc: 'a' }, { id: 'strom', name: 'Strom', amount: '55,50', acc: 'a' }, { id: 'handy', name: 'Handy', amount: '19,99', day: 28, acc: 'b' },
+    { id: 'verein', name: 'Verein', amount: '12', day: 30 }, { id: 'bar', name: 'Bar bezahlt', amount: '8', acc: NO_ACCOUNT }, { id: 'weg', name: 'Konto gelöscht', amount: '5', acc: 'gibtsnicht' }, { id: 'kfz', name: 'Versicherung', amount: '240', day: 15, every: 12, month: 1, acc: 'b' },
+  ] };
+  const debt = { id: 'rate', name: 'Laptop', start: 60000, since: '2026-10-01', rate: 0, monthly: 5000, day: 5, extra: [], acc: 'b' };
+  let m = money({ debts: [debt] });
+  const names = (key: string) => billsByAccount(billsIn(s, m, key), m).map((g) => [g.acc?.name ?? null, ...g.bills.map((b) => b.name)]);
+  assert.deepEqual(names('2026-12'), [['Bank A', 'Miete', 'Strom'], ['Bank B', 'Laptop', 'Handy'], [null, 'Verein', 'Bar bezahlt', 'Konto gelöscht']]);
+  assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 2, sum: 69550 }, b: { count: 2, sum: 6999 } });
+  assert.deepEqual(openPerAccount(s, m, '2027-01'), { a: { count: 2, sum: 69550 }, b: { count: 3, sum: 30999 } });
+  // Beim Abhaken wandert der Betrag vom Abzug in den Kontostand. Was am Ende bleibt, ändert sich nicht.
+  const rest = (id: string) => balances(m.accounts, m.moves, [], TODAY)[id] - (openPerAccount(s, m, '2026-12')[id]?.sum ?? 0);
+  const before = [rest('a'), rest('b')]; assert.deepEqual(before, [30450, -1999]);
+  m = payBill(s, m, 'handy@2026-12', TODAY); m = payBill(s, m, 'strom@2026-12', TODAY);
+  assert.deepEqual([rest('a'), rest('b')], before); assert.deepEqual(openPerAccount(s, m, '2026-12'), { a: { count: 1, sum: 64000 }, b: { count: 1, sum: 5000 } });
+  // War sie schon im eingetragenen Stand, fällt nur der Abzug weg.
+  m = payBill(s, m, 'miete@2026-12', TODAY); assert.equal(rest('a'), before[0] + 64000); assert.equal(openPerAccount(s, m, '2026-12').a, undefined);
+  // Bezahltes bleibt bei dem Konto stehen, von dem es abging, auch wenn die Rechnung inzwischen zu einem anderen gehört.
+  s.fixed[2] = { ...s.fixed[2], acc: 'a' };
+  assert.deepEqual(names('2026-12')[1], ['Bank B', 'Laptop', 'Handy']); assert.deepEqual(names('2027-01')[0], ['Bank A', 'Miete', 'Handy', 'Strom']);
+  // Ohne Konten gibt es nichts aufzuteilen.
+  assert.deepEqual(billsByAccount(billsIn(s, emptyMoney(), '2026-12'), emptyMoney()).map((g) => g.acc), [null]); assert.deepEqual(openPerAccount(s, emptyMoney(), '2026-12'), {});
 });

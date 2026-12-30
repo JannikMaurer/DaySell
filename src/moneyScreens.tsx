@@ -2,13 +2,13 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, MONTHS, cents, dayLabel, eur, euro, perMonth, plural, type Row, type Settings } from './logic';
-import { relDay, shortDay } from './calendar';
-import { EVERY, billsIn, leftOn, schedule, unassigned, type Bill, type Debt, type MoneyData } from './money';
+import { plusMonths, relDay, shortDay } from './calendar';
+import { EVERY, billsByAccount, billsIn, leftOn, openPerAccount, schedule, unassigned, type Bill, type Debt, type MoneyData } from './money';
 import { type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
 import { DateField } from './when';
 import { NO_ACCOUNT, counts, labelled, type Account } from './accounts';
-import { AssignCard } from './accountScreens';
+import { AfterBills, AssignCard, Badge } from './accountScreens';
 import { useShell } from './shellContext';
 
 const monthYear = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
@@ -23,14 +23,42 @@ const isLate = (b: Bill, today: string) => !b.paid && !!b.date && b.date < today
 
 /* ---------------- Rechnungen ---------------- */
 export function BillsScreen(p: {
-  settings: Settings; money: MoneyData; today: string; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void; onPrev: () => void; onNext: () => void;
+  settings: Settings; money: MoneyData; /** Stand aller Konten. */ balance: Record<string, number>; today: string; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void; onPrev: () => void; onNext: () => void;
   onPaid: (key: string) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void; onAssign: (acc: string) => void;
 }) {
-  const { muted } = useStyles(), { page } = useShell();
+  const { ink, muted } = useStyles(), { page } = useShell();
   const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`, list = billsIn(p.settings, p.money, key), open = list.filter((b) => !b.paid), sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
   const avg = p.settings.fixed.reduce((a, r) => a + perMonth(r), 0);
   const head = !list.length ? 'Keine Rechnungen in diesem Monat.' : !open.length ? 'Alles bezahlt!' : `Noch ${euro(sum(open))} offen.`;
   const sub = !list.length ? 'Leg Miete, Handy, Abos und alles an, was regelmäßig abgeht.' : open.length ? `${plural(open.length, 'Rechnung', 'Rechnungen')} von ${list.length}, im ${MONTHS[p.vm]} sind es zusammen ${euro(sum(list))}.` : `Im ${MONTHS[p.vm]} waren es zusammen ${euro(sum(list))}.`;
+  // Je Konto eine Karte. Vom Stand abgezogen wird nur, was jetzt offen ist oder im nächsten Monat kommt.
+  const groups = billsByAccount(list, p.money), split = groups.some((g) => g.acc), now = p.today.slice(0, 7), next = plusMonths(now + '-01', 1).slice(0, 7);
+  const due = (key === now ? [now] : key === next ? [now, next] : []).map((k) => ({ k, open: openPerAccount(p.settings, p.money, k) }));
+  const row = (b: Bill, i: number) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '') + (split && !b.paid ? '' : accInfo(b, p.money, p.today))} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />;
+  const foot = (bills: Bill[], id?: string) => {
+    const left = bills.filter((b) => !b.paid), minus = due.flatMap(({ k, open: o }) => (id && o[id] ? [{ ...o[id], ...(due.length > 1 ? { when: `im ${MONTHS[+k.slice(5, 7) - 1]}` } : {}) }] : []));
+    return (
+      <>
+        {id && due.length ? <AfterBills balance={p.balance[id]} minus={minus} /> : null}
+        <Text style={[T.small, muted, T.num, { marginTop: 8 }]}>
+          {!id ? `${left.length ? `Noch ${euro(sum(left))} offen` : `Zusammen ${euro(sum(bills))}`}. Tippe auf eine Rechnung, um ein Konto zu wählen.`
+            : !due.length ? `Zusammen ${euro(sum(bills))}${left.length && left.length < bills.length ? `, davon ${euro(sum(left))} offen` : ''}.`
+              : key === next ? 'Einnahmen bis dahin sind noch nicht dabei.'
+                : !left.length ? 'Hier ist alles bezahlt.' : left.some((b) => isLate(b, p.today)) ? 'Ist etwas Überfälliges schon abgebucht? Dann hak es ab, sonst wird es doppelt abgezogen.' : `Im ${MONTHS[p.vm]} sind es hier zusammen ${euro(sum(bills))}.`}
+        </Text>
+      </>
+    );
+  };
+  const cards = groups.map(({ acc, bills }) => (
+    <Card key={acc?.id ?? '-'}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 }}>
+        {acc ? <Badge name={acc.name} color={acc.color} size={34} /> : null}
+        <Text accessibilityRole="header" style={[T.h2, ink, { flex: 1, minWidth: 0 }]}>{acc?.name ?? 'Ohne Konto'}</Text>
+      </View>
+      {bills.map(row)}
+      {foot(bills, acc?.id)}
+    </Card>
+  ));
   return (
     <View style={{ flex: 1 }}>
       <Screen bottomSpace={92}>
@@ -38,12 +66,9 @@ export function BillsScreen(p: {
         <View style={{ alignItems: page ? 'flex-start' : 'center', marginTop: page ? 0 : 10 }}><MonthNav label={`${MONTHS[p.vm]} ${p.vy}`} minLabel={128} onPrev={p.onPrev} onNext={p.onNext} /></View>
         {p.notice}
         <Headline head={head} sub={sub} />
+        {split && groups.length > 1 ? <Grid max={2}>{cards}</Grid> : null}
         <View style={{ maxWidth: 720 }}>
-        {list.length ? (
-          <Card>
-            {list.map((b, i) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '') + accInfo(b, p.money, p.today)} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />)}
-          </Card>
-        ) : null}
+        {split ? (groups.length > 1 ? null : cards) : list.length ? <Card>{list.map(row)}</Card> : null}
         <AssignCard accounts={p.money.accounts} count={unassigned(p.settings, p.money, p.today)} onAssign={p.onAssign} />
         <TintButton label="Zu den Schulden" onPress={p.onDebts} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>

@@ -38,6 +38,9 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Konten:** jedes mit eigenem Stand, zum Beispiel Bank, Sparkonto und Bargeld. Einnahmen, Ausgaben und Umbuchungen
   rechnet die App mit. Eine Ausgabe zählt gleichzeitig im Umschlag und auf dem Konto. Rechnungen gehen beim Abhaken von
   ihrem Konto ab, wählbar im Budget für jede Fixkosten-Zeile und bei der Rechnung selbst. Was vor dem eingetragenen Stand war, steckt darin schon. Die App ist mit keiner Bank verbunden.
+  **Was bleibt nach den Rechnungen?** Auf der Seite Rechnungen hat jedes Konto seine eigene Karte. Darunter rechnet die App
+  vor: Kontostand jetzt, minus offene Rechnungen, bleibt übrig. Im nächsten Monat zählt auch mit, was in diesem noch offen
+  ist. Derselbe Betrag steht in der Finanz-Übersicht und beim Konto.
   **Unterkonten** wie Tagesgeld oder Flexgeld stehen bei ihrer Bank. Geht Geld vom Tagesgeld zu einer anderen Bank,
   läuft es über das normale Konto. Jeder Schritt ist auf seinem Konto zu sehen, eingetragen wird es nur einmal.
 - **Gehaltsplan:** Ist das Gehalt eingetragen, zieht die App alle Fixkosten bis zum nächsten Gehalt ab und zeigt, was zum
