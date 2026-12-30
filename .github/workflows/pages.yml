@@ -1,12 +1,14 @@
-# Baut Version A, die Web-App im Hauptordner, und veröffentlicht sie auf GitHub Pages:
-# https://jannikmaurer.github.io/DaySell/
-name: Web-App veröffentlichen
+# Baut beide Versionen und stellt sie zusammen auf GitHub Pages online:
+# Version A (Hauptordner): https://jannikmaurer.github.io/DaySell/
+# Version B (version-b/):  https://jannikmaurer.github.io/DaySell/version-b/
+#
+# GitHub Pages kennt nur eine Seite je Repository, deshalb gehen immer beide zusammen online. Gebaut wird aber nur, was
+# sich geändert hat: Die andere Version kommt unverändert aus dem letzten Bau. Scheitert eine, bleibt alles, wie es ist.
+name: Web-Apps veröffentlichen
 
 on:
   push:
     branches: [claude/optimistic-faraday-w7fiqk]
-    # Version B ist getrennt: Was sich nur dort ändert, veröffentlicht Version A nicht neu.
-    paths-ignore: ['version-b/**']
   workflow_dispatch:
 
 permissions:
@@ -19,33 +21,77 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  version-a:
     # Kopien des Projekts, etwa die für den Mitteilungsdienst, veröffentlichen nichts.
     if: github.repository == 'JannikMaurer/DaySell'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: bau
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: version-a-${{ hashFiles('App.tsx', 'index.ts', 'app.json', 'app.config.js', 'package.json', 'package-lock.json', 'tsconfig.json', 'src/**', 'public/**', 'assets/**', 'tests/**', 'mitteilungen/**') }}
+      - if: steps.bau.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
-      - run: npx expo export --platform web
+      - if: steps.bau.outputs.cache-hit != 'true'
+        run: npm ci && npx tsc --noEmit && npm test && npx expo export --platform web
         env:
           EXPO_BASE_URL: /DaySell
-      - run: touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: version-a
           path: dist
 
+  version-b:
+    if: github.repository == 'JannikMaurer/DaySell'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: version-b
+    steps:
+      - uses: actions/checkout@v4
+      - id: bau
+        uses: actions/cache@v4
+        with:
+          path: version-b/dist
+          key: version-b-${{ hashFiles('version-b/**') }}
+      - if: steps.bau.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: version-b/package-lock.json
+      - if: steps.bau.outputs.cache-hit != 'true'
+        run: npm ci && npx tsc --noEmit && npm test && npx expo export --platform web
+        env:
+          EXPO_BASE_URL: /DaySell/version-b
+      - uses: actions/upload-artifact@v4
+        with:
+          name: version-b
+          path: version-b/dist
+
   deploy:
-    needs: build
+    needs: [version-a, version-b]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: version-a
+          path: seite
+      - uses: actions/download-artifact@v4
+        with:
+          name: version-b
+          path: seite/version-b
+      - run: test -s seite/index.html && test -s seite/version-b/index.html && touch seite/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: seite
       - id: deployment
         uses: actions/deploy-pages@v4

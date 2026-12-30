@@ -5,11 +5,12 @@ Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit 
 | | Version A | Version B |
 | --- | --- | --- |
 | Wo | alles im Hauptordner | nur im Ordner `version-b/` |
-| Stand | fertig und veröffentlicht | noch leer |
-| Adresse | https://jannikmaurer.github.io/DaySell/ | noch keine |
+| Stand | fertig und veröffentlicht | Kopie von Version A, bekommt ein neues Design |
+| Adresse | https://jannikmaurer.github.io/DaySell/ | https://jannikmaurer.github.io/DaySell/version-b/ |
 
-Beide sind getrennt: Version A benutzt nichts aus `version-b/`, das prüft ein Test. Änderungen an Version B prüfen und
-veröffentlichen Version A nicht neu. Alles Weitere auf dieser Seite beschreibt Version A.
+Beide sind getrennt: Version A benutzt nichts aus `version-b/`, das prüft ein Test. Beide haben eigene
+Einträge, einen eigenen Offline-Speicher und lesen keine Daten voneinander. GitHub Pages stellt beide zusammen online, baut aber
+nur die Version neu, die sich geändert hat. Alles Weitere auf dieser Seite beschreibt Version A.
 Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 
 - **Menü und Größen:** Auf Laptop und iPad quer steht links das Menü mit den Abteilungen Mein Headquarter, Finanzen,
@@ -240,7 +241,7 @@ eigenständige App mit eigenem Symbol:
 | `public/` | Web-App: Symbol, Manifest, Offline-Speicher (`sw.js`) |
 | `.github/workflows/pages.yml` | Prüfen und Veröffentlichen auf GitHub Pages |
 | `app.config.js` | Unterordner für die Web-Version (`EXPO_BASE_URL`) |
-| `version-b/` | eigener Bereich für Version B, wird nicht geprüft und nicht veröffentlicht |
+| `version-b/` | Version B, eine eigenständige App mit eigener Beschreibung |
 | `netlify.toml` | Einstellungen für die Veröffentlichung auf Netlify |
 
 Hell und dunkel folgen der Einstellung des Geräts, in den Einstellungen lässt sich eins fest wählen.
