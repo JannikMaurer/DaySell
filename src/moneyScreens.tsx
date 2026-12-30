@@ -3,21 +3,28 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, MONTHS, cents, dayLabel, eur, euro, perMonth, plural, type Row, type Settings } from './logic';
 import { relDay, shortDay } from './calendar';
-import { EVERY, billsIn, leftOn, schedule, type Bill, type Debt, type MoneyData } from './money';
+import { EVERY, billsIn, leftOn, schedule, unassigned, type Bill, type Debt, type MoneyData } from './money';
 import { type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, Headline, MonthNav, PrimaryButton, Screen, TintButton, TopBar, useStyles } from './ui';
 import { DateField } from './when';
+import { NO_ACCOUNT, counts, type Account } from './accounts';
+import { AssignCard } from './accountScreens';
 import { useShell } from './shellContext';
 
 const monthYear = (d: string) => `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
 const everyText = (n: number) => (n === 1 ? '' : EVERY.find((e) => e.id === n)?.label.toLowerCase() ?? '');
 export const billInfo = (b: Bill, today: string) => [b.kind === 'debt' ? 'Rate' : '', b.date ? relDay(b.date, today) || shortDay(b.date) : 'Tag fehlt noch', everyText(b.every)].filter(Boolean).join(', ');
+/** Welches Konto dran ist und ob der Betrag dort schon abging. */
+const accInfo = (b: Bill, m: MoneyData, today: string) => {
+  const x = b.paid ? m.moves.find((y) => y.id === b.key) : undefined, a = m.accounts.find((y) => y.id === (x?.acc ?? (b.paid ? '' : b.acc)));
+  return !a ? '' : !x ? `, von ${a.name}` : counts(a, x, today) ? `, von ${a.name} abgebucht` : `, im Stand von ${a.name} schon enthalten`;
+};
 const isLate = (b: Bill, today: string) => !b.paid && !!b.date && b.date < today;
 
 /* ---------------- Rechnungen ---------------- */
 export function BillsScreen(p: {
   settings: Settings; money: MoneyData; today: string; vy: number; vm: number; notice?: React.ReactNode; onBack: () => void; onPrev: () => void; onNext: () => void;
-  onPaid: (key: string) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void;
+  onPaid: (key: string) => void; onOpen: (b: Bill) => void; onNew: () => void; onDebts: () => void; onAssign: (acc: string) => void;
 }) {
   const { muted } = useStyles(), { page } = useShell();
   const key = `${p.vy}-${String(p.vm + 1).padStart(2, '0')}`, list = billsIn(p.settings, p.money, key), open = list.filter((b) => !b.paid), sum = (l: Bill[]) => l.reduce((a, b) => a + b.amount, 0);
@@ -34,12 +41,13 @@ export function BillsScreen(p: {
         <View style={{ maxWidth: 720 }}>
         {list.length ? (
           <Card>
-            {list.map((b, i) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '')} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />)}
+            {list.map((b, i) => <CheckRow key={b.key} line={i > 0} on={b.paid} label={b.name} sub={billInfo(b, p.today) + (isLate(b, p.today) ? ', überfällig' : '') + accInfo(b, p.money, p.today)} right={euro(b.amount)} rightRed={isLate(b, p.today)} onCheck={() => p.onPaid(b.key)} onPress={() => p.onOpen(b)} />)}
           </Card>
         ) : null}
+        <AssignCard accounts={p.money.accounts} count={unassigned(p.settings, p.money, p.today)} onAssign={p.onAssign} />
         <TintButton label="Zu den Schulden" onPress={p.onDebts} style={{ marginTop: 12 }} />
         <Text style={[T.small, muted, { margin: 12 }]}>
-          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.
+          Rechnungen sind deine Fixkosten{avg ? `, im Schnitt ${euro(avg)} im Monat` : ''}. Sie zählen nicht als Ausgabe aus einem Umschlag. Mit Tag stehen sie auch im Kalender.{p.money.accounts.length ? ' Hat eine Rechnung ein Konto, geht der Betrag beim Abhaken dort ab.' : ''}
         </Text>
         </View>
       </Screen>
@@ -48,6 +56,17 @@ export function BillsScreen(p: {
   );
 }
 
+/** Auswahl, von welchem Konto etwas abgeht. Ohne Konten erscheint nichts. */
+function AccountChoice({ accounts, value, onChange, hint }: { accounts: Account[]; value: string | null; onChange: (id: string | null) => void; hint: string }) {
+  const { muted } = useStyles();
+  if (!accounts.length) return null;
+  return (
+    <Card>
+      <Choice first label="Von welchem Konto?" items={[...accounts.map((a) => ({ id: a.id as string | null, label: a.name })), { id: null, label: 'Kein Konto' }]} value={value} onChange={onChange} />
+      <Text style={[T.small, muted, { marginHorizontal: 4, marginTop: 8 }]}>{hint}</Text>
+    </Card>
+  );
+}
 function DayPicker({ value, onChange, none }: { value: number | null; onChange: (d: number | null) => void; none?: boolean }) {
   const { t } = useStyles();
   return (
@@ -66,13 +85,14 @@ function DayPicker({ value, onChange, none }: { value: number | null; onChange: 
   );
 }
 
-export function BillEditScreen(p: { row?: Row; month: number; onCancel: () => void; onSave: (r: Omit<Row, 'id'>) => void; onDelete?: () => void }) {
+export function BillEditScreen(p: { row?: Row; month: number; accounts: Account[]; onCancel: () => void; onSave: (r: Omit<Row, 'id'>) => void; onDelete?: () => void }) {
   const { muted } = useStyles();
   const [name, setName] = useState(p.row?.name ?? '');
   const [amount, setAmount] = useState(p.row?.amount ?? '');
   const [day, setDay] = useState<number | null>(p.row?.day ?? null);
   const [every, setEvery] = useState(p.row?.every ?? 1);
   const [month, setMonth] = useState(p.row?.month ?? p.month);
+  const [acc, setAcc] = useState(p.accounts.find((a) => a.id === p.row?.acc)?.id ?? null);
   const c = cents(amount), bad = c > MAX_CENTS || c < 0, ok = !!name.trim() && c > 0 && !bad;
   return (
     <View style={{ flex: 1 }}>
@@ -88,10 +108,11 @@ export function BillEditScreen(p: { row?: Row; month: number; onCancel: () => vo
           <Text style={[T.small, muted, { marginBottom: 6 }]}>{day == null ? 'Mit Tag steht die Rechnung im Kalender.' : day > 28 ? 'Hat ein Monat den Tag nicht, zählt der letzte.' : `Immer am ${day}. des Monats.`}</Text>
           <DayPicker value={day} onChange={setDay} none />
         </Card>
+        <AccountChoice accounts={p.accounts} value={acc} onChange={setAcc} hint={acc ? 'Hakst du die Rechnung als bezahlt ab, geht der Betrag dort ab.' : 'Die Rechnung ändert dann keinen Kontostand.'} />
         {p.onDelete ? <DangerButton label="Rechnung löschen" onPress={p.onDelete} /> : null}
       </Screen>
       <BottomAction>
-        <PrimaryButton label={p.row ? 'Änderung speichern' : 'Rechnung speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), amount, ...(day ? { day } : {}), ...(every > 1 ? { every, month } : {}) })} />
+        <PrimaryButton label={p.row ? 'Änderung speichern' : 'Rechnung speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), amount, ...(day ? { day } : {}), ...(every > 1 ? { every, month } : {}), ...(p.accounts.length ? { acc: acc ?? NO_ACCOUNT } : {}) })} />
       </BottomAction>
     </View>
   );
@@ -175,7 +196,7 @@ export function DebtScreen(p: { debt: Debt; today: string; onBack: () => void; o
   );
 }
 
-export function DebtEditScreen(p: { debt?: Debt; today: string; onCancel: () => void; onSave: (d: Omit<Debt, 'id' | 'extra'>) => void; onDelete?: () => void }) {
+export function DebtEditScreen(p: { debt?: Debt; today: string; accounts: Account[]; onCancel: () => void; onSave: (d: Omit<Debt, 'id' | 'extra'>) => void; onDelete?: () => void }) {
   const o = p.debt;
   const [name, setName] = useState(o?.name ?? '');
   const [start, setStart] = useState(o ? eur(o.start) : '');
@@ -183,6 +204,7 @@ export function DebtEditScreen(p: { debt?: Debt; today: string; onCancel: () => 
   const [rate, setRate] = useState(o?.rate ? String(o.rate).replace('.', ',') : '');
   const [day, setDay] = useState<number | null>(o?.day ?? 1);
   const [since, setSince] = useState(o?.since ?? p.today);
+  const [acc, setAcc] = useState(p.accounts.find((a) => a.id === o?.acc)?.id ?? null);
   const a = cents(start), m = cents(monthly), r = rate.trim() ? Number(rate.trim().replace('%', '').replace(',', '.')) : 0;
   const badA = a > MAX_CENTS, badM = m > MAX_CENTS, badR = !(r >= 0 && r <= 30);
   const ok = !!name.trim() && a > 0 && m > 0 && !badA && !badM && !badR && !!day;
@@ -199,9 +221,10 @@ export function DebtEditScreen(p: { debt?: Debt; today: string; onCancel: () => 
           <Field label="Zinsen im Jahr, in Prozent" name="Zinsen" value={rate} onChange={setRate} placeholder="0" money bad={badR} hint={badR ? 'Zwischen 0 und 30.' : undefined} />
         </Card>
         <Card title="Rate am wievielten?"><View style={{ marginTop: 6 }}><DayPicker value={day} onChange={setDay} /></View></Card>
+        <AccountChoice accounts={p.accounts} value={acc} onChange={setAcc} hint={acc ? 'Hakst du eine Rate bei den Rechnungen ab, geht sie dort ab.' : 'Die Raten ändern dann keinen Kontostand.'} />
         {p.onDelete ? <DangerButton label="Schulden löschen" onPress={p.onDelete} /> : null}
       </Screen>
-      <BottomAction><PrimaryButton label={o ? 'Änderung speichern' : 'Schulden speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), start: a, monthly: m, rate: r, day: day!, since })} /></BottomAction>
+      <BottomAction><PrimaryButton label={o ? 'Änderung speichern' : 'Schulden speichern'} solid disabled={!ok} onPress={() => ok && p.onSave({ name: name.trim(), start: a, monthly: m, rate: r, day: day!, since, ...(p.accounts.length ? { acc: acc ?? NO_ACCOUNT } : {}) })} /></BottomAction>
     </View>
   );
 }

@@ -1,13 +1,14 @@
 // Rechnungen, Abos und Schulden. Ohne React Native. Rechnungen sind die Fixkosten aus dem Budget, ergänzt um Tag und Abstand.
 import { MAX_CENTS, cents, type Row, type Settings } from './logic';
 import { dayNum, isDay, plusMonths } from './calendar';
+import { cleanBook, type Account, type Move } from './accounts';
 
 export type Extra = { id: string; amount: number; date: string };
 /** start: offen am Tag „since“. Danach geht jeden Monat am Tag „day“ eine Rate ab. rate: Zinsen pro Jahr in Prozent. */
-export type Debt = { id: string; name: string; start: number; since: string; rate: number; monthly: number; day: number; extra: Extra[] };
-/** paid: bezahlte Rechnungen und Raten als „id@JJJJ-MM“. */
-export type MoneyData = { paid: string[]; debts: Debt[] };
-export const emptyMoney = (): MoneyData => ({ paid: [], debts: [] });
+export type Debt = { id: string; name: string; start: number; since: string; rate: number; monthly: number; day: number; extra: Extra[]; /** Von diesem Konto gehen die Raten ab. */ acc?: string };
+/** paid: bezahlte Rechnungen und Raten als „id@JJJJ-MM“. moves: Buchungen auf den Konten, die nicht aus einem Umschlag kommen. */
+export type MoneyData = { paid: string[]; debts: Debt[]; accounts: Account[]; moves: Move[] };
+export const emptyMoney = (): MoneyData => ({ paid: [], debts: [], accounts: [], moves: [] });
 
 export const EVERY: { id: number; label: string }[] = [{ id: 1, label: 'Monatlich' }, { id: 3, label: 'Alle 3 Monate' }, { id: 6, label: 'Halbjährlich' }, { id: 12, label: 'Jährlich' }];
 
@@ -48,16 +49,27 @@ export function leftOn(d: Debt, today: string): number {
 export const ratesPerMonth = (debts: Debt[], today: string) => debts.reduce((a, d) => a + (leftOn(d, today) > 0 ? d.monthly : 0), 0);
 
 /* ---------- Rechnungen eines Monats ---------- */
-export type Bill = { key: string; id: string; kind: 'bill' | 'debt'; name: string; amount: number; date: string | null; every: number; paid: boolean };
+export type Bill = { key: string; id: string; kind: 'bill' | 'debt'; name: string; amount: number; date: string | null; every: number; paid: boolean; acc?: string };
 export function billsIn(s: Settings, m: MoneyData, key: string): Bill[] {
   const paid = new Set(m.paid);
   const rows: Bill[] = s.fixed.filter((r) => cents(r.amount) > 0 && isDueIn(r, key))
-    .map((r) => ({ key: `${r.id}@${key}`, id: r.id, kind: 'bill', name: r.name.trim() || 'Ohne Namen', amount: cents(r.amount), date: r.day ? onDay(key, r.day) : null, every: r.every ?? 1, paid: paid.has(`${r.id}@${key}`) }));
+    .map((r) => ({ key: `${r.id}@${key}`, id: r.id, kind: 'bill', name: r.name.trim() || 'Ohne Namen', amount: cents(r.amount), date: r.day ? onDay(key, r.day) : null, every: r.every ?? 1, paid: paid.has(`${r.id}@${key}`), ...(r.acc ? { acc: r.acc } : {}) }));
   const debts: Bill[] = m.debts.flatMap((d) => schedule(d).pays.filter((p) => p.date.startsWith(key))
-    .map((p) => ({ key: `${d.id}@${key}`, id: d.id, kind: 'debt' as const, name: d.name, amount: p.pay, date: p.date, every: 1, paid: paid.has(`${d.id}@${key}`) })));
+    .map((p) => ({ key: `${d.id}@${key}`, id: d.id, kind: 'debt' as const, name: d.name, amount: p.pay, date: p.date, every: 1, paid: paid.has(`${d.id}@${key}`), ...(d.acc ? { acc: d.acc } : {}) })));
   return [...rows, ...debts].sort((a, b) => (a.date ?? '9').localeCompare(b.date ?? '9') || a.name.localeCompare(b.name, 'de'));
 }
 export const togglePaid = (m: MoneyData, key: string): MoneyData => ({ ...m, paid: m.paid.includes(key) ? m.paid.filter((k) => k !== key) : [...m.paid, key].sort() });
+/** Hakt eine Rechnung ab oder wieder auf. Gehört sie zu einem Konto, geht der Betrag dort ab und kommt beim Aufheben zurück.
+ *  Gebucht wird am Tag, an dem sie fällig war. Vorher Bezahltes zählt ab heute. */
+export function payBill(s: Settings, m: MoneyData, key: string, today: string, now = new Date().toISOString()): MoneyData {
+  const next = togglePaid(m, key), moves = m.moves.filter((x) => x.id !== key);
+  if (!next.paid.includes(key)) return { ...next, moves };
+  const b = billsIn(s, m, key.slice(-7)).find((x) => x.key === key);
+  if (!b?.acc || !m.accounts.some((a) => a.id === b.acc)) return next;
+  return { ...next, moves: [...moves, { id: key, acc: b.acc, amount: -b.amount, what: b.name, date: b.date && b.date < today ? b.date : today, t: now }] };
+}
+/** Rechnungen und laufende Schulden, bei denen noch niemand gewählt hat, von welchem Konto sie abgehen. */
+export const unassigned = (s: Settings, m: MoneyData, today: string) => s.fixed.filter((r) => !r.acc && cents(r.amount) > 0).length + m.debts.filter((d) => !d.acc && leftOn(d, today) > 0).length;
 /** Was in den nächsten Tagen fällig und noch nicht bezahlt ist. */
 export function dueSoon(s: Settings, m: MoneyData, today: string, days = 3): Bill[] {
   const key = today.slice(0, 7), next = plusMonths(key + '-01', 1).slice(0, 7);
@@ -68,9 +80,10 @@ const int = (v: unknown, lo: number, hi: number): v is number => Number.isIntege
 /** Zusatzangaben einer Fixkosten-Zeile, nur wenn sie stimmen. */
 export const rowExtras = (r: any): Partial<Row> => ({
   ...(int(r.day, 1, 31) ? { day: r.day } : {}), ...(EVERY.some((e) => e.id === r.every && e.id > 1) ? { every: r.every, month: int(r.month, 1, 12) ? r.month : 1 } : {}),
+  ...(typeof r.acc === 'string' && r.acc ? { acc: r.acc } : {}),
 });
 export function cleanMoney(v: any): MoneyData {
-  const out = emptyMoney();
+  const out = { ...emptyMoney(), ...cleanBook(v) };
   if (!v || typeof v !== 'object') return out;
   if (Array.isArray(v.paid)) out.paid = [...new Set<string>(v.paid.filter((k: unknown) => typeof k === 'string' && /^[^@]+@\d{4}-\d{2}$/.test(k)))].sort();
   for (const d of Array.isArray(v.debts) ? v.debts : []) {
@@ -79,6 +92,7 @@ export function cleanMoney(v: any): MoneyData {
     out.debts.push({
       id: d.id, name: d.name.slice(0, 120) || 'Ohne Namen', start: d.start, since: d.since, rate: typeof d.rate === 'number' && d.rate >= 0 && d.rate <= 30 ? d.rate : 0, monthly: d.monthly, day: d.day,
       extra: (Array.isArray(d.extra) ? d.extra : []).filter((x: any) => x && typeof x.id === 'string' && int(x.amount, 1, MAX_CENTS) && isDay(x.date)).map((x: any) => ({ id: x.id, amount: x.amount, date: x.date })),
+      ...(typeof d.acc === 'string' && d.acc ? { acc: d.acc } : {}),
     });
   }
   return out;

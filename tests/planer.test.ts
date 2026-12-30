@@ -102,14 +102,14 @@ test('Schulden: Raten, Zinsen, Sonderzahlung und zu kleine Rate', () => {
   assert.deepEqual(z.pays.map((p) => p.pay), [50_000, 50_000, 1525]); // 1010 − 500 = 510, 515,10 − 500 = 15,10, dazu 0,15 Zinsen
   assert.equal(schedule(debt({ rate: 30, monthly: 2000 })).ok, false);
   assert.deepEqual([ratesPerMonth([debt()], T), ratesPerMonth([debt()], '2027-04-15')], [25_000, 0]);
-  assert.deepEqual(billsIn({ ...settings, fixed: [] }, { paid: [], debts: [debt({ day: 31 })] }, '2027-02').map((b) => b.date), ['2027-02-28']);
-  assert.deepEqual(cleanMoney({ paid: ['a@2027-01', 'quatsch'], debts: [debt(), debt(), { ...debt(), id: 'b', monthly: 0 }] }), { paid: ['a@2027-01'], debts: [debt()] });
+  assert.deepEqual(billsIn({ ...settings, fixed: [] }, { ...emptyMoney(), debts: [debt({ day: 31 })] }, '2027-02').map((b) => b.date), ['2027-02-28']);
+  assert.deepEqual(cleanMoney({ paid: ['a@2027-01', 'quatsch'], debts: [debt(), debt(), { ...debt(), id: 'b', monthly: 0 }] }), { paid: ['a@2027-01'], debts: [debt()], accounts: [], moves: [] });
 });
 
 /* ---------- Kalender ---------- */
 test('Im Kalender stehen auch Aufgaben, Rechnungen, Raten, Reisen und Fristen', () => {
   const plans = [plan('reise', { title: 'Rom', start: '2027-02-10', end: '2027-02-12' }), { ...plan('ziel', { title: 'Fertig', end: '2027-02-11' }), done: true }, plan('ziel', { title: 'Offen', end: '2027-02-11' })];
-  const input = { tasks: [task('Bad', { date: '2027-02-10', at: 600 }), task('täglich', { date: '2027-02-27', rule: daily, done: ['2027-02-27'] }), task('ohne')], plans, settings, money: { paid: [], debts: [debt({ day: 31 })] }, today: T };
+  const input = { tasks: [task('Bad', { date: '2027-02-10', at: 600 }), task('täglich', { date: '2027-02-27', rule: daily, done: ['2027-02-27'] }), task('ohne')], plans, settings, money: { ...emptyMoney(), paid: [], debts: [debt({ day: 31 })] }, today: T };
   const show = emptyCalendar().show;
   const l = occurrences(derive({ ...input, show }), '2027-02-01', '2027-02-28').map((o) => `${o.start} ${o.ev.tag}: ${o.ev.title}`);
   assert.deepEqual(l, ['2027-02-01 Rechnung: Miete', '2027-02-10 Reise: Rom', '2027-02-10 To-Do: Bad', '2027-02-11 Ziel: Offen', '2027-02-28 Rechnung: Kfz-Versicherung', '2027-02-28 Rate: Kredit', '2027-02-28 To-Do: täglich']);
@@ -183,7 +183,7 @@ test('Begrüßung mit Namen', () => {
 
 test('Sicherung enthält alles Neue, Version 3 lässt sich weiter einlesen', () => {
   const img = 'data:image/jpeg;base64,AAAA';
-  const d = { settings, months: {}, habits: { habits: [], log: {} }, goals: [], calendar: { ...emptyCalendar(), land: 'NW' }, ...REST, tasks: [task('a')], plans: [plan('reise', { img: 'f' })], vision: [{ id: 'v', text: 'Meer', img: 'f', t: '' }], money: { paid: [], debts: [debt()] }, name: 'Lena', photos: { f: img }, items: [newItem({ list: 'buch', title: 'Momo' })], days: setWeek(emptyDays(), T, [{ text: 'Ruhe', done: true }, { text: '', done: false }, { text: '', done: false }]) };
+  const d = { settings, months: {}, habits: { habits: [], log: {} }, goals: [], calendar: { ...emptyCalendar(), land: 'NW' }, ...REST, tasks: [task('a')], plans: [plan('reise', { img: 'f' })], vision: [{ id: 'v', text: 'Meer', img: 'f', t: '' }], money: { ...emptyMoney(), paid: [], debts: [debt()] }, name: 'Lena', photos: { f: img }, items: [newItem({ list: 'buch', title: 'Momo' })], days: setWeek(emptyDays(), T, [{ text: 'Ruhe', done: true }, { text: '', done: false }, { text: '', done: false }]) };
   const b = parseBackup(JSON.stringify(makeBackup(d)));
   assert.deepEqual({ ...b, app: 0, version: 0, exported: 0 }, { ...d, app: 0, version: 0, exported: 0 });
   assert.equal(describeBackup(b), '0 Ausgaben, 1 To-Do, 1 Plan, 1 Bild im Vision Board, 1 Buch und 1 Schuld');

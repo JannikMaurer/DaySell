@@ -48,6 +48,8 @@ export function flatten(s: Shared): Flat {
   for (const v of s.vision) out[key('v', v.id)] = v;
   for (const k of s.money.paid) out[key('mp', k)] = 1;
   for (const { extra, ...d } of s.money.debts) { out[key('md', d.id)] = d; for (const x of extra) out[key('mx', d.id, x.id)] = x; }
+  for (const a of s.money.accounts) out[key('ma', a.id)] = a;
+  for (const m of s.money.moves) out[key('mm', m.id)] = m;
   out['x/goal'] = s.timer.goal;
   for (const x of s.timer.things) out[key('tt', x)] = 1;
   for (const x of s.timer.log) out[key('tl', x.id)] = x;
@@ -83,7 +85,7 @@ export function build(cells: Cells, prev: Pick<Shared, 'timer' | 'name'>): Share
     calendar: { ...emptyCalendar(), events: all('c'), focus: map('cf'), handed: map('ch'), land: x.land ?? null, ...(x.show ? { show: x.show } : {}), ...(x.remind ? { remind: { ...emptyCalendar().remind, ...x.remind } } : {}) },
     tasks: all('t').map((t) => ({ ...t, done: done[t.id] ?? [] })),
     plans: all('p').map((p) => ({ ...p, steps: steps[p.id] ?? [], ticks: ticks[p.id] ?? [], costs: costs[p.id] ?? [], pics: pics[p.id] ?? [] })),
-    vision: all('v'), money: { paid: (of.mp ?? []).map((y) => y.k[0]), debts: all('md').map((d) => ({ ...d, extra: extra[d.id] ?? [] })) },
+    vision: all('v'), money: { paid: (of.mp ?? []).map((y) => y.k[0]), debts: all('md').map((d) => ({ ...d, extra: extra[d.id] ?? [] })), accounts: all('ma'), moves: all('mm') },
     timer: { ...emptyTimer(), goal: x.goal ?? emptyTimer().goal, things: (of.tt ?? []).map((y) => y.k[0]), log: all('tl'), run: null },
     items: all('i'), days: { days: map('dd'), weeks: map('dw') }, name: x.name ?? '', photos: {},
   }));
@@ -153,6 +155,9 @@ function twins(mine: Shared, other: Shared): Map<string, string> {
   inside(mine.plans, other.plans, (p) => p.steps, (x) => low(x.text)); inside(mine.plans, other.plans, (p) => p.costs, (x) => [low(x.text), x.amount].join('|'));
   pair(mine.vision, other.vision, (v) => low(v.text) || null);
   pair(mine.money.debts, other.money.debts, (d) => low(d.name)); inside(mine.money.debts, other.money.debts, (d) => d.extra, (x) => [x.date, x.amount].join('|'));
+  pair(mine.money.accounts, other.money.accounts, (a) => low(a.name));
+  const bank = new Map([...mine.money.accounts, ...other.money.accounts].map((a) => [a.id, low(a.name)]));
+  pair(mine.money.moves, other.money.moves, (m) => (m.id.includes('@') ? null : [bank.get(m.acc), m.date, m.amount, low(m.what)].join('|')));
   pair(mine.timer.log, other.timer.log, (x) => [x.date, x.min, low(x.what)].join('|'));
   pair(mine.items, other.items, (i) => [i.list, low(i.title), low(i.by)].join('|'));
   return out;
@@ -186,7 +191,8 @@ export function join(mine: Shared, cells: Cells, clock: number, device: string):
     const c = cells[k];
     // Mitgelieferte Vorschläge, die dort jemand entfernt hat, kommen nicht zurück.
     if (!c) { if (!(k.startsWith('tt/') && other.timer.things.length && THINGS.includes(split(k)[1]))) put(k, own[k]); }
-    else if (c.v !== undefined && !k.startsWith('x/')) { const v = fill(c.v, own[k]); if (text(v) !== text(c.v)) put(k, v); }
+    // Ein Kontostand gilt nur zusammen mit seinem Tag, da wird nichts gemischt.
+    else if (c.v !== undefined && !k.startsWith('x/') && !k.startsWith('ma/')) { const v = fill(c.v, own[k]); if (text(v) !== text(c.v)) put(k, v); }
   }
   return { cells: out, clock: t };
 }

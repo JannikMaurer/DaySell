@@ -1,12 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { Bouquet } from './pictures';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  MONTHS, backupDue, calc, cents as toCents, dayLabel, envName, euro, fmtDate, iso, longDay, parseIso, perMonth, pushDigits, sorted, totals, uid,
+  MONTHS, backupDue, calc, cents as toCents, dayLabel, envName, euro, fmtDate, iso, longDay, perMonth, sorted, totals, uid,
   type Entry, type Row, type Settings,
 } from './logic';
-import { search, suggestions } from './stats';
+import { search } from './stats';
 import { lastDay, type Occ } from './calendar';
 import { EventRow, leadOf } from './calendarScreen';
 import { Greeting } from './homeScreen';
@@ -14,7 +13,7 @@ import { Donut, slices } from './donut';
 import { useShell } from './shellContext';
 import { type as T } from './theme';
 import {
-  Amount, Bar, BottomAction, Chip, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, Keypad, MonthNav, PrimaryButton,
+  Bar, DeleteButton, Glass, GlassButton, Headline, Icon, IconButton, MonthNav, PrimaryButton,
   Card, Grid, PageHead, Screen, Split, TAB_SPACE, TintButton, TopBar, useStyles,
 } from './ui';
 
@@ -74,7 +73,7 @@ export function Overview(p: {
   /** Die nächsten Termine und was für Termine bis zum Monatsende eingeplant ist. */
   soon: Occ[]; planned: number; today: string; onEvent: (o: Occ) => void; onReview: () => void;
   /** Rechnungen, Schulden und Sparziele mit einer kurzen Angabe. */
-  tiles: { label: string; value: string; onPress: () => void }[]; onBackup: () => void; /** Raten für Schulden pro Monat */ rates: number;
+  tiles: { label: string; value: string; onPress: () => void }[]; /** Karte mit den Konten. */ accounts: React.ReactNode; /** Name des Kontos zu einer Ausgabe. */ bank: (id?: string) => string; onBackup: () => void; /** Raten für Schulden pro Monat */ rates: number;
 }) {
   const { t, ink, muted, red } = useStyles();
   const { page, room } = useShell(), narrow = room < 360;
@@ -107,9 +106,10 @@ export function Overview(p: {
     </Glass>
   ) : null;
   const gear = <IconButton accessibilityLabel="Budget einrichten" onPress={p.onSetup}><Icon name="gear" color={t.ink} /></IconButton>;
-  // Was reinkommt, was fest abgeht und was bisher ausgegeben ist.
+  // Was laut Budget reinkommt und fest abgeht und was bisher ausgegeben ist.
   const balance = tt.inc ? (
     <Card key="balance" title={c.cur ? 'Dieser Monat' : `${MONTHS[p.vm]}${yearSuffix}`}>
+      <Text style={[T.small, muted, { marginBottom: 4 }]}>Einnahmen und Fixkosten aus deinem Budget.</Text>
       {([['Einnahmen', tt.inc, ''], ['Fixkosten', tt.fix, '−'], ...(tt.rates ? [['Raten', tt.rates, '−']] : []), ['Ausgegeben', c.spent, '−']] as [string, number, string][]).map(([label, value, sign], i) => (
         <View key={label} style={[s.row, { minHeight: 40, borderTopWidth: i ? 1 : 0, borderTopColor: t.track }]}><Text style={[T.body, muted]}>{label}</Text><Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{value ? sign : ''}{euro(value)}</Text></View>
       ))}
@@ -200,7 +200,7 @@ export function Overview(p: {
           {recent.length === 0 ? (
             <Text style={[T.small, muted, { paddingBottom: 10 }]}>Noch keine Ausgaben in diesem Monat. Tippe unten auf das Plus, um eine zu erfassen.</Text>
           ) : (
-            recent.map((e) => <ItemRow key={e.id} e={e} settings={p.settings} onEdit={() => p.onEdit(e)} />)
+            recent.map((e) => <ItemRow key={e.id} e={e} settings={p.settings} bank={p.bank(e.acc)} onEdit={() => p.onEdit(e)} />)
           )}
         </Glass>
   );
@@ -229,7 +229,7 @@ export function Overview(p: {
         <Headline head={head} sub={sub} over={over} />
         {setup}
         <View style={{ height: 12 }} />
-        <Split from={680} left={<>{tiles}{balance}{chart}{soon}</>} right={<><View style={{ marginTop: -8 }}>{donut}</View>{envs}{latest}{backup}</>} />
+        <Split from={680} left={<>{tiles}{p.accounts}{balance}{chart}{soon}</>} right={<><View style={{ marginTop: -8 }}>{donut}</View>{envs}{latest}{backup}</>} />
       </Screen>
     );
   }
@@ -244,6 +244,7 @@ export function Overview(p: {
       <Headline head={head} sub={sub} over={over} />
       {setup}
       {tiles}
+      {p.accounts}
       {chart}
       {soon}
       {envs}
@@ -256,7 +257,7 @@ export function Overview(p: {
 }
 
 /** Eine Ausgabe. Tippen öffnet sie zum Bearbeiten. */
-function ItemRow({ e, settings, showDate = true, onEdit, onDelete }: { e: Entry; settings: Settings; showDate?: boolean; onEdit: () => void; onDelete?: () => void }) {
+function ItemRow({ e, settings, bank, showDate = true, onEdit, onDelete }: { e: Entry; settings: Settings; bank?: string; showDate?: boolean; onEdit: () => void; onDelete?: () => void }) {
   const { t, ink, muted } = useStyles();
   const env = envName(settings, e.env);
   const what = e.what || env;
@@ -265,7 +266,7 @@ function ItemRow({ e, settings, showDate = true, onEdit, onDelete }: { e: Entry;
       <Pressable accessibilityRole="button" accessibilityLabel={`${what}, ${euro(e.amount)}, bearbeiten`} onPress={onEdit} style={({ pressed }) => [s.itemMain, pressed && { opacity: 0.6 }]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[T.body, ink, { fontWeight: '600' }]}>{what}</Text>
-          <Text style={[T.small, muted]}>{env}{showDate ? ', ' + dayLabel(e.date) : ''}</Text>
+          <Text style={[T.small, muted]}>{env}{bank ? ', ' + bank : ''}{showDate ? ', ' + dayLabel(e.date) : ''}</Text>
         </View>
         <Text style={[T.body, ink, T.num, { fontWeight: '600' }]}>{euro(e.amount)}</Text>
       </Pressable>
@@ -276,7 +277,7 @@ function ItemRow({ e, settings, showDate = true, onEdit, onDelete }: { e: Entry;
 
 /* ---------------- Liste ---------------- */
 export function ListScreen(p: {
-  settings: Settings; list: Entry[]; all: Entry[]; vy: number; vm: number; ghost: Entry | null;
+  settings: Settings; list: Entry[]; all: Entry[]; vy: number; vm: number; ghost: Entry | null; bank: (id?: string) => string;
   query: string; onQuery: (q: string) => void;
   onBack: () => void; onEdit: (e: Entry) => void; onDelete: (e: Entry) => void; onUndo: () => void; onPrev: () => void; onNext: () => void; canNext: boolean;
 }) {
@@ -311,7 +312,7 @@ export function ListScreen(p: {
               <TintButton label="Rückgängig" onPress={p.onUndo} />
             </View>
           ) : (
-            <ItemRow key={e.id} e={e} settings={p.settings} showDate={false} onEdit={() => p.onEdit(e)} onDelete={() => p.onDelete(e)} />
+            <ItemRow key={e.id} e={e} settings={p.settings} bank={p.bank(e.acc)} showDate={false} onEdit={() => p.onEdit(e)} onDelete={() => p.onDelete(e)} />
           ),
         )}
       </View>
@@ -339,134 +340,6 @@ export function ListScreen(p: {
       {!shown.length && !searching ? <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}><Text style={[T.body, muted, { paddingVertical: 12 }]}>Keine Ausgaben in diesem Monat.</Text></Glass> : null}
       {shown.length ? (page ? <Grid min={300} max={3}>{days.map((x) => <Glass key={x.key} style={{ marginTop: 12, paddingHorizontal: 18, paddingBottom: 8 }}>{x}</Glass>)}</Grid> : <Glass style={{ marginTop: 12, paddingHorizontal: 18, paddingVertical: 8 }}>{days}</Glass>) : null}
     </Screen>
-  );
-}
-
-/* ---------------- Ausgabe erfassen und bearbeiten ---------------- */
-export function EntryScreen(p: {
-  settings: Settings; getList: (key: string) => Entry[]; all: Entry[];
-  /** Beim Bearbeiten die bisherige Ausgabe. */
-  edit?: Entry;
-  /** Vorausgefüllt, zum Beispiel aus einem Termin. */
-  draft?: Partial<Entry>;
-  lastEnv: string | null; onCancel: () => void; onSave: (e: Entry) => void; onSetup: () => void;
-}) {
-  const { t, ink, muted, red } = useStyles();
-  const envs = p.settings.env;
-  const known = (id: string | null | undefined) => (id && envs.some((e) => e.id === id) ? id : null);
-  const [cents, setCents] = useState(String(p.edit?.amount || p.draft?.amount || ''));
-  const [what, setWhat] = useState(p.edit?.what ?? p.draft?.what ?? '');
-  const [date, setDate] = useState(p.edit?.date ?? p.draft?.date ?? iso(new Date()));
-  const [warn, setWarn] = useState(false);
-  const [env, setEnv] = useState<string | null>(p.edit ? known(p.edit.env) : known(p.draft?.env) ?? known(p.lastEnv) ?? envs[0]?.id ?? null);
-  const amt = parseInt(cents || '0', 10);
-  const ideas = useMemo(() => suggestions(p.all, what, p.settings), [p.all, what, p.settings]);
-
-  const press = (key: string) => {
-    if (key === '⌫') { setCents(cents.slice(0, -1)); setWarn(false); return; }
-    const r = pushDigits(cents, key);
-    setCents(r.cents);
-    setWarn(r.tooBig);
-  };
-  const shiftDay = (n: number) => {
-    const d = parseIso(date);
-    d.setDate(d.getDate() + n);
-    if (iso(d) <= iso(new Date())) setDate(iso(d));
-  };
-
-  let hint: string, hintRed = false;
-  if (warn) { hint = 'Höchstens 10.000.000,00 € pro Ausgabe.'; hintRed = true; }
-  else if (!envs.length) { hint = 'Lege zuerst einen Umschlag an.'; hintRed = true; }
-  else if (!env) { hint = 'Wähle einen Umschlag aus.'; hintRed = true; }
-  else {
-    const [y, m] = date.split('-').map(Number);
-    const others = p.getList(date.slice(0, 7)).filter((e) => e.id !== p.edit?.id);
-    const e = calc(p.settings, others, y, m - 1).envs.find((x) => x.id === env)!;
-    const after = e.left - amt;
-    if (!amt) { hint = e.left < 0 ? `${e.name} ist schon ${euro(-e.left)} über dem Budget.` : `In ${e.name} sind noch ${euro(e.left)} frei.`; hintRed = e.left < 0; }
-    else if (after >= 0) hint = `Danach bleiben in ${e.name} noch ${euro(after)}.`;
-    else { hint = `Damit liegt ${e.name} ${euro(-after)} über dem Budget.`; hintRed = true; }
-  }
-  const isToday = date === iso(new Date());
-  const save = () => {
-    if (!env || !amt) return;
-    const base = p.edit ?? { id: uid(), t: new Date().toISOString(), ev: p.draft?.ev };
-    p.onSave({ id: base.id, t: base.t, amount: amt, what: what.trim(), env, date, ...(base.ev ? { ev: base.ev } : {}) });
-  };
-
-  return (
-    <View style={{ flex: 1 }}>
-      <Screen bottomSpace={92}>
-        <TopBar left={<GlassButton label="Abbrechen" onPress={p.onCancel} />} title={p.edit ? 'Ausgabe ändern' : 'Neue Ausgabe'} />
-        <Amount cents={amt} />
-        <Keypad onKey={press} />
-
-        <Glass style={{ padding: 14, marginTop: 14 }}>
-          <Text style={[T.small, { marginHorizontal: 4, marginBottom: 12, fontSize: 14 }, hintRed ? [red, { fontWeight: '600' }] : muted]}>{hint}</Text>
-          {!envs.length ? <TintButton label="Budget einrichten" onPress={p.onSetup} style={{ alignSelf: 'flex-start', marginBottom: 12 }} /> : null}
-          <Text style={[s.label, muted]}>Wofür</Text>
-          <TextInput
-            value={what}
-            onChangeText={setWhat}
-            placeholder="z. B. Bäckerei"
-            placeholderTextColor={t.faint}
-            accessibilityLabel="Wofür"
-            returnKeyType="done"
-            style={[s.field, { backgroundColor: t.field, borderColor: t.edge, color: t.ink }]}
-          />
-          {ideas.length ? (
-            <View style={s.chips}>
-              {ideas.map((i) => (
-                <TintButton key={i.what} label={i.what} onPress={() => { setWhat(i.what); if (i.env) setEnv(i.env); }} style={{ maxWidth: '100%' }} />
-              ))}
-            </View>
-          ) : null}
-          <Text style={[s.label, muted, { marginTop: 14 }]}>Aus welchem Umschlag</Text>
-          <View role="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {envs.map((e) => (
-              <Chip key={e.id} label={e.name.trim() || 'Ohne Namen'} selected={e.id === env} onPress={() => setEnv(e.id)} />
-            ))}
-          </View>
-          <Text style={[s.label, muted, { marginTop: 14 }]}>Datum</Text>
-          <View style={[s.row, { gap: 8 }]}>
-            <IconButton accessibilityLabel="Einen Tag früher" onPress={() => shiftDay(-1)}><Icon name="back" size={20} color={t.ink} width={2.5} /></IconButton>
-            <Text style={[T.body, ink, { flex: 1, textAlign: 'center', fontWeight: '600' }]}>
-              {isToday ? 'Heute' : dayLabel(date) === 'gestern' ? 'Gestern' : longDay(date)}
-            </Text>
-            <IconButton accessibilityLabel="Einen Tag später" disabled={isToday} onPress={() => shiftDay(1)}><Icon name="next" size={20} color={t.ink} width={2.5} /></IconButton>
-          </View>
-        </Glass>
-      </Screen>
-      <BottomAction>
-        <PrimaryButton label={p.edit ? 'Änderung speichern' : 'Ausgabe speichern'} solid disabled={!amt || !env} onPress={save} />
-      </BottomAction>
-    </View>
-  );
-}
-
-/* ---------------- Gespeichert ---------------- */
-export function SavedScreen(p: { settings: Settings; entry: Entry; list: Entry[]; onHome: () => void; onAgain: () => void }) {
-  const { t, ink, muted } = useStyles();
-  const [y, m] = p.entry.date.split('-').map(Number);
-  const e = calc(p.settings, p.list, y, m - 1).envs.find((x) => x.id === p.entry.env);
-  const txt = !e ? '' : e.left >= 0
-    ? `In ${e.name} bleiben noch ${euro(e.left)} für ${MONTHS[m - 1]}.`
-    : `${e.name} liegt jetzt ${euro(-e.left)} über dem Budget. Du kannst unter „Budget einrichten“ Geld aus einem anderen Umschlag umverteilen.`;
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ flex: 1, justifyContent: 'center', padding: 14, paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <Glass radius={32} style={{ padding: 22, paddingTop: 28, maxWidth: 532, width: '100%', alignSelf: 'center' }}>
-        <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: t.today, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={[ink, { fontSize: 26, fontWeight: '700' }]}>✓</Text>
-        </View>
-        <Text accessibilityRole="header" style={[T.h1, ink, { marginTop: 14 }]}>{euro(p.entry.amount)} gespeichert.</Text>
-        <Text style={[T.body, muted, { marginTop: 8 }]}>{txt}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
-          <PrimaryButton label="Zur Übersicht" onPress={p.onHome} style={{ flexGrow: 1, flexBasis: 140 }} />
-          <GlassButton label="Noch eine" small={false} onPress={p.onAgain} style={{ flexGrow: 1, flexBasis: 140 }} />
-        </View>
-      </Glass>
-    </View>
   );
 }
 
@@ -556,8 +429,6 @@ const s = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 10, rowGap: 2 },
   itemMain: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6, borderTopWidth: StyleSheet.hairlineWidth * 2 },
-  label: { fontSize: 14, fontWeight: '600', marginHorizontal: 4, marginBottom: 6 },
   field: { height: 46, borderRadius: 23, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
 });

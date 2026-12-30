@@ -1,7 +1,7 @@
 // Das Menü: alle Abteilungen und ihre Seiten. Ohne React Native.
 export type SectionId =
   | 'home' | 'today' | 'week' | 'month' | 'year' | 'tasks' | 'einkauf' | 'timer'
-  | 'overview' | 'setup' | 'list' | 'bills' | 'goals' | 'debts' | 'review'
+  | 'overview' | 'accounts' | 'setup' | 'list' | 'bills' | 'goals' | 'debts' | 'review'
   | 'ziel' | 'vision' | 'habits' | 'training' | 'lernen'
   | 'bucket' | 'wunsch' | 'buch' | 'liste' | 'reise' | 'projekt' | 'challenge' | 'settings';
 export type GroupId = 'hq' | 'geld' | 'life' | 'leben' | 'ziele' | 'schule';
@@ -21,6 +21,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
   ] },
   { id: 'geld', label: 'Finanzen', items: [
     { id: 'overview', label: 'Übersicht', title: 'Finanzen', sub: 'Wo dein Geld diesen Monat hingeht', icon: 'wallet', short: 'Finanzen' },
+    { id: 'accounts', label: 'Konten', title: 'Konten', sub: 'Wie viel gerade wo liegt', icon: 'bank' },
     { id: 'setup', label: 'Budget', title: 'Budget', sub: 'Einnahmen, Fixkosten und Umschläge', icon: 'sliders' },
     { id: 'list', label: 'Ausgaben', title: 'Ausgaben', sub: 'Alles, was du ausgegeben hast', icon: 'receipt' },
     { id: 'bills', label: 'Rechnungen', title: 'Rechnungen', sub: 'Miete, Verträge und Abos', icon: 'repeat' },

@@ -130,6 +130,7 @@ const ICONS = {
   grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   sliders: 'M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4',
   receipt: 'M6 3h12v18l-2-1.500-2 1.500-2-1.500-2 1.500-2-1.500L6 21zM9 8h6M9 12h6',
+  bank: 'M3 10l9-6.500 9 6.500zM5.500 10v8M10 10v8M14 10v8M18.500 10v8M3 21h18',
   coin: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15 9a4 4 0 1 0 0 6M8 11h5M8 13.500h5',
   trend: 'M3 7l6 6 4-4 8 8M21 11v6h-6',
   chart: 'M4 20h16M7 20v-7M12 20V5M17 20v-10',
@@ -499,10 +500,10 @@ export function EmojiPicker({ icons, value, onChange }: { icons: string[]; value
 
 /** Großer Betrag über dem Ziffernblock. */
 export function Amount({ cents }: { cents: number }) {
-  const { t } = useStyles();
+  const { t } = useStyles(), { inner } = useShell();
   const text = euro(cents);
   // adjustsFontSizeToFit gibt es im Browser nicht, deshalb nach Länge verkleinern.
-  const size = text.length > 13 ? 38 : text.length > 10 ? 48 : 60;
+  const size = Math.min(text.length > 13 ? 38 : text.length > 10 ? 48 : 60, Math.floor((inner - 16) / (text.length * 0.53)));
   return (
     <View style={{ height: 76, justifyContent: 'center', marginTop: 8, paddingHorizontal: 6 }}>
       <Text accessibilityLiveRegion="polite" numberOfLines={1} style={[T.num, { fontSize: size, fontWeight: '800', letterSpacing: -1.5, color: cents ? t.accent : t.faint }]}>

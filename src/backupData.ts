@@ -49,7 +49,7 @@ export function parseBackup(text: string): Backup {
     const list = (v.months[k] as any[]).filter((e) =>
       e && isStr(e.id) && Number.isInteger(e.amount) && e.amount > 0 && e.amount <= MAX_CENTS &&
       isStr(e.what) && isStr(e.env) && isStr(e.t) && isStr(e.date) && /^\d{4}-\d{2}-\d{2}$/.test(e.date) && e.date.slice(0, 7) === k,
-    ).map((e) => ({ id: e.id, amount: e.amount, what: e.what, env: e.env, date: e.date, t: e.t, ...(isStr(e.ev) ? { ev: e.ev } : {}) }));
+    ).map((e) => ({ id: e.id, amount: e.amount, what: e.what, env: e.env, date: e.date, t: e.t, ...(isStr(e.ev) ? { ev: e.ev } : {}), ...(isStr(e.acc) && e.acc ? { acc: e.acc } : {}) }));
     if (list.length) months[k] = list;
   }
   const photos: Record<string, string> = {};
@@ -66,7 +66,7 @@ export function describeBackup(b: AppData): string {
   const n = Object.values(b.months).reduce((a, l) => a + l.length, 0);
   const of = (l: Item['list']) => b.items.filter((i) => i.list === l).length;
   const parts: [number, string, string][] = [
-    [b.calendar.events.length, 'Termin', 'Termine'], [b.tasks.length, 'To-Do', 'To-Dos'], [b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'], [b.goals.length, 'Sparziel', 'Sparziele'],
+    [b.calendar.events.length, 'Termin', 'Termine'], [b.tasks.length, 'To-Do', 'To-Dos'], [b.habits.habits.length, 'Gewohnheit', 'Gewohnheiten'], [b.money.accounts.length, 'Konto', 'Konten'], [b.goals.length, 'Sparziel', 'Sparziele'],
     [b.plans.length, 'Plan', 'Pläne'], [b.vision.length, 'Bild im Vision Board', 'Bilder im Vision Board'], [of('buch'), 'Buch', 'Bücher'], [of('wunsch'), 'Wunsch', 'Wünsche'], [of('bucket'), 'Eintrag der Bucketlist', 'Einträge der Bucketlist'], [b.money.debts.length, 'Schuld', 'Schulden'],
   ];
   return listing([plural(n, 'Ausgabe', 'Ausgaben'), ...parts.filter((x) => x[0]).map(([c, one, many]) => plural(c, one, many))]);

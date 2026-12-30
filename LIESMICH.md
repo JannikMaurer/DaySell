@@ -31,6 +31,9 @@ Alle Daten bleiben auf deinem Gerät, und die App läuft auch ohne Internet.
 - **Aufgaben:** für heute, später oder irgendwann, mit Gruppen und Wiederholung.
 - **Finanzen:** Tagesbudget, Umschläge, Ausgaben erfassen und durchsuchen, Rechnungen, Schulden,
   Sparziele und Rückblick.
+- **Konten:** jedes mit eigenem Stand, zum Beispiel Bank, Sparkonto und Bargeld. Einnahmen, Ausgaben und Umbuchungen
+  rechnet die App mit. Eine Ausgabe zählt gleichzeitig im Umschlag und auf dem Konto. Rechnungen gehen beim Abhaken von
+  ihrem Konto ab. Was vor dem eingetragenen Stand war, steckt darin schon. Die App ist mit keiner Bank verbunden.
 - **Zeit für mich:** Timer mit Wochenziel. Die App schlägt vor, wann heute Luft ist. Mit Mitteilungen darf der Bildschirm
   dabei ausgehen: Auf dem Sperrbildschirm steht dann, bis wann der Timer läuft. Auf Handy und iPad läuft dort auch die
   Restzeit mit, und am Ende klingelt es, beides ohne Internet.
@@ -194,6 +197,7 @@ eigenständige App mit eigenem Symbol:
 | `src/usePush.ts`, `src/pushStore*.ts`, `src/pushScreen.tsx` | Mitteilungen: im Hintergrund aktuell halten, Gerät anmelden, einrichten |
 | `mitteilungen/dienst.ts`, `wrangler.jsonc` | der Dienst, der die Mitteilungen verschickt (Cloudflare Worker) |
 | `src/tasks.ts`, `src/plans.ts`, `src/money.ts`, `src/timer.ts` | Aufgaben, Pläne, Rechnungen und Schulden, Timer |
+| `src/accounts.ts`, `src/accountScreens.tsx`, `src/entryScreen.tsx` | Konten: Stand rechnen, Seiten, Ausgabe, Einnahme und Umbuchung eintragen |
 | `src/derived.ts` | was aus anderen Bereichen im Kalender mit auftaucht |
 | `src/habits.ts`, `src/goals.ts`, `src/stats.ts` | Gewohnheiten, Sparziele, Rückblick und Suche |
 | `src/menu.tsx`, `src/sections.ts`, `src/shellContext.ts` | Menü, Abteilungen, Aufteilung für Handy, iPad und Laptop |

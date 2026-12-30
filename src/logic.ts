@@ -1,8 +1,8 @@
 // Rechenlogik der Ausgaben-App. Keine Abhängigkeiten zu React Native,
 // damit sie sich einzeln testen lässt.
 
-/** every, day und month nur bei Fixkosten: alle 1, 3, 6 oder 12 Monate, am Tag, erstmals im Monat (1–12). */
-export type Row = { id: string; name: string; amount: string; day?: number; every?: number; month?: number };
+/** every, day, month und acc nur bei Fixkosten: alle 1, 3, 6 oder 12 Monate, am Tag, erstmals im Monat (1–12), von diesem Konto („-“: von keinem, fehlt: noch nicht gefragt). */
+export type Row = { id: string; name: string; amount: string; day?: number; every?: number; month?: number; acc?: string };
 export type Settings = { income: Row[]; fixed: Row[]; env: Row[] };
 export type Entry = {
   id: string;
@@ -12,6 +12,7 @@ export type Entry = {
   date: string; // JJJJ-MM-TT
   t: string; // Zeitpunkt der Erfassung, zum Sortieren
   ev?: string; // gehört zu diesem Termin: „id@JJJJ-MM-TT“
+  acc?: string; // von diesem Konto bezahlt
 };
 
 export const MAX_CENTS = 1_000_000_000; // 10.000.000,00 €

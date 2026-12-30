@@ -8,9 +8,11 @@ import type { Task } from './tasks';
 import type { Goal } from './goals';
 import type { HabitData } from './habits';
 import type { MoneyData } from './money';
+import { newest } from './accounts';
+import type { Move } from './accounts';
 
 export type Target =
-  | { to: 'section'; id: SectionId } | { to: 'occ'; o: Occ } | { to: 'task' | 'plan' | 'item' | 'habit' | 'goal' | 'debt' | 'bill'; id: string } | { to: 'entry'; e: Entry };
+  | { to: 'section'; id: SectionId } | { to: 'occ'; o: Occ } | { to: 'task' | 'plan' | 'item' | 'habit' | 'goal' | 'debt' | 'bill'; id: string } | { to: 'account'; id: string } | { to: 'entry'; e: Entry } | { to: 'move'; m: Move };
 export type Hit = { key: string; label: string; sub: string; icon: string; target: Target };
 export type Pool = { events: CalEvent[]; tasks: Task[]; plans: Plan[]; vision: Vision[]; items: Item[]; habits: HabitData; goals: Goal[]; settings: Settings; money: MoneyData; entries: Entry[]; today: string };
 
@@ -43,6 +45,9 @@ export function find(query: string, p: Pool): { group: string; hits: Hit[] }[] {
     ...p.settings.fixed.filter((x) => is(x.name)).map((x): Hit => ({ key: 'b' + x.id, label: x.name, sub: 'Rechnung', icon: 'repeat', target: { to: 'bill', id: x.id } })),
     ...p.money.debts.filter((x) => is(x.name)).map((x): Hit => ({ key: 'd' + x.id, label: x.name, sub: 'Schulden', icon: 'trend', target: { to: 'debt', id: x.id } })),
   ]);
+  add('Konten', p.money.accounts.filter((x) => is(x.name)).map((x) => ({ key: 'a' + x.id, label: x.name, sub: 'Konto', icon: 'bank', target: { to: 'account', id: x.id } })));
+  const bank = (id?: string) => p.money.accounts.find((x) => x.id === id)?.name ?? '';
+  add('Buchungen', newest(p.money.moves).filter((x) => is(x.what, bank(x.acc), bank(x.to))).map((x) => ({ key: 'm' + x.id, label: x.what || (x.to ? 'Umbuchung' : x.amount > 0 ? 'Einnahme' : 'Ausgabe'), sub: `${euro(x.amount)}, ${bank(x.acc)}, ${shortDay(x.date)}`, icon: 'bank', target: { to: 'move', m: x } })));
   add('Ausgaben', sorted(p.entries).filter((e) => is(e.what, envName(p.settings, e.env))).map((e) => ({ key: 'x' + e.id, label: e.what || envName(p.settings, e.env), sub: `${euro(e.amount)}, ${shortDay(e.date)}`, icon: 'receipt', target: { to: 'entry', e } })));
   return out;
 }

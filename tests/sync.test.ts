@@ -29,7 +29,13 @@ function full(): Shared {
   s.tasks[0].done = ['2026-12-28', '2026-12-29'];
   s.plans = [trip('Lissabon', { steps: [{ id: uid(), text: 'Flug', done: true }], costs: [{ id: uid(), text: 'Hotel', amount: 18000, cat: 'Unterkunft' }], pics: ['foto1'], img: 'foto2' }), ...cleanPlans([{ ...trip('30 Tage'), kind: 'challenge', days: 30, ticks: [1, 2, 7] }])];
   s.vision = [{ id: uid(), text: 'Meer sehen', img: null, t: '2026-12-01' }];
-  s.money = { paid: [`${s.settings.fixed[0].id}@2026-12`], debts: [{ id: uid(), name: 'Laptop', start: 60000, since: '2026-10-01', rate: 0, monthly: 5000, day: 5, extra: [{ id: uid(), amount: 1000, date: '2026-11-01' }] }] };
+  const rent = `${s.settings.fixed[0].id}@2026-12`;
+  s.settings.fixed[0].acc = 'k1'; s.months['2027-01'][0].acc = 'k2';
+  s.money = {
+    paid: [rent], debts: [{ id: uid(), name: 'Laptop', start: 60000, since: '2026-10-01', rate: 0, monthly: 5000, day: 5, extra: [{ id: uid(), amount: 1000, date: '2026-11-01' }], acc: 'k1' }],
+    accounts: [{ id: 'k1', name: 'Girokonto', color: 'arbeit', start: 125000, since: '2026-11-30', at: '2026-11-30T10:00:00.000Z' }, { id: 'k2', name: 'Bar / Dose', color: 'gesund', start: -500, since: '2026-12-01', at: '2026-12-01T10:00:00.000Z' }],
+    moves: [{ id: rent, acc: 'k1', amount: -64000, what: 'Miete', date: '2026-12-01', t: '2026-12-02T08:00:00.000Z' }, { id: uid(), acc: 'k1', amount: 185000, what: 'Gehalt', date: '2026-12-15', t: '2026-12-15T08:00:00.000Z' }, { id: uid(), acc: 'k1', amount: -5000, what: '', date: '2026-12-16', t: '2026-12-16T08:00:00.000Z', to: 'k2' }],
+  };
   s.timer = { goal: 90, things: ['Lesen', 'Malen / Zeichnen'], log: [{ id: uid(), what: 'Lesen', min: 25, date: '2026-12-28', t: '2026-12-28T10:00:00.000Z' }], run: { what: 'Lesen', len: 600, left: 600, end: null } };
   s.items = [book('Momo', { state: 2, doneAt: '2026-12-05' }), book('Krabat')];
   s.days = { days: { '2026-12-28': { top: [{ text: 'Aufräumen', done: true }, { text: '', done: false }, { text: '', done: false }], mood: 'ruhig' } }, weeks: { '2026-12-28': [{ text: 'Ausschlafen', done: false }, { text: '', done: false }, { text: '', done: false }] } };

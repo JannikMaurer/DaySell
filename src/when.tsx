@@ -66,7 +66,7 @@ export function WeekField({ label, first, value, min, onChange }: { label: strin
   );
 }
 
-export function DateGrid({ value, min, open, onChange }: { /** Leer: noch keiner gewählt. */ value: string; min?: string; /** Tag in dem Monat, der dann zu sehen ist. */ open?: string; onChange: (d: string) => void }) {
+export function DateGrid({ value, min, max, open, onChange }: { /** Leer: noch keiner gewählt. */ value: string; min?: string; max?: string; /** Tag in dem Monat, der dann zu sehen ist. */ open?: string; onChange: (d: string) => void }) {
   const { t, muted } = useStyles();
   const [mon, setMon] = useState((value || open || '').slice(0, 8) + '01');
   const y = +mon.slice(0, 4), m = +mon.slice(5, 7) - 1;
@@ -83,7 +83,7 @@ export function DateGrid({ value, min, open, onChange }: { /** Leer: noch keiner
         <View key={w[0]} style={{ flexDirection: 'row' }}>
           {w.map((d) => {
             if (!d.startsWith(mon.slice(0, 7))) return <View key={d} style={{ flex: 1 }} />;
-            const on = d === value, off = !!min && d < min;
+            const on = d === value, off = (!!min && d < min) || (!!max && d > max);
             return (
               <Pressable key={d} role="radio" aria-checked={on} aria-disabled={off} disabled={off} accessibilityLabel={`${longDay(d)} ${y}`} onPress={() => onChange(d)} style={({ pressed }) => [{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }, (pressed || off) && { opacity: 0.35 }]}>
                 <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.btn : 'transparent' }}>
