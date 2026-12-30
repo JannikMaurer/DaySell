@@ -19,7 +19,7 @@ const status = (p: Plan) => {
 };
 
 /** Farbverlauf als Ersatz, solange kein Foto da ist. */
-const SOFT = ['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135deg, #E5C2F1, #F7B9D0)', 'linear-gradient(135deg, #FBD6BF, #F3A7C4)'];
+const SOFT = ['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #D0CDFA, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'];
 
 /* ---------------- Alle eines Bereichs ---------------- */
 /** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
@@ -264,7 +264,7 @@ export function VisionScreen(p: {
                     {uri ? <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: ratio[v.img!] ?? 1 }} /> : null}
                     {v.text ? (uri
                       ? <Text style={[T.small, ink, { padding: 12, paddingTop: 8, fontWeight: '600' }]}>{v.text}</Text>
-                      : <View style={[{ minHeight: 140, padding: 16, justifyContent: 'center' }, gradient(SOFT[v.id.charCodeAt(v.id.length - 1) % 3])]}><Text style={{ fontFamily: SCRIPT, fontSize: v.text.length > 60 ? 20 : 26, lineHeight: v.text.length > 60 ? 27 : 34, textAlign: 'center', color: '#4A0D2E' }}>{v.text}</Text></View>) : null}
+                      : <View style={[{ minHeight: 140, padding: 16, justifyContent: 'center' }, gradient(SOFT[v.id.charCodeAt(v.id.length - 1) % 3])]}><Text style={{ fontFamily: SCRIPT, fontSize: v.text.length > 60 ? 20 : 26, lineHeight: v.text.length > 60 ? 27 : 34, textAlign: 'center', color: '#062854' }}>{v.text}</Text></View>) : null}
                   </Glass>
                 </Pressable>
               );

@@ -263,7 +263,7 @@ export function HomeScreen(p: {
         <View style={{ flexDirection: two ? 'row' : 'column', gap: 16 }}>
           <View style={{ width: two ? col : '100%', paddingTop: 6 }}>
             <Greeting left name={p.name ?? ''} width={col - 12} max={60} />
-            <Text style={[T.body, muted, { fontSize: 16, marginLeft: 4 }]}>{[dateLine, pill, 'Version B'].join('  ·  ')}</Text>
+            <Text style={[T.body, muted, { fontSize: 16, marginLeft: 4 }]}>{[dateLine, pill].join('  ·  ')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{ADDS.map((a) => chip(a.id, a.label, `${a.label} anlegen`, a.icon, () => p.onAdd(a.id)))}</View>
             {moveCard}
             {askName ?? p.assistant}
@@ -289,7 +289,7 @@ export function HomeScreen(p: {
       {p.notice}
       <View style={{ paddingTop: 12 }}>
         <Greeting name={p.name ?? ''} width={width - 12} />
-        <Text style={[T.body, muted, { textAlign: 'center', marginTop: -2 }]}>{dateLine}  ·  Version B</Text>
+        <Text style={[T.body, muted, { textAlign: 'center', marginTop: -2 }]}>{dateLine}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
         {HQ.map((id) => { const x = sectionById(id); return chip(id, x.short ?? x.label, `${x.label} öffnen`, x.icon as IconName, () => p.onGo(id)); })}

@@ -292,7 +292,7 @@ export function AccountEditScreen(p: { account?: Account; accounts: Account[]; /
           <View role="radiogroup" aria-label="Farbe" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
             {COLORS.map((c) => (
               <Pressable key={c.id} role="radio" aria-checked={c.id === color} accessibilityLabel={c.label} onPress={() => setColor(c.id)} style={({ pressed }) => [{ width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: c.id === color ? t.ink : 'transparent', alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}>
-                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.cat[c.id], alignItems: 'center', justifyContent: 'center' }}>{c.id === color ? <Icon name="check" size={16} width={3} color={t.dark ? '#1D0915' : '#FFFFFF'} /> : null}</View>
+                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.cat[c.id], alignItems: 'center', justifyContent: 'center' }}>{c.id === color ? <Icon name="check" size={16} width={3} color={t.dark ? '#061121' : '#FFFFFF'} /> : null}</View>
               </Pressable>
             ))}
           </View>

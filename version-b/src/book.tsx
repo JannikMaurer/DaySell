@@ -10,7 +10,7 @@ export function Book({ left, right, two }: { left: React.ReactNode; right: React
   return (
     <View style={[{ borderRadius: 28, borderWidth: 7, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, overflow: 'hidden' }, two && { flexDirection: 'row' }]}>
       <View style={{ flex: two ? 1 : undefined, minWidth: 0, padding: two ? 20 : 14 }}>{left}</View>
-      {two ? <View pointerEvents="none" style={[{ width: 26 }, gradient(`linear-gradient(90deg, rgba(58,11,36,0), rgba(58,11,36,${t.dark ? 0.55 : 0.17}) 50%, rgba(58,11,36,0))`)]} /> : <View style={{ height: 1, backgroundColor: t.track, marginHorizontal: 14 }} />}
+      {two ? <View pointerEvents="none" style={[{ width: 26 }, gradient(`linear-gradient(90deg, rgba(6,31,66,0), rgba(6,31,66,${t.dark ? 0.55 : 0.17}) 50%, rgba(6,31,66,0))`)]} /> : <View style={{ height: 1, backgroundColor: t.track, marginHorizontal: 14 }} />}
       <View style={{ flex: two ? 1 : undefined, minWidth: 0, padding: two ? 20 : 14 }}>{right}</View>
     </View>
   );

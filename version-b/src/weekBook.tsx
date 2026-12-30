@@ -77,7 +77,7 @@ export function WeekBook(p: DayActions & {
   return (
     <View style={{ marginTop: 12, borderRadius: 28, borderWidth: 7, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, overflow: 'hidden' }}>
       <View style={{ flexDirection: cols === 1 ? 'column' : 'row', flexWrap: cols === 1 ? 'nowrap' : 'wrap' }}>{[week, ...p.days.map(day)]}</View>
-      {cols > 1 ? <View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: '50%', width: 30, marginLeft: -15 }, gradient(`linear-gradient(90deg, rgba(58,11,36,0), rgba(58,11,36,${t.dark ? 0.5 : 0.16}) 50%, rgba(58,11,36,0))`)]} /> : null}
+      {cols > 1 ? <View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: '50%', width: 30, marginLeft: -15 }, gradient(`linear-gradient(90deg, rgba(6,31,66,0), rgba(6,31,66,${t.dark ? 0.5 : 0.16}) 50%, rgba(6,31,66,0))`)]} /> : null}
     </View>
   );
 }

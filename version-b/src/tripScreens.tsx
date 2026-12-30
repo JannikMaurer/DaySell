@@ -13,14 +13,14 @@ const isOver = (x: Plan, today: string) => !!last(x) && last(x)! < today;
 const money = (x: Plan) => { const m = tripMoney(x); return x.money ? (m.left >= 0 ? `noch ${euro(m.left)} von ${euro(x.money)}` : `${euro(-m.left)} über dem Budget`) : m.spent ? `${euro(m.spent)} ausgegeben` : ''; };
 /** Weiße Taste auf einem Foto. */
 const OnPicture = ({ label, onPress }: { label: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ height: 44, borderRadius: 22, paddingHorizontal: 20, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)' }, pressed && { opacity: 0.7 }]}><Text style={{ color: '#7A1446', fontSize: 15, fontWeight: '700' }}>{label}</Text></Pressable>
+  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [{ height: 44, borderRadius: 22, paddingHorizontal: 20, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.94)' }, pressed && { opacity: 0.7 }]}><Text style={{ color: '#0F4189', fontSize: 15, fontWeight: '700' }}>{label}</Text></Pressable>
 );
 
 function TripCard({ x, photos, today, onPress }: { x: Plan; photos: Record<string, string>; today: string; onPress: () => void }) {
   const s = progress(x), when = tripDates(x, today), info = [when, countdown(x, today)].filter(Boolean).join(', ');
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[x.title, info, money(x)].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [{ marginTop: 14 }, pressed && { opacity: 0.8 }]}>
-      <Picture source={planImage(x, photos)!} height={220} top={x.steps.length && !isOver(x, today) ? <View style={{ alignSelf: 'flex-end', height: 28, borderRadius: 14, paddingHorizontal: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}><Text style={[T.num, { color: '#7A1446', fontSize: 13, fontWeight: '800' }]}>{s.pct} %</Text></View> : undefined}>
+      <Picture source={planImage(x, photos)!} height={220} top={x.steps.length && !isOver(x, today) ? <View style={{ alignSelf: 'flex-end', height: 28, borderRadius: 14, paddingHorizontal: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}><Text style={[T.num, { color: '#0F4189', fontSize: 13, fontWeight: '800' }]}>{s.pct} %</Text></View> : undefined}>
         <Text style={[WHITE, { fontFamily: SERIF, fontSize: 25, lineHeight: 31 }]}>{x.title}</Text>
         {info ? <Text style={[T.small, WHITE, T.num, { fontWeight: '600' }]}>{info}</Text> : null}
         {money(x) ? <Text style={[T.small, WHITE, T.num]}>{money(x)}</Text> : null}
@@ -61,7 +61,7 @@ export function TripsScreen(p: { plans: Plan[]; photos: Record<string, string>; 
                   {next.start && !away ? <View style={{ marginBottom: 14 }}><Countdown day={next.start} size={inner < 320 ? 58 : 66} /></View> : null}
                   <OnPicture label="Reise öffnen" onPress={() => p.onOpen(next.id)} />
                 </View>
-                {big ? <View style={{ width: 380 }}><Card style={{ marginTop: 0, backgroundColor: t.dark ? 'rgba(50,14,36,0.9)' : 'rgba(255,248,251,0.9)' }}>{prep}</Card></View> : null}
+                {big ? <View style={{ width: 380 }}><Card style={{ marginTop: 0, backgroundColor: t.dark ? 'rgba(7,29,57,0.9)' : 'rgba(247,250,255,0.9)' }}>{prep}</Card></View> : null}
               </View>
             </Picture>
             {big ? null : <Card>{prep}</Card>}

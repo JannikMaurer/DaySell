@@ -332,7 +332,7 @@ function Slip({ text, color, size: normal, width, lines, begins = true, ends = t
   // Lieber einen Hauch kleiner als mitten im Wort getrennt.
   const word = text.split(/[ -]/).reduce((a, b) => (textWidth(b, 1) > textWidth(a, 1) ? b : a)), size = [normal, normal - 0.5, normal - 1].find((n) => textWidth(word, n) - 0.2 * word.length <= width) ?? normal;
   return (
-    <View style={[{ borderWidth: 1, borderColor: color, backgroundColor: t.dark ? '#2A0C20' : '#FFFFFF', overflow: 'hidden' }, begins ? { borderTopLeftRadius: 5, borderBottomLeftRadius: 5 } : { borderLeftWidth: 0 }, ends ? { borderTopRightRadius: 5, borderBottomRightRadius: 5 } : { borderRightWidth: 0 }]}>
+    <View style={[{ borderWidth: 1, borderColor: color, backgroundColor: t.dark ? '#061931' : '#FFFFFF', overflow: 'hidden' }, begins ? { borderTopLeftRadius: 5, borderBottomLeftRadius: 5 } : { borderLeftWidth: 0 }, ends ? { borderTopRightRadius: 5, borderBottomRightRadius: 5 } : { borderRightWidth: 0 }]}>
       <View style={{ backgroundColor: color + (t.dark ? '59' : '24'), paddingVertical: 0.5 }}>
         <Text numberOfLines={lines} style={[{ fontSize: size, lineHeight: normal + 2, letterSpacing: -0.2, fontWeight: '600', textAlign: 'center', color: t.ink }, lines > 1 && BREAK]}>{text}</Text>
       </View>

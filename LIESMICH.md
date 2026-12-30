@@ -5,7 +5,7 @@ Planer mit Kalender, Aufgaben, Finanzen und eigenen Bereichen (React Native mit 
 | | Version A | Version B |
 | --- | --- | --- |
 | Wo | alles im Hauptordner | nur im Ordner `version-b/` |
-| Stand | fertig und veröffentlicht | Kopie von Version A, bekommt ein neues Design |
+| Stand | fertig und veröffentlicht | wie Version A, aber in Blau |
 | Adresse | https://jannikmaurer.github.io/DaySell/ | https://jannikmaurer.github.io/DaySell/version-b/ |
 
 Beide sind getrennt: Version A benutzt nichts aus `version-b/`, das prüft ein Test. Beide haben eigene

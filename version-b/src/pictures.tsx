@@ -33,8 +33,8 @@ export type Flower = keyof typeof FLOWERS;
 /** Eigenes Foto, sonst bei Reisen ein passendes mitgeliefertes. */
 export const planImage = (p: Plan, photos: Record<string, string>): ImageSourcePropType | null => (p.img && photos[p.img] ? { uri: photos[p.img] } : p.kind === 'reise' ? COVER_IMG[coverFor(p)] : null);
 
-const SHADE = 'linear-gradient(180deg, rgba(40,6,24,0.05) 0%, rgba(40,6,24,0.18) 45%, rgba(40,6,24,0.74) 100%)';
-const SHADE_TOP = 'linear-gradient(180deg, rgba(40,6,24,0.5) 0%, rgba(40,6,24,0.14) 34%, rgba(40,6,24,0.2) 50%, rgba(40,6,24,0.74) 100%)';
+const SHADE = 'linear-gradient(180deg, rgba(3,20,46,0.05) 0%, rgba(3,20,46,0.18) 45%, rgba(3,20,46,0.74) 100%)';
+const SHADE_TOP = 'linear-gradient(180deg, rgba(3,20,46,0.5) 0%, rgba(3,20,46,0.14) 34%, rgba(3,20,46,0.2) 50%, rgba(3,20,46,0.74) 100%)';
 /** Foto mit abgerundeten Ecken. Der Inhalt steht unten in Weiß auf einem dunklen Verlauf. */
 export function Picture({ source, height, style, children, top, shade = true }: { source: ImageSourcePropType; height?: number; style?: StyleProp<ViewStyle>; children?: React.ReactNode; /** Oben links. */ top?: React.ReactNode; shade?: boolean }) {
   const { t } = useStyles();
@@ -47,7 +47,7 @@ export function Picture({ source, height, style, children, top, shade = true }: 
     </View>
   );
 }
-export const WHITE = { color: '#FFFFFF', textShadow: '0px 1px 8px rgba(40,6,24,0.55)' } as object;
+export const WHITE = { color: '#FFFFFF', textShadow: '0px 1px 8px rgba(3,20,46,0.55)' } as object;
 
 /** Ein Spruch für jeden Tag. */
 const QUOTES = [
@@ -80,7 +80,7 @@ export function Countdown({ day, size = 66 }: { day: string; size?: number }) {
   return (
     <View accessible accessibilityLabel={`Noch ${u.d} Tage, ${u.h} Stunden`} style={{ flexDirection: 'row', gap: 10 }}>
       {([[u.d, u.d === 1 ? 'Tag' : 'Tage'], [u.h, 'Std.'], [u.m, 'Min.'], [u.s, 'Sek.']] as const).map(([n, label]) => (
-        <View key={label} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(60,8,34,0.5)' }}>
+        <View key={label} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(5,31,68,0.5)' }}>
           <Text style={[T.num, { color: '#FFFFFF', fontSize: size * 0.33, lineHeight: size * 0.4, fontWeight: '800' }]}>{n}</Text>
           <Text style={{ color: '#FFFFFF', fontSize: 11, lineHeight: 13, fontWeight: '600' }}>{label}</Text>
         </View>

@@ -15,7 +15,8 @@ Entstanden als Kopie von Version A im Hauptordner, seitdem unabhängig. Die beid
 
 `tests/separate.test.ts` prüft das hier und im Hauptordner.
 
-**Stand:** Zuerst kommt das neue Design, danach die Funktionen. Dienste im Internet (Mitteilungen über Cloudflare, Abgleich
+**Stand:** Sieht aus wie Version A, aber in Blau statt Pink, auch das Logo. Alle Farben stehen in `src/theme.ts`. Die Farben der
+Termine, der Ausbildung und der Konten haben eine Bedeutung und sind gleich geblieben. Dienste im Internet (Mitteilungen über Cloudflare, Abgleich
 über GitHub) sind noch aus, alles bleibt auf dem Gerät. Der Schalter dafür ist `SERVICES` in `src/services.ts`.
 
 **Regeln**

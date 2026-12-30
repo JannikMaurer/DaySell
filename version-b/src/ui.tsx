@@ -22,7 +22,7 @@ export function Glass({ style, radius = 28, dense, children }: { style?: StylePr
       ) : null}
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius, backgroundColor: dense ? t.bar : BLUR ? 'transparent' : t.dark ? 'rgba(72,18,50,0.72)' : 'rgba(255,255,255,0.72)' }, !dense && gradient(t.sheen)]}
+        style={[StyleSheet.absoluteFill, { zIndex: -1, borderRadius: radius, backgroundColor: dense ? t.bar : BLUR ? 'transparent' : t.dark ? 'rgba(9,41,82,0.72)' : 'rgba(255,255,255,0.72)' }, !dense && gradient(t.sheen)]}
       />
       {children}
     </View>
@@ -62,7 +62,7 @@ type BtnProps = {
   accessibilityLabel?: string;
 };
 
-/** Hauptaktion: kräftiges Pink. */
+/** Hauptaktion: kräftiges Blau. */
 export function PrimaryButton({ label, onPress, disabled, style, small, icon, solid }: BtnProps) {
   const t = useTheme();
   return (
@@ -172,7 +172,7 @@ export function IconButton({ onPress, accessibilityLabel, disabled, children }: 
   );
 }
 
-/** Kleine Aktion: zart rosa hinterlegt. */
+/** Kleine Aktion: zart blau hinterlegt. */
 export function TintButton({ label, onPress, disabled, style, icon }: BtnProps) {
   const t = useTheme();
   return (
@@ -439,7 +439,7 @@ export function Sheet({ title, text, onClose, children }: { title: string; text?
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center', padding: 10, paddingTop: Math.max(insets.top, 10), paddingBottom: Math.max(insets.bottom, 10) }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(29,9,21,0.5)' }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,17,33,0.5)' }]} />
         <View style={{ width: '100%', maxWidth: 540, maxHeight: '100%', borderRadius: 32, overflow: 'hidden', backgroundColor: t.bg, borderWidth: 1, borderColor: t.edge }}>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 18, gap: 10 }} keyboardShouldPersistTaps="handled">
             <Text accessibilityRole="header" style={[T.h2, ink, { fontSize: 19, marginHorizontal: 4 }]}>{title}</Text>
@@ -550,7 +550,7 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 ];
 const NEW: Record<Tab, string> = { home: 'Neu eintragen', calendar: 'Termin anlegen', tasks: 'To-Do anlegen', overview: 'Ausgabe erfassen' };
 
-/** Leiste unten aus weinrotem Glas. In der Mitte das Plus, passend zum Bereich. */
+/** Leiste unten aus nachtblauem Glas. In der Mitte das Plus, passend zum Bereich. */
 export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: number; onTab: (t: Tab) => void; onNew: () => void }) {
   const { t } = useStyles();
   const insets = useSafeAreaInsets();
@@ -570,7 +570,7 @@ export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: 
         <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 14, letterSpacing: -0.1, fontWeight: on ? '700' : '500', color: '#FFFFFF' }}>{x.label}</Text>
         {badge ? (
           <View style={[styles.badge, { backgroundColor: '#FFFFFF' }]}>
-            <Text style={{ color: '#8E1550', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text>
+            <Text style={{ color: '#114C9F', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{badge > 99 ? '99+' : badge}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -578,13 +578,13 @@ export function TabBar({ tab, openTasks, onTab, onNew }: { tab: Tab; openTasks: 
   };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, right: 10, bottom: Math.max(insets.bottom - 13, 10), alignItems: 'center' }}>
-      <View style={[styles.bar, { backgroundColor: BLUR ? 'transparent' : t.dark ? '#5A0D31' : '#6D1138' }]}>
+      <View style={[styles.bar, { backgroundColor: BLUR ? 'transparent' : t.dark ? '#0A2F65' : '#113979' }]}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 34 }, gradient(t.wineGlass)]} />
         <View role="tablist" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 }}>
           {/* Beide Hälften gleich breit, damit das Plus genau in der Mitte sitzt. */}
           <View style={styles.half}>{TABS.slice(0, 2).map(item)}</View>
           <Pressable accessibilityRole="button" accessibilityLabel={NEW[tab]} onPress={onNew} style={({ pressed: p }) => [styles.add, p && pressed]}>
-            <Icon name="plus" size={26} color="#8E1550" width={2.6} />
+            <Icon name="plus" size={26} color="#114C9F" width={2.6} />
           </Pressable>
           <View style={styles.half}>{TABS.slice(2).map(item)}</View>
         </View>
@@ -725,11 +725,11 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   side: { minWidth: 84 },
   notice: { marginTop: 12, paddingLeft: 16, paddingRight: 4, borderRadius: 22, borderWidth: 1, flexDirection: 'row', alignItems: 'center' },
-  bar: { width: '100%', maxWidth: 540, height: 68, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.5), inset 0px -1px 1px rgba(255,255,255,0.18), 0px 14px 34px rgba(58,8,24,0.3)' },
+  bar: { width: '100%', maxWidth: 540, height: 68, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', boxShadow: 'inset 0px 1.5px 1px rgba(255,255,255,0.5), inset 0px -1px 1px rgba(255,255,255,0.18), 0px 14px 34px rgba(9,28,63,0.3)' },
   label: { fontSize: 14, fontWeight: '600', marginHorizontal: 4, marginBottom: 6 },
   field: { height: 46, borderRadius: 23, borderWidth: 1, paddingHorizontal: 14, fontSize: 16 },
   tab: { flex: 1, borderRadius: 27, minWidth: 0, height: 54, alignItems: 'center', justifyContent: 'center', gap: 3 },
   half: { flex: 1, minWidth: 0, flexDirection: 'row' },
-  add: { width: 52, height: 52, borderRadius: 26, marginHorizontal: 4, backgroundColor: '#FFFFFF', boxShadow: '0px 4px 12px rgba(40,5,20,0.35)', alignItems: 'center', justifyContent: 'center' },
+  add: { width: 52, height: 52, borderRadius: 26, marginHorizontal: 4, backgroundColor: '#FFFFFF', boxShadow: '0px 4px 12px rgba(4,19,45,0.35)', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 3, left: '50%', marginLeft: 7, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
 });

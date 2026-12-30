@@ -118,8 +118,8 @@ export default function App() {
   // Der Rand hinter der App und die Leiste des Browsers sollen dieselbe Farbe haben.
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    document.body.style.background = look ? (look === 'dark' ? '#1D0915' : '#F8E4EE') : '';
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', (look ?? (/dark/.test(m.getAttribute('media') ?? '') ? 'dark' : 'light')) === 'dark' ? '#1D0915' : '#F8E4EE'));
+    document.body.style.background = look ? (look === 'dark' ? '#061121' : '#E2EBF8') : '';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', (look ?? (/dark/.test(m.getAttribute('media') ?? '') ? 'dark' : 'light')) === 'dark' ? '#061121' : '#E2EBF8'));
   }, [look]);
   return (
     <SafeAreaProvider>

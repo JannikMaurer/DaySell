@@ -13,11 +13,11 @@ const mouse = Platform.OS === 'web' && typeof matchMedia === 'function' && match
 const ROW = mouse ? 36 : 44;
 
 type Props = { name: string; section: SectionId | null; closed: GroupId[]; badges: Partial<Record<SectionId, number>>; onGo: (id: SectionId) => void; onSearch: () => void; /** Wo die Daten liegen, zum Beispiel „Auf allen Geräten gleich“. */ saved: string };
-const Badge = ({ n }: { n: number }) => <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8E1550', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{n > 99 ? '99+' : n}</Text></View>;
+const Badge = ({ n }: { n: number }) => <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#114C9F', fontSize: 11, lineHeight: 14, fontWeight: '800' }}>{n > 99 ? '99+' : n}</Text></View>;
 
 function Wine({ children, style }: { children: React.ReactNode; style: object }) {
   const t = useTheme();
-  return <View role="navigation" aria-label="Menü" style={[{ backgroundColor: t.dark ? '#46092A' : '#5E0B2E' }, gradient(t.wineGlass), style]}>{children}</View>;
+  return <View role="navigation" aria-label="Menü" style={[{ backgroundColor: t.dark ? '#042450' : '#0C2F68' }, gradient(t.wineGlass), style]}>{children}</View>;
 }
 
 export function Menu(p: Props & { onClosed: (l: GroupId[]) => void; onHide: () => void; /** Liegt über der Seite und schließt sich nach der Wahl. */ over?: boolean }) {
@@ -37,7 +37,7 @@ export function Menu(p: Props & { onClosed: (l: GroupId[]) => void; onHide: () =
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, marginBottom: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontFamily: SERIF, fontSize: 22, lineHeight: 28, color: WHITE }}>{planerName(p.name)}</Text>
-          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: SOFT }}>Version B</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: SOFT }}>Dein digitales Zuhause</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={p.over ? 'Menü schließen' : 'Menü einklappen'} onPress={p.onHide} style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}><Icon name={p.over ? 'close' : 'hide'} size={20} color={SOFT} /></Pressable>
       </View>
@@ -99,8 +99,8 @@ export function Drawer({ onClose, children }: { onClose: () => void; children: R
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(29,9,21,0.5)' }]} />
-        <View style={{ width: 300, maxWidth: '86%', height: '100%', borderTopRightRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', boxShadow: '8px 0px 40px rgba(29,9,21,0.4)' }}>{children}</View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(6,17,33,0.5)' }]} />
+        <View style={{ width: 300, maxWidth: '86%', height: '100%', borderTopRightRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', boxShadow: '8px 0px 40px rgba(6,17,33,0.4)' }}>{children}</View>
       </View>
     </Modal>
   );

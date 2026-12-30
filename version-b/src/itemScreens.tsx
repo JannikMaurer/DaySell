@@ -13,7 +13,7 @@ import { DateField, dayText } from './when';
 import { useShell } from './shellContext';
 
 const HERO = { bucket: PICS.ballon, wunsch: PICS.geschenk, buch: PICS.buecher };
-const COVERS = ['#7A1446,#B8155F', '#3A2A5E,#6E4FA0', '#A3413F,#D98A6B', '#24505C,#4E8C93', '#5A1C3B,#8C4A6B', '#7B5A1E,#B99243', '#2F5136,#6B9468'];
+const COVERS = ['#0F4189,#1A60CC', '#3A2A5E,#6E4FA0', '#A3413F,#D98A6B', '#24505C,#4E8C93', '#153664,#406496', '#7B5A1E,#B99243', '#2F5136,#6B9468'];
 const hash = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** Buchdeckel: eigenes Foto oder ein schlichter Einband mit dem Titel. */
@@ -21,7 +21,7 @@ export function BookCover({ item, width, photo }: { item: Pick<Item, 'title' | '
   // Der Titel soll auch bei langen Wörtern ohne Trennung passen. Auf kleinen Deckeln steht nur der Anfangsbuchstabe.
   const long = Math.max(...item.title.split(/[\s-]+/).map((x) => x.length), 1), size = Math.max(8, Math.min(width / 7.2, (width * 0.78) / (long * 0.56))), tiny = width < 60;
   return (
-    <View aria-hidden style={{ width, height: width * 1.48, borderRadius: 5, borderTopRightRadius: 9, borderBottomRightRadius: 9, overflow: 'hidden', boxShadow: '0px 4px 10px rgba(58,8,24,0.28)' }}>
+    <View aria-hidden style={{ width, height: width * 1.48, borderRadius: 5, borderTopRightRadius: 9, borderBottomRightRadius: 9, overflow: 'hidden', boxShadow: '0px 4px 10px rgba(9,28,63,0.28)' }}>
       {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : (
         <View style={[{ flex: 1, justifyContent: 'space-between', paddingVertical: width * 0.1, paddingLeft: width * 0.15, paddingRight: width * 0.07 }, gradient(`linear-gradient(150deg, ${COVERS[hash(item.title) % COVERS.length]})`)]}>
           <Text numberOfLines={tiny ? 1 : 5} style={{ fontFamily: SERIF, color: '#FFFFFF', fontSize: tiny ? width * 0.52 : size, lineHeight: tiny ? width * 0.7 : size * 1.22 }}>{tiny ? [...item.title.trim()][0]?.toUpperCase() : item.title}</Text>
@@ -82,7 +82,7 @@ export function ItemsScreen(p: {
       <Glass key={i.id} radius={24} style={{ width: tile }}>
         <Pressable accessibilityRole="button" accessibilityLabel={[`${i.title} öffnen`, info(i)].filter(Boolean).join(', ')} onPress={() => p.onOpen(i.id)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
           <View style={{ height: tile * 0.92, overflow: 'hidden' }}>
-            {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, gradient(['linear-gradient(135deg, #F7B7CF, #F9D3BE)', 'linear-gradient(135deg, #E5C2F1, #F7B9D0)', 'linear-gradient(135deg, #FBD6BF, #F3A7C4)'][hash(i.title) % 3])]}><Icon name="gift" size={tile * 0.32} color="#8E1550" width={1.3} /></View>}
+            {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, gradient(['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #D0CDFA, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'][hash(i.title) % 3])]}><Icon name="gift" size={tile * 0.32} color="#114C9F" width={1.3} /></View>}
           </View>
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 2, minHeight: 62, paddingVertical: 6 }}>
@@ -141,7 +141,7 @@ export function ItemsScreen(p: {
                         </Pressable>
                       ))}
                     </View>
-                    <View aria-hidden style={[{ height: 11, borderRadius: 4, boxShadow: '0px 6px 10px rgba(58,8,24,0.22)' }, gradient(t.wineGlass)]} />
+                    <View aria-hidden style={[{ height: 11, borderRadius: 4, boxShadow: '0px 6px 10px rgba(9,28,63,0.22)' }, gradient(t.wineGlass)]} />
                   </View>
                 ))}
               </View>
