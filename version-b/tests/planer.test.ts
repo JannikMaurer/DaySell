@@ -141,7 +141,7 @@ test('Monatsfokus und Bundesland bleiben erhalten, Kaputtes fällt weg', () => {
   assert.deepEqual(load({ calendar: { ...emptyCalendar(), focus: { '2027-03': 'Sport' } } }, { calendar: c }).calendar.focus, { '2027-03': 'Sport', '2027-01': 'Ankommen' });
 });
 
-/* ---------- Zeit für mich ---------- */
+/* ---------- Fokus-Timer ---------- */
 const ev = (title: string, from: number, to: number) => occurrences([newEvent({ title, cat: 'privat', start: T, end: T, from, to, rule: null, place: '', note: '', cost: 0, env: null })], T, T)[0];
 test('Timer rechnet mit der Uhr: Pause, Weiter, Ende und Abbruch', () => {
   const t0 = new Date('2026-12-28T10:00:00').getTime(), min = 60_000;

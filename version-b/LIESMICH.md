@@ -15,8 +15,9 @@ Entstanden als Kopie von Version A im Hauptordner, seitdem unabhängig. Die beid
 
 `tests/separate.test.ts` prüft das hier und im Hauptordner.
 
-**Stand:** Sieht aus wie Version A, aber in Blau statt Pink, auch das Logo. Alle Farben stehen in `src/theme.ts`. Die Farben der
-Termine, der Ausbildung und der Konten haben eine Bedeutung und sind gleich geblieben. Dienste im Internet (Mitteilungen über Cloudflare, Abgleich
+**Stand:** Aufgebaut wie Version A, aber in Blau statt Pink, auch das Logo. Blumen, Schreibschrift und Tiermuster gibt es hier nicht:
+Überschriften stehen in Albert Sans (`assets/fonts/Titel.ttf`, SIL Open Font License), die Ordner bei „Meine Bereiche“ zeichnet
+`src/areas.tsx` selbst. Alle Farben stehen in `src/theme.ts`. Dienste im Internet (Mitteilungen über Cloudflare, Abgleich
 über GitHub) sind noch aus, alles bleibt auf dem Gerät. Der Schalter dafür ist `SERVICES` in `src/services.ts`.
 
 **Regeln**

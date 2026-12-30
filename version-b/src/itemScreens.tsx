@@ -5,7 +5,7 @@ import { MAX_CENTS, cents, eur, euro, plural } from './logic';
 import { LISTS, STATES, asLines, emptyItem, readLines, seriesOf, setState, sortItems, sums, takeOver, webLink, type Item, type ItemDraft, type Line, type ListId, type Series } from './collection';
 import type { Plan } from './plans';
 import { PICS, Picture, WHITE } from './pictures';
-import { SERIF, gradient, type as T } from './theme';
+import { TITLE, gradient, type as T } from './theme';
 import { Folder } from './areas';
 import { Bar, BottomAction, Card, Check, Choice, DangerButton, Field, Glass, GlassButton, Grid, Icon, PrimaryButton, Screen, Sheet, Switch, TintButton, TopBar, useStyles, useRoom } from './ui';
 import { QuickAdd } from './book';
@@ -24,7 +24,7 @@ export function BookCover({ item, width, photo }: { item: Pick<Item, 'title' | '
     <View aria-hidden style={{ width, height: width * 1.48, borderRadius: 5, borderTopRightRadius: 9, borderBottomRightRadius: 9, overflow: 'hidden', boxShadow: '0px 4px 10px rgba(9,28,63,0.28)' }}>
       {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : (
         <View style={[{ flex: 1, justifyContent: 'space-between', paddingVertical: width * 0.1, paddingLeft: width * 0.15, paddingRight: width * 0.07 }, gradient(`linear-gradient(150deg, ${COVERS[hash(item.title) % COVERS.length]})`)]}>
-          <Text numberOfLines={tiny ? 1 : 5} style={{ fontFamily: SERIF, color: '#FFFFFF', fontSize: tiny ? width * 0.52 : size, lineHeight: tiny ? width * 0.7 : size * 1.22 }}>{tiny ? [...item.title.trim()][0]?.toUpperCase() : item.title}</Text>
+          <Text numberOfLines={tiny ? 1 : 5} style={{ fontFamily: TITLE, color: '#FFFFFF', fontSize: tiny ? width * 0.52 : size, lineHeight: tiny ? width * 0.7 : size * 1.22 }}>{tiny ? [...item.title.trim()][0]?.toUpperCase() : item.title}</Text>
           {item.by && !tiny ? <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,0.88)', fontSize: size * 0.72, lineHeight: size * 0.95 }}>{item.by}</Text> : null}
         </View>
       )}
@@ -82,7 +82,7 @@ export function ItemsScreen(p: {
       <Glass key={i.id} radius={24} style={{ width: tile }}>
         <Pressable accessibilityRole="button" accessibilityLabel={[`${i.title} öffnen`, info(i)].filter(Boolean).join(', ')} onPress={() => p.onOpen(i.id)} style={({ pressed }) => pressed && { opacity: 0.7 }}>
           <View style={{ height: tile * 0.92, overflow: 'hidden' }}>
-            {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, gradient(['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #D0CDFA, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'][hash(i.title) % 3])]}><Icon name="gift" size={tile * 0.32} color="#114C9F" width={1.3} /></View>}
+            {photo ? <Image source={{ uri: photo }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} /> : <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, gradient(['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #C6D6FB, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'][hash(i.title) % 3])]}><Icon name="gift" size={tile * 0.32} color="#114C9F" width={1.3} /></View>}
           </View>
         </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 2, minHeight: 62, paddingVertical: 6 }}>
@@ -104,7 +104,7 @@ export function ItemsScreen(p: {
         <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={L.title} action={{ label: L.add, onPress: p.onNew }} />
         {p.notice}
         <Picture source={HERO[p.list]} height={inner >= 860 ? 260 : inner >= 640 ? 230 : 200} style={{ marginTop: 10, borderRadius: 32 }}>
-          <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: inner >= 640 ? 36 : 27, lineHeight: inner >= 640 ? 45 : 34 }]}>{head}</Text>
+          <Text accessibilityRole="header" style={[WHITE, { fontFamily: TITLE, fontSize: inner >= 640 ? 36 : 27, lineHeight: inner >= 640 ? 45 : 34 }]}>{head}</Text>
           {sub ? <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginTop: 2, maxWidth: 520 }]}>{sub}</Text> : null}
         </Picture>
         <View style={{ flexDirection: inner >= 560 ? 'row' : 'column', gap: 8, marginTop: 14 }}>

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import { Bouquet } from './pictures';
+import { Animated, Easing, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import {
   MONTHS, backupDue, calc, cents as toCents, dayLabel, envName, euro, fmtDate, iso, longDay, perMonth, sorted, totals, uid,
   type Entry, type Row, type Settings,
@@ -45,7 +44,7 @@ export function Welcome(p: { name: string; settings: Settings; list: Entry[]; /*
   const now = new Date();
   let sub: string, over = false;
   const c = calc(p.settings, p.list, now.getFullYear(), now.getMonth(), now);
-  if (p.firstRun) sub = 'Schön, dass du da bist.';
+  if (p.firstRun) sub = 'Dein Planer ist bereit.';
   else if (c.budget) {
     if (c.todayLeft >= 0) sub = `Heute kannst du noch ${euro(c.todayLeft)} ausgeben.`;
     else { sub = `Heute bist du ${euro(-c.todayLeft)} über dem Tagesbudget.`; over = true; }
@@ -55,8 +54,8 @@ export function Welcome(p: { name: string; settings: Settings; list: Entry[]; /*
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade, zIndex: 10 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Begrüßung überspringen" onPress={close} style={[StyleSheet.absoluteFill, s.welcome, { backgroundColor: t.bg }]}>
         <Animated.View style={{ alignItems: 'center', transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>
-          <Bouquet of="strauss" height={190} />
-          <View style={{ marginTop: 16, width: width - 40 }}><Greeting name={p.name} width={width - 56} max={44} /></View>
+          <Image source={require('../assets/logo.webp')} accessibilityIgnoresInvertColors aria-hidden style={{ width: 112, height: 112, borderRadius: 26 }} />
+          <View style={{ marginTop: 22, width: width - 40 }}><Greeting name={p.name} width={width - 56} max={34} /></View>
           <Text style={[T.body, over ? [red, { fontWeight: '600' }] : muted, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23 }]}>{sub}</Text>
           {p.lines.slice(0, 3).map((l, i) => <Text key={l} style={[T.body, i ? muted : ink, { marginTop: 4, textAlign: 'center', fontSize: 17, lineHeight: 23, fontWeight: i ? '400' : '600' }]}>{l}</Text>)}
         </Animated.View>

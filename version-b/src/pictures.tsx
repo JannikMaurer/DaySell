@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 import { until } from './days';
 import { coverFor, type Plan } from './plans';
-import { SCRIPT, gradient, type as T } from './theme';
+import { gradient, type as T } from './theme';
 import { useStyles } from './ui';
 
 /** Titelbilder für Reisen, 1920 Punkte breit. */
@@ -18,18 +18,10 @@ export const COVER_SMALL: Record<string, ImageSourcePropType> = {
   altstadt: require('../assets/bilder/klein/altstadt.webp'), berge: require('../assets/bilder/klein/berge.webp'), stadt: require('../assets/bilder/klein/stadt.webp'), wolken: require('../assets/bilder/klein/wolken.webp'),
   insel: require('../assets/bilder/klein/insel.webp'), bali: require('../assets/bilder/klein/bali.webp'), italien: require('../assets/bilder/klein/italien.webp'), paris: require('../assets/bilder/klein/paris.webp'),
 };
-export const PICS: Record<'kirsche' | 'ballon' | 'buecher' | 'bibliothek' | 'geschenk' | 'sparen', ImageSourcePropType> = {
-  kirsche: require('../assets/bilder/kirsche.webp'),
+export const PICS: Record<'ballon' | 'buecher' | 'bibliothek' | 'geschenk' | 'sparen', ImageSourcePropType> = {
   ballon: require('../assets/bilder/ballon.webp'), buecher: require('../assets/bilder/buecher.webp'), bibliothek: require('../assets/bilder/bibliothek.webp'), geschenk: require('../assets/bilder/geschenk.webp'),
   sparen: require('../assets/bilder/sparen.webp'),
 };
-/** Blumen ohne Hintergrund. ratio: Breite durch Höhe. */
-const FLOWERS = {
-  strauss: { img: require('../assets/bilder/frei/strauss.webp') as ImageSourcePropType, ratio: 1.01 }, rosen: { img: require('../assets/bilder/frei/rosen.webp') as ImageSourcePropType, ratio: 0.718 },
-  spinnenlilien: { img: require('../assets/bilder/frei/spinnenlilien.webp') as ImageSourcePropType, ratio: 0.886 }, lilie: { img: require('../assets/bilder/frei/lilie.webp') as ImageSourcePropType, ratio: 0.976 },
-  pfingstrosen: { img: require('../assets/bilder/frei/pfingstrosen.webp') as ImageSourcePropType, ratio: 1.224 },
-};
-export type Flower = keyof typeof FLOWERS;
 /** Eigenes Foto, sonst bei Reisen ein passendes mitgeliefertes. */
 export const planImage = (p: Plan, photos: Record<string, string>): ImageSourcePropType | null => (p.img && photos[p.img] ? { uri: photos[p.img] } : p.kind === 'reise' ? COVER_IMG[coverFor(p)] : null);
 
@@ -48,28 +40,6 @@ export function Picture({ source, height, style, children, top, shade = true }: 
   );
 }
 export const WHITE = { color: '#FFFFFF', textShadow: '0px 1px 8px rgba(3,20,46,0.55)' } as object;
-
-/** Ein Spruch für jeden Tag. */
-const QUOTES = [
-  'Kleine Schritte zählen auch.', 'Mach es für dich.', 'Heute ist ein guter Tag, um anzufangen.', 'Du bist weiter, als du denkst.', 'Erst du, dann die Liste.', 'Schönes braucht auch einen Termin.',
-  'Eins nach dem anderen.', 'Träum groß, plan klein.', 'Dein Tempo ist richtig.', 'Weniger müssen, mehr mögen.', 'Fang da an, wo du gerade stehst.', 'Ordnung im Plan, Ruhe im Kopf.',
-];
-export const quoteFor = (day: number) => QUOTES[((day % QUOTES.length) + QUOTES.length) % QUOTES.length];
-/** Freigestellte Blumen ohne Rahmen: Sie stehen direkt auf der Seite. */
-export function Bouquet({ of, height, style }: { of: Flower; height: number; style?: StyleProp<ViewStyle> }) {
-  const f = FLOWERS[of];
-  return <View style={[{ height, width: height * f.ratio, maxWidth: '100%' }, style]}><Image source={f.img} resizeMode="contain" accessibilityIgnoresInvertColors aria-hidden style={{ width: '100%', height: '100%' }} /></View>;
-}
-/** Jeden Tag andere Blumen, darunter der Spruch. */
-export function QuoteFlowers({ day, height, style }: { day: number; height: number; style?: StyleProp<ViewStyle> }) {
-  const { ink } = useStyles(), all = Object.keys(FLOWERS) as Flower[];
-  return (
-    <View style={[{ alignItems: 'center', justifyContent: 'center' }, style]}>
-      <Bouquet of={all[((day % all.length) + all.length) % all.length]} height={height} />
-      <Text style={[ink, { fontFamily: SCRIPT, fontSize: 28, lineHeight: 38, textAlign: 'center', marginTop: 6 }]}>{quoteFor(day)}</Text>
-    </View>
-  );
-}
 
 /** Laufender Countdown in vier Kreisen. */
 export function Countdown({ day, size = 66 }: { day: string; size?: number }) {

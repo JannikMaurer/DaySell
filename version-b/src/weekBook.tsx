@@ -11,7 +11,7 @@ import { billsIn } from './money';
 import type { Settings } from './logic';
 import { Mini } from './todayScreen';
 import { QuickAdd, TopThree } from './book';
-import { SCRIPT, SERIF, gradient, type as T } from './theme';
+import { TITLE, gradient, type as T } from './theme';
 import { Check, Icon, useStyles } from './ui';
 import type { DayActions } from './calendarScreen';
 import { useShell } from './shellContext';
@@ -25,7 +25,7 @@ export function WeekBook(p: DayActions & {
   const cell = (i: number) => ({ width: `${100 / cols}%` as const, minHeight: cols === 1 ? 0 : 236, padding: cols === 1 ? 14 : 12, borderTopWidth: i >= cols ? 1 : 0, borderLeftWidth: i % cols ? 1 : 0, ...line });
   const week = (
     <View key="week" style={[cell(0), { backgroundColor: t.tint }]}>
-      <Text accessibilityRole="header" style={{ fontFamily: SCRIPT, fontSize: 32, lineHeight: 42, color: t.accent }}>Woche {isoWeek(mon)}</Text>
+      <Text accessibilityRole="header" style={{ fontFamily: TITLE, fontSize: 23, lineHeight: 34, color: t.accent }}>Woche {isoWeek(mon)}</Text>
       <Text style={[T.small, muted, { marginBottom: 6 }]}>{shortDay(mon)} bis {shortDay(p.days[6])}</Text>
       <Text style={[T.body, ink, { fontWeight: '700' }]}>Darum geht es</Text>
       <TopThree value={weekOf(p.notes, mon)} what="Wochenziel" onChange={(l) => p.onDays((d) => setWeek(d, mon, l))} />
@@ -40,7 +40,7 @@ export function WeekBook(p: DayActions & {
         {look ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 60, backgroundColor: t.wash[look] }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, marginBottom: 6 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={`${longDay(d)} öffnen`} onPress={() => p.onDay(d)} style={({ pressed }) => [{ flex: 1, minWidth: 0, minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 8 }, pressed && { opacity: 0.6 }]}>
-            <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: now ? t.btn : 'transparent' }}><Text style={[T.num, { fontFamily: SERIF, fontSize: 21, lineHeight: 27, color: now ? t.btnText : free ? t.accent : t.ink }]}>{+d.slice(8)}</Text></View>
+            <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: now ? t.btn : 'transparent' }}><Text style={[T.num, { fontFamily: TITLE, fontSize: 21, lineHeight: 27, color: now ? t.btnText : free ? t.accent : t.ink }]}>{+d.slice(8)}</Text></View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[ink, { fontSize: 14, lineHeight: 17, fontWeight: '700' }]}>{DAY_SHORT[weekday(d)]}</Text>
               {free || look ? <Text numberOfLines={1} style={[{ fontSize: 12, lineHeight: 15, fontWeight: '600' }, free ? { color: t.accent } : ink]}>{free ?? LOOKS.find((l) => l.id === look)!.name}</Text> : null}

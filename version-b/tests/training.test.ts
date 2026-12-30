@@ -5,7 +5,7 @@ import { cleanCalendar, emptyCalendar, newEvent, plusDays, weekday, type Art, ty
 import { dayLooks, applyPlan, dayKind, daysLeft, isPlanFile, nextPhase, notices, parsePlanFile, planLines, phaseAt, phases, schoolDays, vacations, workDay } from '../src/training';
 import { markHanded, pending, reminders, toReminders } from '../src/reminders';
 import { toIcsAll } from '../src/ics';
-import { scriptSize, scriptWidth } from '../src/script';
+import { fitSize, textWidth } from '../src/titleFit';
 
 const base: Draft = { title: '', cat: 'arbeit', start: '', end: '', from: null, to: null, rule: null, place: '', note: '', cost: 0, env: null };
 const ev = (id: string, art: Art | undefined, start: string, end = start, o: Partial<CalEvent> = {}): CalEvent => ({ ...newEvent({ ...base, title: id, start, end, ...(art ? { art } : {}) }), id, ...o });
@@ -169,8 +169,8 @@ test('Zusammenfassung vor dem Eintragen', () => {
 
 test('Begrüßung passt in jede Breite', () => {
   for (const name of ['', 'Lena', 'Maximiliane', 'Wilhelmina-Mathilda Wxyz', 'Żółć 你好']) for (const w of [280, 350, 500]) {
-    const text = `Good Afternoon ${name}`, size = scriptSize(text, w);
-    assert.ok(size >= 12 && size <= 40 && (size === 12 || scriptWidth(text) * size <= w), `${name} ${w} ${size}`);
+    const text = `Good Afternoon ${name}`, size = fitSize(text, w);
+    assert.ok(size >= 12 && size <= 32 && (size === 12 || textWidth(text) * size <= w), `${name} ${w} ${size}`);
   }
 });
 

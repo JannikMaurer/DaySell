@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { fmtDate } from './logic';
 import { HOME_LAND, LANDS, NATIONWIDE } from './calendar';
-import { CC_BY, CC_BY_4, FURS, LILY, UNSPLASH } from './credits';
+import { UNSPLASH } from './credits';
 import type { LookMode } from './prefs';
 import { SERVICES } from './services';
 import { type as T } from './theme';
@@ -15,7 +15,6 @@ export type BackupProps = { last: string | null; msg: { text: string; error?: bo
 export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer Stand, oder null, wo es ihn nicht gibt. */ sync: { on: boolean; line: string; bad: boolean } | null; onSync: () => void; /** Von einem Gerät oder Symbol aufs andere. */ onMove: () => void; name: string; land: string | null; notice?: React.ReactNode; backup: BackupProps; onBack: () => void; onName: (n: string) => void; onLand: (l: string | null) => void; onBudget: () => void; onRemind: () => void; /** Mitteilungen sind auf diesem Gerät an. */ pushOn: boolean; look: LookMode; onLook: (l: LookMode) => void }) {
   const { ink, muted, red } = useStyles();
   const [name, setName] = useState(p.name);
-  const [furs, setFurs] = useState(false);
   const link = (label: string, url: string) => <Text key={label} accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => {}); }} style={[T.small, ink, { fontSize: 14, paddingVertical: 6, textDecorationLine: 'underline' }]}>{label}</Text>;
   return (
     <Screen>
@@ -61,9 +60,8 @@ export function SettingsScreen(p: { /** Abgleich zwischen den Geräten: kurzer S
         {p.backup.msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 10, fontWeight: '600', fontSize: 14 }, p.backup.msg.error ? red : ink]}>{p.backup.msg.text}</Text> : null}
       </Card>
       <Card title="Bilder">
-        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die Fotos bei Reisen, Listen und auf der Startseite sind von Unsplash, die roten Spinnenlilien von iNaturalist, zugeschnitten und in Licht und Farbe angepasst. Auf den Ordnern sind echte Fellfotos von Unsplash und Flickr, zugeschnitten und zum Teil rosa eingefärbt.</Text>
-        <TintButton label={furs ? 'Fotografen ausblenden' : 'Fotografen ansehen'} onPress={() => setFurs(!furs)} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-        {furs ? <View style={{ marginTop: 8 }}>{FURS.map((f) => link(`Ordner ${f.area}: „${f.title}“ von ${f.by}`, f.url))}{link('Lizenz für die Ordner-Fotos: CC BY 2.0', CC_BY)}{link(`${LILY.title}: Foto von ${LILY.by}`, LILY.url)}{link('Lizenz für die Spinnenlilie: CC BY 4.0', CC_BY_4)}{link('Alle anderen Fotos: Unsplash-Lizenz', UNSPLASH)}</View> : null}
+        <Text style={[T.small, muted, { marginTop: 2, fontSize: 14 }]}>Die Fotos bei Reisen, Zielen, Büchern und Wünschen sind von Unsplash, zugeschnitten und in Licht und Farbe angepasst.</Text>
+        {link('Unsplash-Lizenz ansehen', UNSPLASH)}
       </Card>
       </Grid>
     </Screen>

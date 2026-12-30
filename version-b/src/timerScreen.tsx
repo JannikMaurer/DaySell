@@ -1,4 +1,4 @@
-// „Zeit für mich“: Assistent, Timer und Wochenziel.
+// Fokus-Timer: Assistent, Timer und Wochenziel.
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { dayLabel, minutes } from './logic';
@@ -36,10 +36,10 @@ export function TimerScreen(p: {
   if (run) {
     return (
       <Screen>
-        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Zeit für mich" />
+        <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Fokus-Timer" />
         {p.notice}
         <View style={{ alignItems: 'center', paddingTop: 26 }}>
-          <Text accessibilityRole="header" style={[T.h1, ink, { textAlign: 'center' }]}>{run.what || 'Nur für dich'}</Text>
+          <Text accessibilityRole="header" style={[T.h1, ink, { textAlign: 'center' }]}>{run.what || 'Fokus-Zeit'}</Text>
           <View style={{ marginTop: 24 }}>
             <Ring size={size} part={left / run.len} width={14}>
               <Text accessibilityLabel={`Noch ${minutes(Math.ceil(left / 60))}`} style={[ink, T.num, { fontSize: 58, lineHeight: 66, fontWeight: '300', letterSpacing: -1.5 }]}>{mmss(left)}</Text>
@@ -61,7 +61,7 @@ export function TimerScreen(p: {
   }
   return (
     <Screen>
-      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Zeit für mich" />
+      <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Fokus-Timer" />
       {p.notice}
       <Headline head="Nimm dir einen Moment." sub={p.advice.text} />
       {p.advice.at != null ? <TintButton label={`Um ${clock(p.advice.at)} Uhr freihalten`} onPress={() => p.onReserve(what, p.advice.min, p.advice.at!)} style={{ marginTop: 12, marginLeft: 6, alignSelf: 'flex-start' }} /> : null}
@@ -88,7 +88,7 @@ export function TimerScreen(p: {
         {data.log.slice(-5).reverse().map((x) => (
           <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 6 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[T.body, ink, { fontWeight: '600' }]}>{x.what || 'Nur für mich'}</Text>
+              <Text style={[T.body, ink, { fontWeight: '600' }]}>{x.what || 'Fokus-Zeit'}</Text>
               <Text style={[T.small, muted]}>{dayLabel(x.date)}, {minutes(x.min)}</Text>
             </View>
             <DeleteButton label={`${x.what || 'Eintrag'} löschen`} onPress={() => p.onChange({ ...data, log: data.log.filter((y) => y.id !== x.id) })} />

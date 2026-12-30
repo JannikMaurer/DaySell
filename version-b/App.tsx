@@ -159,7 +159,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   // Fotos bleiben im Arbeitsspeicher: Safari erlaubt das Teilen der Sicherung nur sofort nach dem Tippen.
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [pos, setPos] = useState<CalPos>({ view: 'month', date: today, cal: 'all' });
-  const [fonts, fontError] = useFonts({ Titel: require('./assets/fonts/Serif.ttf'), Pinyon: require('./assets/fonts/Pinyon.ttf') });
+  const [fonts, fontError] = useFonts({ Titel: require('./assets/fonts/Titel.ttf') });
   const [late, setLate] = useState(false); // Schriften brauchen zu lange, dann ohne sie anfangen
   const [sheet, setSheet] = useState<'new' | 'remind' | 'vacation' | 'menu' | 'search' | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -336,7 +336,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
   };
   const addCover = async (data: string) => { const id = uid(); await keepPhotos({ [id]: data }); return id; };
 
-  /* ---------- Zeit für mich ---------- */
+  /* ---------- Fokus-Timer ---------- */
   const [sounding, setSounding] = useState(false);
   // Muss direkt beim Tippen laufen, sonst erlaubt das iPhone keinen Ton.
   const runTimer = (fn: (d: TimerData) => TimerData) => {
@@ -647,7 +647,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
     };
   };
   const reserve = (what: string, min: number, at: number) => {
-    const d: Draft = { title: what ? `Zeit für mich: ${what}` : 'Zeit für mich', cat: 'freizeit', start: today, end: today, from: at, to: at + min, rule: null, place: '', note: '', cost: 0, env: null };
+    const d: Draft = { title: what ? `Fokus: ${what}` : 'Fokus-Zeit', cat: 'freizeit', start: today, end: today, from: at, to: at + min, rule: null, place: '', note: '', cost: 0, env: null };
     writeCalendar((c) => ({ ...c, events: addEvent(c.events, d) }));
     setDone(`Ich habe dir ${clock(at)} bis ${clock(at + min)} Uhr im Kalender freigehalten.`);
   };
@@ -1533,7 +1533,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
       {sheet === 'search' ? <SearchSheet pool={{ events: calendar.events, tasks, plans, vision, items, habits, goals, settings, money, entries, today }} onOpen={openTarget} onClose={() => setSheet(null)} /> : null}
       {sheet === 'new' ? (
         <Sheet title="Was kommt dazu?" onClose={() => setSheet(null)}>
-          {([['Termin', { n: 'eventEdit', date: today }], ['To-Do', { n: 'task', date: today }], ['Einkauf', { n: 'shop' }], ['Zeit für mich', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
+          {([['Termin', { n: 'eventEdit', date: today }], ['To-Do', { n: 'task', date: today }], ['Einkauf', { n: 'shop' }], ['Fokus-Timer', { n: 'timer' }]] as [string, Route][]).map(([label, r]) => (
             <GlassButton key={label} label={label} small={false} onPress={() => { setSheet(null); push(r); }} />
           ))}
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -1565,7 +1565,7 @@ function Main({ prefs, setPrefs }: { prefs: Prefs; setPrefs: React.Dispatch<Reac
           onClose={() => setPlan(null)}
         />
       ) : null}
-      {done && !welcome ? <Sheet title="Zeit für mich" text={done} onClose={() => setDone(null)}><PrimaryButton label="Schön" onPress={() => setDone(null)} /></Sheet> : null}
+      {done && !welcome ? <Sheet title="Fokus-Timer" text={done} onClose={() => setDone(null)}><PrimaryButton label="OK" onPress={() => setDone(null)} /></Sheet> : null}
       {welcome ? (
         <Welcome
           settings={settings}

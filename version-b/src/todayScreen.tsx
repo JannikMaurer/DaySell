@@ -11,7 +11,7 @@ import { dayLooks, phases, schoolDays, workDay } from './training';
 import { noteOf, setNote, type DayData } from './days';
 import { nowMinute } from './timeline';
 import type { DayActions } from './calendarScreen';
-import { SCRIPT, SERIF, colorOf, type as T } from './theme';
+import { TITLE, colorOf, type as T } from './theme';
 import { Book, PageTitle, QuickAdd, TopThree } from './book';
 import { CheckRow, Icon, MonthNav, PageHead, Screen, TintButton, TopBar, GlassButton, useStyles } from './ui';
 import { useShell } from './shellContext';
@@ -74,9 +74,9 @@ export function TodayScreen(p: DayActions & {
 
   const headline = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <Text style={[ink, { fontFamily: SERIF, fontSize: two ? 78 : 62, lineHeight: two ? 88 : 72, letterSpacing: -2 }]}>{+date.slice(8)}</Text>
+      <Text style={[ink, { fontFamily: TITLE, fontSize: two ? 78 : 62, lineHeight: two ? 88 : 72, letterSpacing: -2 }]}>{+date.slice(8)}</Text>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text accessibilityRole="header" accessibilityLabel={longDay(date)} numberOfLines={1} style={{ fontFamily: SCRIPT, fontSize: two ? 40 : 34, lineHeight: two ? 54 : 46, color: t.accent }}>{NAMES[weekday(date)]}</Text>
+        <Text accessibilityRole="header" accessibilityLabel={longDay(date)} numberOfLines={1} style={{ fontFamily: TITLE, fontSize: two ? 30 : 26, lineHeight: two ? 40 : 34, color: t.accent }}>{NAMES[weekday(date)]}</Text>
         <Text style={[T.body, muted, { marginTop: -4 }]}>{MONTHS[+date.slice(5, 7) - 1]} {date.slice(0, 4)}, KW {isoWeek(date)}</Text>
       </View>
     </View>

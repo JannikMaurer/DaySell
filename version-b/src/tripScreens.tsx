@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { MAX_CENTS, cents, euro, plural } from './logic';
 import { COST_CATS, KINDS, countdown, progress, sortPlans, tripDates, tripMoney, type Plan } from './plans';
-import { SCRIPT, SERIF, type as T } from './theme';
+import { TITLE, type as T } from './theme';
 import { COVER_IMG, Countdown, Picture, WHITE, planImage } from './pictures';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, GlassButton, Grid, PrimaryButton, Ring, Screen, Sheet, Split, TintButton, TopBar, useStyles } from './ui';
 import { useShell } from './shellContext';
@@ -21,7 +21,7 @@ function TripCard({ x, photos, today, onPress }: { x: Plan; photos: Record<strin
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={[x.title, info, money(x)].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [{ marginTop: 14 }, pressed && { opacity: 0.8 }]}>
       <Picture source={planImage(x, photos)!} height={220} top={x.steps.length && !isOver(x, today) ? <View style={{ alignSelf: 'flex-end', height: 28, borderRadius: 14, paddingHorizontal: 11, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}><Text style={[T.num, { color: '#0F4189', fontSize: 13, fontWeight: '800' }]}>{s.pct} %</Text></View> : undefined}>
-        <Text style={[WHITE, { fontFamily: SERIF, fontSize: 25, lineHeight: 31 }]}>{x.title}</Text>
+        <Text style={[WHITE, { fontFamily: TITLE, fontSize: 25, lineHeight: 31 }]}>{x.title}</Text>
         {info ? <Text style={[T.small, WHITE, T.num, { fontWeight: '600' }]}>{info}</Text> : null}
         {money(x) ? <Text style={[T.small, WHITE, T.num]}>{money(x)}</Text> : null}
       </Picture>
@@ -53,10 +53,10 @@ export function TripsScreen(p: { plans: Plan[]; photos: Record<string, string>; 
         {p.notice}
         {next ? (
           <>
-            <Picture source={planImage(next, p.photos)!} height={big ? 430 : inner >= 640 ? 380 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: SCRIPT, fontSize: big ? 48 : 38, lineHeight: big ? 64 : 52 }]}>{away ? 'Gerade unterwegs' : 'Nächstes Ziel'}</Text>}>
+            <Picture source={planImage(next, p.photos)!} height={big ? 430 : inner >= 640 ? 380 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: TITLE, fontSize: big ? 24 : 20, lineHeight: big ? 32 : 28 }]}>{away ? 'Gerade unterwegs' : 'Nächstes Ziel'}</Text>}>
               <View style={{ flexDirection: big ? 'row' : 'column', alignItems: big ? 'flex-end' : 'stretch', gap: 18 }}>
                 <View style={{ flex: big ? 1 : undefined, minWidth: 0 }}>
-                  <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: big ? 46 : 34, lineHeight: big ? 56 : 42 }]}>{next.title}</Text>
+                  <Text accessibilityRole="header" style={[WHITE, { fontFamily: TITLE, fontSize: big ? 46 : 34, lineHeight: big ? 56 : 42 }]}>{next.title}</Text>
                   <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginBottom: 12 }]}>{[tripDates(next, p.today), away ? countdown(next, p.today) : ''].filter(Boolean).join(', ') || 'Noch ohne Datum'}</Text>
                   {next.start && !away ? <View style={{ marginBottom: 14 }}><Countdown day={next.start} size={inner < 320 ? 58 : 66} /></View> : null}
                   <OnPicture label="Reise öffnen" onPress={() => p.onOpen(next.id)} />
@@ -67,8 +67,8 @@ export function TripsScreen(p: { plans: Plan[]; photos: Record<string, string>; 
             {big ? null : <Card>{prep}</Card>}
           </>
         ) : (
-          <Picture source={COVER_IMG.insel} height={big ? 420 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: SCRIPT, fontSize: 38, lineHeight: 52 }]}>Fernweh?</Text>}>
-            <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: 30, lineHeight: 38 }]}>{k.empty}</Text>
+          <Picture source={COVER_IMG.insel} height={big ? 420 : 340} style={{ marginTop: 10, borderRadius: 32 }} top={<Text style={[WHITE, { fontFamily: TITLE, fontSize: 24, lineHeight: 32 }]}>Wohin geht es?</Text>}>
+            <Text accessibilityRole="header" style={[WHITE, { fontFamily: TITLE, fontSize: 30, lineHeight: 38 }]}>{k.empty}</Text>
             <Text style={[T.body, WHITE, { marginTop: 6, marginBottom: 14, maxWidth: 420 }]}>{k.hint}</Text>
             <OnPicture label="Erste Reise planen" onPress={p.onNew} />
           </Picture>
@@ -106,7 +106,7 @@ export function TripScreen(p: {
       <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} right={<GlassButton label="Ändern" onPress={p.onEdit} />} />
       {p.notice}
       <Picture source={planImage(x, p.photos)!} height={full >= 640 ? 360 : 300} style={{ marginTop: 12, borderRadius: 32 }}>
-        <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: wide ? 44 : 34, lineHeight: wide ? 54 : 42 }]}>{x.title}</Text>
+        <Text accessibilityRole="header" style={[WHITE, { fontFamily: TITLE, fontSize: wide ? 44 : 34, lineHeight: wide ? 54 : 42 }]}>{x.title}</Text>
         <Text style={[T.body, WHITE, T.num, { fontWeight: '600' }]}>{[tripDates(x, p.today), x.start && !away ? '' : countdown(x, p.today)].filter(Boolean).join(', ') || 'Noch ohne Datum'}</Text>
         {x.start && !away ? <View style={{ marginTop: 12 }}><Countdown day={x.start} size={full < 320 ? 58 : 66} /></View> : null}
       </Picture>

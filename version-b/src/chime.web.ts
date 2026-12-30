@@ -68,7 +68,7 @@ function label(s: Sound): void {
   quietly(() => {
     const m = session();
     if (!m) return;
-    m.metadata = new MediaMetadata({ title: s.what || 'Zeit für mich', artist: 'Timer', artwork: [{ src: `${homeUrl()}schwan-512.png`, sizes: '512x512', type: 'image/png' }] });
+    m.metadata = new MediaMetadata({ title: s.what || 'Fokus-Timer', artist: 'Timer', artwork: [{ src: `${homeUrl()}schwan-512.png`, sizes: '512x512', type: 'image/png' }] });
     m.setActionHandler('pause', () => s.lock.onPause()); m.setActionHandler('play', () => s.lock.onPlay());
     // Vor- und Zurückspulen würde nur den Ton verschieben, nicht die Zeit.
     for (const a of ['seekto', 'seekforward', 'seekbackward'] as const) quietly(() => m.setActionHandler(a, () => { if (sound) place(sound); }));

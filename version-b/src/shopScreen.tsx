@@ -4,9 +4,8 @@ import { Pressable, Text, View } from 'react-native';
 import { plural } from './logic';
 import type { Plan, Step } from './plans';
 import { things } from './shopping';
-import { Bouquet } from './pictures';
 import { useShell } from './shellContext';
-import { SERIF, type as T } from './theme';
+import { TITLE, type as T } from './theme';
 import { Card, CheckRow, DeleteButton, Field, GlassButton, Grid, Icon, Screen, TintButton, TopBar, useStyles } from './ui';
 
 export type ShopActions = { onAdd: (list: string[]) => void; onStep: (id: string) => void; onClear: () => void };
@@ -59,12 +58,9 @@ export function ShopScreen({ shop, ...p }: ShopActions & { shop?: Plan; notice?:
     <Screen>
       <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title="Einkaufsliste" />
       {p.notice}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: big ? 36 : 14, marginTop: 10, paddingHorizontal: 4 }}>
-        <View style={{ flex: big ? undefined : 1, flexShrink: 1, minWidth: 0 }}>
-          <Text accessibilityRole="header" style={[ink, { fontFamily: SERIF, fontSize: big ? 36 : 26, lineHeight: big ? 45 : 33 }]}>{open.length ? (open.length === 1 ? 'Eine Sache fehlt noch.' : `${open.length} Sachen fehlen noch.`) : done.length ? 'Alles im Wagen!' : 'Was brauchst du?'}</Text>
-          {done.length ? <Text style={[T.body, muted, T.num, { fontWeight: '600', marginTop: 4 }]}>{plural(done.length, 'Sache', 'Sachen')} schon im Wagen</Text> : null}
-        </View>
-        <Bouquet of="pfingstrosen" height={big ? 190 : 126} />
+      <View style={{ marginTop: 16, marginBottom: 4, paddingHorizontal: 4 }}>
+        <Text accessibilityRole="header" style={[ink, { fontFamily: TITLE, fontSize: big ? 36 : 26, lineHeight: big ? 45 : 33 }]}>{open.length ? (open.length === 1 ? 'Eine Sache fehlt noch.' : `${open.length} Sachen fehlen noch.`) : done.length ? 'Alles im Wagen!' : 'Was brauchst du?'}</Text>
+        {done.length ? <Text style={[T.body, muted, T.num, { fontWeight: '600', marginTop: 4 }]}>{plural(done.length, 'Sache', 'Sachen')} schon im Wagen</Text> : null}
       </View>
       <Grid max={2} min={330}>
         <Card title="Fehlt noch">

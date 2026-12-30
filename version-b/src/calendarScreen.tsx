@@ -16,7 +16,7 @@ import { Timeline, nowMinute } from './timeline';
 import type { DayData } from './days';
 import { WeekBook } from './weekBook';
 import { PAGE, useShell } from './shellContext';
-import { SCRIPT, colorOf, type as T, type Theme } from './theme';
+import { TITLE, colorOf, type as T, type Theme } from './theme';
 import { CheckRow, Chip, Glass, GlassButton, Icon, IconButton, MonthNav, PageHead, Screen, Segments, Sheet, Switch, TAB_SPACE, TintButton, useStyles, useSwipe } from './ui';
 
 export type CalView = 'year' | 'month' | 'week' | 'day' | 'list';
@@ -221,7 +221,7 @@ export function CalendarScreen(p: DayActions & {
       <MonthTabs year={y} month={m} fit={width >= 720} onPick={(i) => { const first = `${y}-${String(i + 1).padStart(2, '0')}-01`; go(first.slice(0, 7) === today.slice(0, 7) ? today : first); }} />
       <View style={{ borderRadius: 28, borderWidth: 6, borderColor: t.wine, backgroundColor: t.page, boxShadow: t.glow, paddingHorizontal: 3, paddingTop: 6, paddingBottom: 8 }}>
         <View {...swipe}>
-          <Text accessibilityRole="header" style={{ fontFamily: SCRIPT, fontSize: 38, lineHeight: 54, color: t.ink, paddingHorizontal: 12 }}>{MONTHS[m]}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: TITLE, fontSize: 26, lineHeight: 44, color: t.ink, paddingHorizontal: 12 }}>{MONTHS[m]}</Text>
           <MonthGrid weeks={weeks} month={month0} date={date} today={today} occs={occs} map={map} looks={looks} cell={(width - 18) / 7} holidays={data.show.holidays} land={land} onPick={go} />
         </View>
         <Focus key={month0} month={month0} value={data.focus[month0] ?? ''} onSave={p.onFocus} />

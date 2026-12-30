@@ -12,7 +12,7 @@ export type Shown = Account & { short: string };
 export type Move = { id: string; acc: string; amount: number; what: string; date: string; t: string; to?: string };
 
 export const COLORS: { id: CatId; label: string }[] = [
-  { id: 'privat', label: 'Pink' }, { id: 'freizeit', label: 'Orange' }, { id: 'gesund', label: 'Grün' }, { id: 'geburtstag', label: 'Türkis' }, { id: 'arbeit', label: 'Blau' }, { id: 'familie', label: 'Lila' },
+  { id: 'privat', label: 'Türkis' }, { id: 'freizeit', label: 'Orange' }, { id: 'gesund', label: 'Grün' }, { id: 'geburtstag', label: 'Rot' }, { id: 'arbeit', label: 'Blau' }, { id: 'familie', label: 'Lila' },
 ];
 export const BANKS = ['Sparkasse', 'Commerzbank', 'Deutsche Bank', 'Volksbank', 'ING', 'DKB', 'PayPal', 'Bargeld'];
 export const SUBS = ['Tagesgeld', 'Flexgeld', 'Festgeld', 'Sparkonto', 'Depot', 'Kreditkarte'];

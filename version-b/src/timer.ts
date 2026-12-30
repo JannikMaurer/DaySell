@@ -1,9 +1,9 @@
-// „Zeit für mich“: Timer und Assistent. Ohne React Native. Gerechnet wird mit der Uhr, nicht mit gezählten Sekunden:
+// Fokus-Timer: Timer und Assistent. Ohne React Native. Gerechnet wird mit der Uhr, nicht mit gezählten Sekunden:
 // So stimmt die Zeit auch, wenn das iPhone die App zwischendurch anhält.
 import { iso, minutes, uid } from './logic';
 import { clock, monday, plusDays, type Occ } from './calendar';
 
-export const THINGS = ['Lesen', 'Spazieren', 'Skincare', 'Bewegung', 'Kaffee in Ruhe', 'Nichts tun'];
+export const THINGS = ['Lernen', 'Lesen', 'Bewegung', 'Aufräumen', 'Spazieren', 'Pause'];
 export const LENGTHS = [10, 15, 25, 45, 60];
 export type Run = { what: string; len: number; left: number; end: number | null }; // Sekunden, end in ms, null = Pause
 export type Session = { id: string; what: string; min: number; date: string; t: string };
@@ -35,7 +35,7 @@ const END = 22 * 60;
 const fit = (gap: number) => [45, 30, 25, 15].find((n) => n <= gap * 0.6) ?? 10;
 /** Sucht im heutigen Kalender die nächste Lücke von mindestens 15 Minuten. */
 export function advise(todays: Occ[], today: string, minute: number): Advice {
-  if (minute >= END - 15 || minute < 5 * 60) return { text: 'Der Tag war lang genug. Zehn ruhige Minuten vor dem Schlafen gehören dir.', min: 10, at: null };
+  if (minute >= END - 15 || minute < 5 * 60) return { text: 'Der Tag war lang genug. Zehn ruhige Minuten, dann ist Feierabend.', min: 10, at: null };
   const busy = todays.filter((o) => o.ev.from != null && !o.ev.kind)
     .map((o) => ({ a: o.start < today ? 0 : o.ev.from!, b: o.end > today ? 1440 : o.ev.to!, title: o.ev.title })).filter((x) => x.b > minute).sort((x, y) => x.a - y.a);
   let from = minute;
@@ -43,19 +43,19 @@ export function advise(todays: Occ[], today: string, minute: number): Advice {
     if (x.a - from >= 15) {
       const gap = x.a - from, min = fit(gap);
       return from === minute
-        ? { text: `Bis „${x.title}“ um ${clock(x.a)} Uhr hast du noch ${minutes(gap)}. Nimm dir ${min} Minuten davon für dich.`, min, at: null }
+        ? { text: `Bis „${x.title}“ um ${clock(x.a)} Uhr hast du noch ${minutes(gap)}. Das reicht für ${min} Minuten am Stück.`, min, at: null }
         : { text: `Ab ${clock(from)} Uhr hast du ${minutes(gap)} Luft. Soll ich dir davon ${min} Minuten freihalten?`, min, at: from };
     }
     from = Math.max(from, x.b);
   }
   if (END - from < 15) return { text: 'Heute ist dein Tag richtig voll. Auch zehn Minuten zählen.', min: 10, at: null };
   if (from > minute) return { text: `Ab ${clock(from)} Uhr hast du heute frei. Soll ich dir 30 Minuten freihalten?`, min: 30, at: from };
-  return { text: busy.length || todays.length ? 'Für heute ist alles geschafft. Jetzt bist du dran.' : 'Heute steht nichts im Kalender. Nimm dir in Ruhe Zeit für dich.', min: END - minute > 60 ? 30 : 15, at: null };
+  return { text: busy.length || todays.length ? 'Für heute ist alles geschafft.' : 'Heute steht nichts im Kalender. Zeit für eine Sache in Ruhe.', min: END - minute > 60 ? 30 : 15, at: null };
 }
 /** Was der Assistent nach dem Timer sagt. */
 export function praise(what: string, min: number, week: number, goal: number): string {
   const total = week >= goal ? `Diese Woche waren es schon ${minutes(week)}, dein Ziel ist geschafft.` : `Diese Woche waren es ${minutes(week)}, bis zu deinem Ziel fehlen ${minutes(goal - week)}.`;
-  return `${min} ${min === 1 ? 'Minute' : 'Minuten'} ${what ? `„${what}“` : 'nur für dich'}. ${total}`;
+  return `${min} ${min === 1 ? 'Minute' : 'Minuten'} ${what ? `„${what}“` : 'Fokus-Zeit'}. ${total}`;
 }
 
 export function cleanTimer(v: any): TimerData {

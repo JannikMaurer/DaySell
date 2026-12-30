@@ -3,7 +3,7 @@ import React from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GROUPS, SECTIONS, SETTINGS, planerName, type GroupId, type Section, type SectionId } from './sections';
-import { SERIF, gradient, useTheme } from './theme';
+import { TITLE, gradient, useTheme } from './theme';
 import { Icon, type IconName } from './ui';
 
 export const MENU_WIDTH = 244, RAIL_WIDTH = 78;
@@ -36,7 +36,7 @@ export function Menu(p: Props & { onClosed: (l: GroupId[]) => void; onHide: () =
     <Wine style={{ width: p.over ? '100%' : MENU_WIDTH, flex: p.over ? 1 : undefined, paddingTop: insets.top + 14, paddingBottom: Math.max(insets.bottom, 10), paddingLeft: insets.left }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 18, paddingRight: 8, marginBottom: 8 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ fontFamily: SERIF, fontSize: 22, lineHeight: 28, color: WHITE }}>{planerName(p.name)}</Text>
+          <Text numberOfLines={1} style={{ fontFamily: TITLE, fontSize: 22, lineHeight: 28, color: WHITE }}>{planerName(p.name)}</Text>
           <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: SOFT }}>Dein digitales Zuhause</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={p.over ? 'Menü schließen' : 'Menü einklappen'} onPress={p.onHide} style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}><Icon name={p.over ? 'close' : 'hide'} size={20} color={SOFT} /></Pressable>
@@ -47,7 +47,7 @@ export function Menu(p: Props & { onClosed: (l: GroupId[]) => void; onHide: () =
           return (
             <View key={g.id} style={{ marginTop: 4 }}>
               <Pressable accessibilityRole="button" accessibilityLabel={g.label} aria-expanded={open} onPress={() => p.onClosed(open ? [...p.closed, g.id] : p.closed.filter((x) => x !== g.id))} style={({ pressed }) => [{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 }, pressed && { opacity: 0.6 }]}>
-                <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: SERIF, fontSize: 16, lineHeight: 21, color: WHITE }}>{g.label}</Text>
+                <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, fontFamily: TITLE, fontSize: 16, lineHeight: 21, color: WHITE }}>{g.label}</Text>
                 <Icon name={open ? 'down' : 'next'} size={16} color={SOFT} width={2.4} />
               </Pressable>
               {open ? <View style={{ marginLeft: 13, borderLeftWidth: 1.5, borderLeftColor: LINE, gap: 1 }}>{g.items.map((s) => row(s))}</View> : null}

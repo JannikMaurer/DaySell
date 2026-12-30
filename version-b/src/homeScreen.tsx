@@ -10,24 +10,24 @@ import { taskInfo } from './taskScreens';
 import type { Bill } from './money';
 import { mmss, secondsLeft, type Advice, type TimerData } from './timer';
 import { FolderGrid, type AreaId } from './areas';
-import { scriptSize } from './script';
-import { SERIF, type as T } from './theme';
+import { fitSize } from './titleFit';
+import { TITLE, type as T } from './theme';
 import { Bar, Card, Check, CheckRow, Field, Glass, GlassButton, Grid, Icon, IconButton, PageHead, PrimaryButton, Ring, Screen, TAB_SPACE, TintButton, useStyles, type IconName } from './ui';
 import { useShell } from './shellContext';
 import { sectionById, type SectionId } from './sections';
 import type { Plan } from './plans';
 import { countdown, tripDates, tripMoney } from './plans';
-import { Picture, QuoteFlowers, WHITE, planImage } from './pictures';
+import { Picture, WHITE, planImage } from './pictures';
 import type { Item } from './collection';
 import { BookCover } from './itemScreens';
 import { useTicking } from './timerScreen';
 import { ShopPart, shopCount, type ShopActions } from './shopScreen';
 
-/** Begrüßung in Schreibschrift, immer auf einer Zeile. */
+/** Begrüßung, immer auf einer Zeile. */
 export function Greeting({ name, width, max, left }: { name: string; width: number; max?: number; left?: boolean }) {
   const { ink } = useStyles();
-  const text = greeting(name), size = scriptSize(text, width, max);
-  return <Text accessibilityRole="header" numberOfLines={1} style={[T.script, ink, { fontSize: size, lineHeight: Math.round(size * 1.5), textAlign: left ? 'left' : 'center' }]}>{text}</Text>;
+  const text = greeting(name), size = fitSize(text, width, max);
+  return <Text accessibilityRole="header" numberOfLines={1} style={[ink, { fontFamily: TITLE, letterSpacing: -0.3, fontSize: size, lineHeight: Math.round(size * 1.3), textAlign: left ? 'left' : 'center' }]}>{text}</Text>;
 }
 
 export type Add = 'termin' | 'aufgabe' | 'einkauf' | 'ausgabe' | 'ziel' | 'wunsch' | 'buch';
@@ -214,11 +214,11 @@ export function HomeScreen(p: {
     </>
   );
   const timerCard = (
-    <Card key="timer" title="Zeit für mich" style={{ marginTop: page ? 12 : 18 }}>
+    <Card key="timer" title="Fokus-Timer" style={{ marginTop: page ? 12 : 18 }}>
       {run ? (
         <Pressable accessibilityRole="button" accessibilityLabel={`Timer öffnen, noch ${minutes(Math.ceil(secondsLeft(run) / 60))}`} onPress={() => p.onArea('timer')} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }, pressed && { opacity: 0.6 }]}>
           <Ring size={76} width={7} part={secondsLeft(run) / run.len}><Text style={[ink, T.num, { fontSize: 17, fontWeight: '700' }]}>{mmss(secondsLeft(run))}</Text></Ring>
-          <View style={{ flex: 1 }}><Text style={[T.body, ink, { fontWeight: '700' }]}>{run.what || 'Nur für dich'}</Text><Text style={[T.small, muted]}>{run.end == null ? 'Pause' : 'läuft'}</Text></View>
+          <View style={{ flex: 1 }}><Text style={[T.body, ink, { fontWeight: '700' }]}>{run.what || 'Fokus-Zeit'}</Text><Text style={[T.small, muted]}>{run.end == null ? 'Pause' : 'läuft'}</Text></View>
           <Icon name="next" size={18} color={t.muted} />
         </Pressable>
       ) : (
@@ -237,7 +237,7 @@ export function HomeScreen(p: {
     <Pressable key="trip" accessibilityRole="button" accessibilityLabel={`Nächste Reise, ${trip.title} ${tripDates(trip, p.today)}`} onPress={() => p.onTrip(trip.id)} style={({ pressed }) => [{ marginTop: 12 }, pressed && { opacity: 0.8 }]}>
       <Picture source={planImage(trip, p.photos)!} height={210}>
         <Text style={[T.small, WHITE, { fontWeight: '700' }]}>{trip.start && trip.start <= p.today ? 'Gerade unterwegs' : 'Nächste Reise'}</Text>
-        <Text style={[WHITE, { fontFamily: SERIF, fontSize: 26, lineHeight: 33 }]}>{trip.title}</Text>
+        <Text style={[WHITE, { fontFamily: TITLE, fontSize: 26, lineHeight: 33 }]}>{trip.title}</Text>
         <Text style={[T.small, WHITE, T.num, { fontWeight: '600' }]}>{[countdown(trip, p.today), trip.money && spent ? (spent.left >= 0 ? `noch ${euro(spent.left)} im Budget` : `${euro(-spent.left)} über dem Budget`) : ''].filter(Boolean).join(', ') || tripDates(trip, p.today)}</Text>
       </Picture>
     </Pressable>
@@ -255,20 +255,16 @@ export function HomeScreen(p: {
   ) : null;
 
   if (page) {
-    const col = two ? (width - 16) * (width >= 1100 ? 0.67 : 0.6) : width;
     return (
       <Screen>
         <PageHead />
         {p.notice}
-        <View style={{ flexDirection: two ? 'row' : 'column', gap: 16 }}>
-          <View style={{ width: two ? col : '100%', paddingTop: 6 }}>
-            <Greeting left name={p.name ?? ''} width={col - 12} max={60} />
-            <Text style={[T.body, muted, { fontSize: 16, marginLeft: 4 }]}>{[dateLine, pill].join('  ·  ')}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{ADDS.map((a) => chip(a.id, a.label, `${a.label} anlegen`, a.icon, () => p.onAdd(a.id)))}</View>
-            {moveCard}
-            {askName ?? p.assistant}
-          </View>
-          <View style={{ flex: two ? 1 : undefined, minWidth: 0 }}><QuoteFlowers day={dayNum(p.today)} height={210} style={two ? { flex: 1 } : undefined} /></View>
+        <View style={{ paddingTop: 10 }}>
+          <Greeting left name={p.name ?? ''} width={width - 12} max={42} />
+          <Text style={[T.body, muted, { fontSize: 16, marginTop: 2 }]}>{[dateLine, pill].join('  ·  ')}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{ADDS.map((a) => chip(a.id, a.label, `${a.label} anlegen`, a.icon, () => p.onAdd(a.id)))}</View>
+          {moveCard}
+          {askName ?? p.assistant}
         </View>
         {p.hint}
         {hasJob ? section('Ausbildung', columns([workCard, jobTasks, workSoon], width >= 900 ? 3 : two ? 2 : 1)) : null}
@@ -289,7 +285,7 @@ export function HomeScreen(p: {
       {p.notice}
       <View style={{ paddingTop: 12 }}>
         <Greeting name={p.name ?? ''} width={width - 12} />
-        <Text style={[T.body, muted, { textAlign: 'center', marginTop: -2 }]}>{dateLine}</Text>
+        <Text style={[T.body, muted, { textAlign: 'center', marginTop: 2 }]}>{dateLine}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -14, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
         {HQ.map((id) => { const x = sectionById(id); return chip(id, x.short ?? x.label, `${x.label} öffnen`, x.icon as IconName, () => p.onGo(id)); })}
@@ -303,7 +299,6 @@ export function HomeScreen(p: {
       {timerCard}
       {tripCard}
       {bookCard}
-      <QuoteFlowers day={dayNum(p.today)} height={190} style={{ marginTop: 24 }} />
     </Screen>
   );
 }

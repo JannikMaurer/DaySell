@@ -5,9 +5,9 @@ import { MAX_CENTS, cents, eur, euro, plural } from './logic';
 import { shortDay } from './calendar';
 import { AREAS as LIFE, COVERS, KINDS, countdown, coverFor, isReached, progress, sortPlans, type Kind, type Plan, type PlanDraft, type Vision } from './plans';
 import { Folder } from './areas';
-import { Bouquet, type Flower, COVER_IMG, COVER_SMALL, PICS, Picture, WHITE } from './pictures';
+import { COVER_IMG, COVER_SMALL, PICS, Picture, WHITE } from './pictures';
 import { useShell } from './shellContext';
-import { SCRIPT, SERIF, gradient, type as T } from './theme';
+import { TITLE, gradient, type as T } from './theme';
 import { Bar, BottomAction, Card, CheckRow, Choice, DangerButton, DeleteButton, Field, Glass, GlassButton, Grid, PrimaryButton, Screen, Sheet, TintButton, TopBar, useStyles } from './ui';
 import { DateField, dayText } from './when';
 
@@ -19,17 +19,15 @@ const status = (p: Plan) => {
 };
 
 /** Farbverlauf als Ersatz, solange kein Foto da ist. */
-const SOFT = ['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #D0CDFA, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'];
+const SOFT = ['linear-gradient(135deg, #B3CEF6, #C5EAF5)', 'linear-gradient(135deg, #C6D6FB, #B5CFF6)', 'linear-gradient(135deg, #C5EAF5, #A2C3F3)'];
 
 /* ---------------- Alle eines Bereichs ---------------- */
 /** Bild oben auf jeder Seite, bei Zielen auch passend zum Lebensbereich. */
-const HERO: Record<Exclude<Kind, 'projekt' | 'challenge' | 'liste'>, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, lernen: PICS.bibliothek };
-/** Hier stehen Blumen frei neben der Überschrift. */
-const BLOOM: Partial<Record<Kind, Flower>> = { projekt: 'rosen', challenge: 'spinnenlilien', liste: 'lilie' };
-const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: PICS.kirsche, Gesundheit: COVER_IMG.meer, Beruf: COVER_IMG.stadt, Finanzen: PICS.sparen, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.bibliothek };
+const HERO: Record<Exclude<Kind, 'liste'>, ImageSourcePropType> = { ziel: COVER_IMG.berge, reise: COVER_IMG.palme, lernen: PICS.bibliothek, projekt: COVER_IMG.stadt, challenge: COVER_IMG.berge };
+const LIFE_IMG: Record<string, ImageSourcePropType> = { Persönlich: COVER_IMG.insel, Gesundheit: COVER_IMG.meer, Beruf: COVER_IMG.stadt, Finanzen: PICS.sparen, Familie: PICS.ballon, Reisen: COVER_IMG.palme, Lernen: PICS.bibliothek };
 
 export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<string, string>; today: string; notice?: React.ReactNode; onBack: () => void; onOpen: (id: string) => void; onNew: () => void }) {
-  const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640, bloom = BLOOM[p.kind];
+  const { ink, muted } = useStyles(), { inner } = useShell(), big = inner >= 640;
   const k = KINDS[p.kind], list = sortPlans(p.plans, p.kind, p.today), open = list.filter((x) => !isReached(x)), steps = open.flatMap((x) => x.steps), left = steps.filter((x) => !x.done).length;
   const many: Record<Kind, [string, string]> = { ziel: ['Ziel', 'Ziele'], reise: ['Reise', 'Reisen'], projekt: ['Projekt', 'Projekte'], lernen: ['Thema', 'Themen'], challenge: ['Challenge', 'Challenges'], liste: ['Liste', 'Listen'] };
   const head = !list.length ? k.empty : p.kind === 'liste' ? `${plural(list.length, ...many.liste)}.` : open.length ? `${plural(open.length, ...many[p.kind])} in Arbeit.` : 'Alles geschafft!';
@@ -39,17 +37,14 @@ export function PlansScreen(p: { kind: Kind; plans: Plan[]; photos: Record<strin
       <Screen bottomSpace={92}>
         <TopBar left={<GlassButton label="Zurück" onPress={p.onBack} />} title={k.title} action={{ label: k.add, onPress: p.onNew }} />
         {p.notice}
-        {bloom ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: big ? 36 : 14, marginTop: 10, paddingHorizontal: 4 }}>
-            <View style={{ flex: big ? undefined : 1, flexShrink: 1, minWidth: 0 }}>
-              <Text accessibilityRole="header" style={[ink, { fontFamily: SERIF, fontSize: big ? 36 : 26, lineHeight: big ? 45 : 33 }]}>{head}</Text>
-              {sub ? <Text style={[T.body, muted, T.num, { fontWeight: '600', marginTop: 4, maxWidth: 520 }]}>{sub}</Text> : null}
-            </View>
-            <Bouquet of={bloom} height={big ? 220 : 158} />
+        {p.kind === 'liste' ? (
+          <View style={{ marginTop: 16, marginBottom: 4, paddingHorizontal: 4 }}>
+            <Text accessibilityRole="header" style={[ink, { fontFamily: TITLE, fontSize: big ? 36 : 26, lineHeight: big ? 45 : 33 }]}>{head}</Text>
+            {sub ? <Text style={[T.body, muted, T.num, { fontWeight: '600', marginTop: 4, maxWidth: 520 }]}>{sub}</Text> : null}
           </View>
         ) : (
-          <Picture source={HERO[p.kind as keyof typeof HERO]} height={big ? 230 : list.length ? 170 : 220} style={{ marginTop: 10, borderRadius: 32 }}>
-            <Text accessibilityRole="header" style={[WHITE, { fontFamily: SERIF, fontSize: big ? 36 : 27, lineHeight: big ? 45 : 34 }]}>{head}</Text>
+          <Picture source={HERO[p.kind]} height={big ? 230 : list.length ? 170 : 220} style={{ marginTop: 10, borderRadius: 32 }}>
+            <Text accessibilityRole="header" style={[WHITE, { fontFamily: TITLE, fontSize: big ? 36 : 27, lineHeight: big ? 45 : 34 }]}>{head}</Text>
             {sub ? <Text style={[T.body, WHITE, T.num, { fontWeight: '600', marginTop: 2, maxWidth: 520 }]}>{sub}</Text> : null}
           </Picture>
         )}
@@ -264,7 +259,7 @@ export function VisionScreen(p: {
                     {uri ? <Image source={{ uri }} resizeMode="cover" accessibilityIgnoresInvertColors style={{ width: '100%', aspectRatio: ratio[v.img!] ?? 1 }} /> : null}
                     {v.text ? (uri
                       ? <Text style={[T.small, ink, { padding: 12, paddingTop: 8, fontWeight: '600' }]}>{v.text}</Text>
-                      : <View style={[{ minHeight: 140, padding: 16, justifyContent: 'center' }, gradient(SOFT[v.id.charCodeAt(v.id.length - 1) % 3])]}><Text style={{ fontFamily: SCRIPT, fontSize: v.text.length > 60 ? 20 : 26, lineHeight: v.text.length > 60 ? 27 : 34, textAlign: 'center', color: '#062854' }}>{v.text}</Text></View>) : null}
+                      : <View style={[{ minHeight: 140, padding: 16, justifyContent: 'center' }, gradient(SOFT[v.id.charCodeAt(v.id.length - 1) % 3])]}><Text style={{ fontFamily: TITLE, fontSize: v.text.length > 60 ? 16 : 20, lineHeight: v.text.length > 60 ? 22 : 27, textAlign: 'center', color: '#062854' }}>{v.text}</Text></View>) : null}
                   </Glass>
                 </Pressable>
               );

@@ -115,7 +115,7 @@ export function usePush(ready: boolean, settled: boolean, data: PushData | null,
     test: async () => {
       const d = live.current.data, s = d?.subs.find((x) => x.id === live.current.me.id);
       if (!d || !s) return 'fehler';
-      try { await sendNow(fetch, d, s, { at: Date.now(), tag: 'probe', title: 'Klappt! 🎀', body: 'So melden sich ab jetzt deine Termine.', ttl: 600, about: [] }, homeUrl()); return 'ok'; } catch (e) { return kind(e); }
+      try { await sendNow(fetch, d, s, { at: Date.now(), tag: 'probe', title: 'Klappt!', body: 'So melden sich ab jetzt deine Termine.', ttl: 600, about: [] }, homeUrl()); return 'ok'; } catch (e) { return kind(e); }
     },
     end: async () => {
       const d = live.current.data;

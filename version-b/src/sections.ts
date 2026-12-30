@@ -17,7 +17,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
     { id: 'year', label: 'Jahresübersicht', title: 'Jahresübersicht', sub: 'Zwölf Monate auf einen Blick', icon: 'grid', short: 'Jahr' },
     { id: 'tasks', label: 'To-Dos', title: 'To-Dos', sub: 'Abhaken und Kopf frei bekommen', icon: 'tasks', short: 'To-Dos' },
     { id: 'einkauf', label: 'Einkaufsliste', title: 'Einkaufsliste', sub: 'Was noch fehlt, zum Abhaken im Laden', icon: 'cart', short: 'Einkauf' },
-    { id: 'timer', label: 'Fokus-Timer', title: 'Fokus-Timer', sub: 'Zeit nur für dich oder für eine Sache', icon: 'timer', short: 'Fokus' },
+    { id: 'timer', label: 'Fokus-Timer', title: 'Fokus-Timer', sub: 'Eine Sache in Ruhe durchziehen', icon: 'timer', short: 'Fokus' },
   ] },
   { id: 'geld', label: 'Finanzen', items: [
     { id: 'overview', label: 'Übersicht', title: 'Finanzen', sub: 'Wo dein Geld diesen Monat hingeht', icon: 'wallet', short: 'Finanzen' },
@@ -37,7 +37,7 @@ export const GROUPS: { id: GroupId; label: string; items: Section[] }[] = [
   ] },
   { id: 'leben', label: 'Mein Leben', items: [
     { id: 'bucket', label: 'Bucketlist', title: 'Bucketlist', sub: 'Was du einmal erleben willst', icon: 'star' },
-    { id: 'wunsch', label: 'Wunschliste', title: 'Wunschliste', sub: 'Was du dir gönnen willst', icon: 'gift', short: 'Wünsche' },
+    { id: 'wunsch', label: 'Wunschliste', title: 'Wunschliste', sub: 'Was du dir kaufen willst', icon: 'gift', short: 'Wünsche' },
     { id: 'buch', label: 'Buchliste', title: 'Buchliste', sub: 'Gelesen, angefangen, vorgemerkt', icon: 'book', short: 'Bücher' },
     { id: 'liste', label: 'Listen', title: 'Listen', sub: 'Geschenke, Filme und alles andere', icon: 'list' },
   ] },
